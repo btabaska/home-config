@@ -294,6 +294,16 @@ ldr.{$DOMAIN} {
 	reverse_proxy {$RIG_IP}:5000
 }
 
+# Alfred — personal-assistant PWA in front of Hermes (repo ~/GitHub/alfred). Runs on
+# the MacBook beside Hermes (launchd us.tabaska.alfred), reached over Tailscale; the
+# Hermes key never leaves the Mac. Its own login (argon2id, vault alfred.app_password)
+# gates it; LAN/tailnet posture, nothing port-forwarded. Down while the Mac sleeps.
+# Added 2026-11-16.
+alfred.{$DOMAIN} {
+	import local_tls
+	reverse_proxy 100.81.199.6:8790
+}
+
 # Lumiverse — creative/RP chat frontend (rig, on-demand; ghcr prolix-oc/lumiverse).
 # App login (BetterAuth) gates it; models restricted to cydonia/dolphin-venice/goetia
 # via a LiteLLM virtual key. Added 2026-07-18.

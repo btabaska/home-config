@@ -15547,5 +15547,19 @@
    "Checks sonarr-livetv-pipeline-health + radarr-livetv-pipeline-health; coverage + listener rows; runbook section."
   ],
   "verify": "Both twins answer /ping, Deluge test ok, same indexers as the Plex twins, root folders only /tv and /movies; unpackerr logs 2 Sonarr + 2 Radarr servers; both checks pass."
+ },
+ {
+  "id": "alfred-01",
+  "title": "Alfred personal-assistant PWA at alfred.tabaska.us (Mac, beside Hermes)",
+  "host": "mac",
+  "type": "sync",
+  "depends_on": [],
+  "estimate": "1 day",
+  "required": false,
+  "track": "local-ai-buildout",
+  "run": 13,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Alfred (repo ~/GitHub/alfred): React PWA + Node/Hono/SQLite server in front of the Mac's Hermes Agent API server (loopback :8642, API_SERVER_* in ~/.hermes/.env). Runs as launchd us.tabaska.alfred on the MacBook bound to its tailnet IP :8790; mini Caddy vhost alfred.tabaska.us proxies to it. MCP tools on 127.0.0.1:8788. Nightly encrypted backup (launchd us.tabaska.alfred.nightly 02:30) to mini:/opt/stacks/backups/alfred (restic->B2), weekly restore check. Down while the Mac sleeps."
  }
 ]

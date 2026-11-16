@@ -1,9 +1,10 @@
 # Roadmap — local-ai-buildout
 
-31 task(s). Status mirrors `docs/progress.json` (the source of truth).
+32 task(s). Status mirrors `docs/progress.json` (the source of truth).
 
 | Task | Title | Status | Effort |
 |---|---|---|---|
+| `alfred-01` | Alfred personal-assistant PWA at alfred.tabaska.us (Mac, beside Hermes) | ✅ done | 1 day |
 | `lai-01` | SearXNG metasearch on mini | ✅ done | 2-3 hrs |
 | `lai-02` | Local reranker via llama-swap | ✅ done | 2-3 hrs |
 | `lai-03` | OWUI search+RAG quality pass | ✅ done | 2-4 hrs |

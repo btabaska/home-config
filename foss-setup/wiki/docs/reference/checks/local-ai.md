@@ -1,6 +1,6 @@
 # Checks — local-ai
 
-`foss-setup/verification/checks.d/local-ai.yaml` — 29 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/local-ai.yaml` — 30 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `searxng-json-probe`
 
@@ -319,6 +319,17 @@ Strata lane answers a real completion via LiteLLM -> llama-swap -> Strata (lai-3
 
 ```bash
 bash ~/Documents/GitHub/local-ai-tooling/scripts/strata-e2e.sh
+```
+
+## `alfred-health`
+
+Alfred answers via alfred.tabaska.us and Hermes accepts its key (alfred-01)
+
+- **host:** `mini` · **severity:** `info` · **guards task:** `alfred-01` · **enabled:** True
+- **expects:** `^ALFRED_OK$`
+
+```bash
+r=$(curl -s -m 15 --resolve alfred.tabaska.us:443:127.0.0.1 https://alfred.tabaska.us/api/health); echo "$r" | python3 -c "import sys,json; d=json.load(sys.stdin); h=d['hermes']; print('ALFRED_OK' if d.get('server')=='ok' and h.get('authorized') is True else 'ALFRED_BAD hermes='+str(h.get('error')))" 2>/dev/null || echo "ALFRED_DOWN"
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)
