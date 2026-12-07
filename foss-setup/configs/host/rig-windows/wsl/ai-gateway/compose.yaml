@@ -1,0 +1,62 @@
+# rig-win-04: the AI gateway in the rig's Windows mode (WSL2 Ubuntu, docker-ce).
+# Live: /opt/ai-gateway/ in WSL (this dir + a .env that holds LITELLM_MASTER_KEY,
+# LITELLM_SALT_KEY, POSTGRES_USER/PASSWORD/DB, STRATA_API_KEY — same values as the CachyOS
+# side's local-ai-tooling docker/.env, mirrored in the vault).
+#
+# Same ports and images (digest-pinned) as the CachyOS stack, so every consumer
+# (Caddy llm.tabaska.us, journaling, memos, bug triage, retro-cable, opencode, Hermes)
+# works unchanged in either mode. Host networking: WSL mirrored mode puts these listeners
+# on 192.168.10.12 directly and lets them reach native Strata on Windows 127.0.0.1:8090.
+# Only Strata serves text here; every text alias routes to it (operator decision
+# 2026-12-07). The LiteLLM DB was carried over from the CachyOS volume, so every virtual
+# key keeps its value and model scope.
+name: ai-gateway
+
+services:
+  litellm-db:
+    image: postgres:16-alpine
+    container_name: litellm-db
+    restart: unless-stopped
+    network_mode: host
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - /opt/ai-gateway/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest@sha256:4d00db88fc8aba3e2c1cfaddbce6ae81f6de3b8826148e428ecbcc99b0a0f62b
+    container_name: litellm
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      litellm-db:
+        condition: service_healthy
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB}
+      STRATA_API_KEY: ${STRATA_API_KEY}
+    volumes:
+      - ./litellm-config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+
+  llama-swap:
+    image: ghcr.io/mostlygeek/llama-swap:cuda@sha256:686afd4625e3728ed451c56fa09dd4ca544425fd12254aa6102d3eee56495706
+    container_name: llama-swap
+    restart: unless-stopped
+    network_mode: host
+    # :9292 like the CachyOS publish (there 9292->8080 in-container). No GPU: it only
+    # proxies to Strata and runs the load/unload shim.
+    entrypoint: ["/app/llama-swap", "-config", "/app/config.yaml", "-watch-config", "-listen", ":9292"]
+    environment:
+      STRATA_API_KEY: ${STRATA_API_KEY}
+    volumes:
+      - ./llama-swap-config.yaml:/app/config.yaml:ro

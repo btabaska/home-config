@@ -1,6 +1,6 @@
 # Roadmap — ops
 
-49 task(s). Status mirrors `docs/progress.json` (the source of truth).
+55 task(s). Status mirrors `docs/progress.json` (the source of truth).
 
 | Task | Title | Status | Effort |
 |---|---|---|---|
@@ -48,6 +48,12 @@
 | `glue-15` | Clear the pre-existing fleet git-hygiene regressions surfaced during glue-14 | ✅ done | 30-45 min |
 | `nas-31` | Immich: backup freshness + mobile pairing checks failing (fix-35 regression) | ✅ done | 30-60 min |
 | `net-16` | homepage container DNS: EAI_AGAIN on tabaska.us names (159 errors/2h) | ✅ done | 20-40 min |
+| `rig-win-01` | Rig Windows 11 mode: SSH from the Mac (key-only OpenSSH, LAN+tailnet), 24/7 power, RTC as UTC | ✅ done | 30 min |
+| `rig-win-02` | Rig Windows mode: native Windows Strata (Qwen3.8-Flash-Next IQ3_S), lazy, boot task | ✅ done | 2 hrs |
+| `rig-win-03` | Rig Windows mode: WSL2 host + retro-cable transcode worker (NVENC) | ✅ done | 2 hrs |
+| `rig-win-04` | Rig Windows mode: LiteLLM :4000 + llama-swap :9292 in WSL, every text alias -> strata | ✅ done | 1-2 hrs |
+| `rig-win-05` | Mode-aware monitoring: rig_mode gating + Windows-mode checks + coverage | ✅ done | 1-2 hrs |
+| `rig-win-06` | Rig dual-boot follow-ups (operator decisions) | ⬜ open | varies |
 | `sbom-01` | Deploy OWASP Dependency-Track v5 (the SBOM / vulnerability dashboard) | 🗑️ retired | 45-60 min |
 | `sbom-02` | Nightly SBOMs with Syft + Grype, uploaded to Dependency-Track | 🗑️ retired | 45-60 min/host |
 | `sbom-03` | Track /etc in Git with etckeeper (auto-commit on every package op) | ✅ done | 30-45 min/host |

@@ -1,0 +1,22 @@
+# rig-win-03: %USERPROFILE%\.wslconfig on the rig's Windows mode (live copy; repo is the
+# source). Apply: copy over, then `wsl --shutdown` (the boot task brings Ubuntu back).
+[wsl2]
+# WSL listeners (LiteLLM :4000, llama-swap :9292) answer on 192.168.10.12 exactly like the
+# CachyOS side, and WSL reaches native Strata on Windows loopback (127.0.0.1:8090).
+networkingMode=mirrored
+dnsTunneling=true
+firewall=true
+# Cap, not a reservation. The services use ~2.1 GB (LiteLLM 1 GB, worker 0.5 GB); the rest
+# of any cap fills with page cache from the worker's NAS reads and stays held. At 10GB that
+# starved Strata: its resident-RAM mode (33 GiB of experts) did not fit (2026-12-07).
+memory=5GB
+swap=4GB
+# 24/7 like the Linux side: never stop the VM because nothing interactive is attached.
+vmIdleTimeout=-1
+
+[general]
+instanceIdleTimeout=-1
+
+[experimental]
+autoMemoryReclaim=dropCache
+hostAddressLoopback=true

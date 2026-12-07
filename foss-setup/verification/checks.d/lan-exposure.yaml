@@ -34,6 +34,7 @@ checks:
   - id: lan-listeners-drift-rig
     name: "rig all-interface TCP listeners match the intended-exposure baseline (SM58)"
     host: mini
+    rig_mode: linux    # rig-win-05: CachyOS listener baseline (helper ssh-es the rig)
     cmd: /opt/verification/bin/listener-drift.sh rig
     expect: '^LISTENER_DRIFT=NONE'
     severity: warn

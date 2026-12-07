@@ -45,6 +45,7 @@ checks:
     tier: fast
     name: "rig llama-swap :9292 is reachable and registers dolphin-venice-24b"
     host: mini
+    rig_mode: any    # rig-win-05: llama-swap lists aliases in model meta, so this passes in both rig modes
     cmd: curl -s -m 10 http://192.168.10.12:9292/v1/models
     expect: 'dolphin-venice-24b'
     severity: warn

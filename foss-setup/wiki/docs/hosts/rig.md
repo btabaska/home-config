@@ -7,8 +7,8 @@ open task; Wake-on-LAN is kept purely as recovery tooling.
 | | |
 |---|---|
 | **Hardware** | i7-12700K · RTX 3090 Ti · 64 GB RAM |
-| **OS** | CachyOS (Arch-based) |
-| **IP / aliases** | `192.168.10.12` · SSH alias `rig` · Tailscale `cachyos.*.ts.net` |
+| **OS** | CachyOS (Arch-based) on the WD SN770 · **dual-boot Windows 11** IoT Enterprise LTSC on the WD SN850X (`C:`) — see [Rig in Windows mode](../runbooks/rig-windows-mode.md) |
+| **IP / aliases** | `192.168.10.12` (both OSes) · SSH alias `rig` (CachyOS) / `rig-win` (Windows) · Tailscale `cachyos.*.ts.net` (CachyOS only) |
 | **Power** | **24/7** — ~130 W idle (accepted 2026-07-08; idle-power-tuning open), 400–600 W under load |
 | **Access** | `ssh rig` any time. Unreachable = incident — see [Recover the rig](../runbooks/wake-the-rig.md) |
 

@@ -6,6 +6,12 @@ the rig's single RTX 3090 Ti + 64 GB RAM through the
 ISTA-DASLab **GSQ-RCO IQ3_S** (84 GB, Strata's highest-quality size). Public
 alias **`strata`** (LiteLLM) / llama-swap model **`strata`**. (lai-31, 2026-10-22.)
 
+!!! note "Windows mode"
+    When the rig is booted into Windows 11, the same lane runs as **native Windows Strata**
+    (`C:\llm\strata`, task `\rig\rig-strata`) behind LiteLLM/llama-swap in WSL2, on the same
+    ports, keys and alias. Every text alias routes to it there. See
+    [Rig in Windows mode](rig-windows-mode.md).
+
 ## How it fits together
 
 ```

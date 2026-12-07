@@ -1,0 +1,16 @@
+# rig-win-03: /etc/systemd/system/make-rshared.service in the rig's WSL Ubuntu.
+# WSL's init leaves / private (systemd on real hosts makes it shared), and docker refuses
+# the retro-cable worker's `rslave` binds of the NAS automounts ("not a shared or slave
+# mount"). Make / recursively shared before docker starts.
+[Unit]
+Description=Make / rshared for docker rslave bind propagation (WSL)
+DefaultDependencies=no
+Before=docker.service local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/mount --make-rshared /
+RemainAfterExit=yes
+
+[Install]
+WantedBy=local-fs.target

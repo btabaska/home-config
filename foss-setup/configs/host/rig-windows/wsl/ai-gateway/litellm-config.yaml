@@ -1,0 +1,63 @@
+# rig-win-04: LiteLLM in the rig's Windows mode. Only Strata serves text here, so every
+# CachyOS text alias routes to it (operator decision 2026-12-07): consumers keep their model
+# names and their virtual keys' model scopes. Absent on purpose (no lane in this mode, so a
+# caller gets a clear "model not found"): chat-vision, embed, rerank.
+# Strata: one request at a time; cold load ~1-2 min (llama-swap's shim).
+model_list:
+  - model_name: strata
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: q38
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: chat
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: chat-fast
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: chat-creative
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: utility
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: cydonia
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: dolphin-venice
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+  - model_name: goetia
+    litellm_params:
+      model: openai/strata
+      api_base: http://127.0.0.1:9292/v1
+      api_key: os.environ/STRATA_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 600
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 2

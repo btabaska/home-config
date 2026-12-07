@@ -1,0 +1,31 @@
+# rig-win-04: llama-swap in the rig's Windows mode. One real lane: native Windows Strata
+# (C:\llm\strata, scheduled task \rig\rig-strata) on 127.0.0.1:8090, lazy. Same shim as the
+# CachyOS `strata` entry: start = POST /load, stop = POST /unload?wait, ttl 30 min so the
+# card goes back to NVENC (retro-cable worker) when nobody is chatting.
+# The CachyOS lane ids are aliases, so direct :9292 callers (journaling's
+# dolphin-venice-24b, Hermes) keep working. Vision/embed/rerank ids are deliberately absent.
+healthCheckTimeout: 900
+
+models:
+  "strata":
+    name: "Qwen3.8-Flash-Next ISTA GSQ-RCO IQ3_S via native Windows Strata (128K)"
+    proxy: http://127.0.0.1:8090
+    checkEndpoint: /health
+    cmd: >-
+      sh -c 'curl -sS --fail-with-body -m 900 -X POST
+      -H "Authorization: Bearer $STRATA_API_KEY" -H "Content-Type: application/json"
+      -d "{}" http://127.0.0.1:8090/load && exec sleep infinity'
+    cmdStop: >-
+      sh -c 'curl -sS -m 330 -X POST
+      -H "Authorization: Bearer $STRATA_API_KEY" -H "Content-Type: application/json"
+      -d "{}" "http://127.0.0.1:8090/unload?wait=300"; kill ${PID}'
+    ttl: 1800
+    aliases:
+      - qwen3.8-27b
+      - gemma4-31b-heretic
+      - gemma4-12b-hauhau
+      - fast-3b
+      - deckard-heretic
+      - dolphin-venice-24b
+      - cydonia-24b
+      - goetia-24b

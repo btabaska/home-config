@@ -1,0 +1,76 @@
+# rig-windows (rig-win-05, 2026-12-07): the rig dual-boots CachyOS and Windows 11.
+# Windows mode serves the two things the fleet needs from the rig — the Strata lane (native
+# Windows Strata behind LiteLLM :4000 + llama-swap :9292 in WSL2, every text alias -> strata)
+# and the retro-cable transcode worker (WSL2 docker, NVENC). Layout + rebuild:
+# configs/host/rig-windows/README.md; runbook wiki/docs/runbooks/rig-windows-mode.md.
+#
+# `rig_mode:` gates checks on the rig's current OS (bin/rig-mode.sh reads the sshd banner;
+# checks_runner.py skips the other mode's checks instead of failing them). Every older check
+# that touches the rig is implicitly `linux`. A rig that is DOWN runs everything and pages.
+checks:
+  - id: rig-mode-known
+    tier: fast
+    name: "rig answers as CachyOS or Windows (sshd banner on 192.168.10.12:22)"
+    host: mini
+    rig_mode: any
+    cmd: /opt/verification/bin/rig-mode.sh
+    expect: '^(linux|windows)$'
+    severity: warn
+    task_id: rig-win-05
+    runbook: wiki/docs/runbooks/rig-windows-mode.md
+
+  - id: rig-win-gateway
+    name: "rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata (LAN)"
+    host: url
+    rig_mode: windows
+    cmd: >-
+      l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness);
+      s=$(curl -s -m 10 http://192.168.10.12:9292/v1/models | grep -c '"id":"strata"');
+      echo "litellm=$l strata_listed=$s"
+    expect: '^litellm=200 strata_listed=1$'
+    severity: warn
+    task_id: rig-win-04
+    runbook: wiki/docs/runbooks/rig-windows-mode.md
+
+  - id: rig-win-strata-e2e
+    tier: daily
+    name: "rig Windows mode: real Strata completion via LiteLLM -> llama-swap shim -> native Strata"
+    host: mini
+    rig_mode: windows
+    timeout: 900
+    cmd: bash /opt/verification/bin/rig-win-strata-e2e.sh
+    expect: '^RIGWIN_STRATA_OK '
+    severity: warn
+    task_id: rig-win-02
+    runbook: wiki/docs/runbooks/rig-windows-mode.md
+
+  - id: containers-manifest-rig-windows
+    name: "rig Windows mode: WSL containers match coverage manifest"
+    host: mini
+    rig_mode: windows
+    # The mini's key is FORCED-COMMAND on the rig (administrators_authorized_keys): whatever
+    # is asked, it runs only `docker ps --format '{{.Names}}'` in WSL Ubuntu.
+    cmd: >-
+      ssh -o BatchMode=yes -o ConnectTimeout=10 rig-win containers
+      | tr -d '\r' | LC_ALL=C sort
+      | diff /opt/verification/coverage/rig-windows.containers - && echo COVERAGE_OK
+    expect: COVERAGE_OK
+    severity: warn
+    task_id: rig-win-05
+    runbook: wiki/docs/runbooks/rig-windows-mode.md
+
+  # Both modes: the worker rewrites progress.json at the LiveTV root when an encode starts or
+  # ends and as `idle` at the end of every pass (worker interval 6 h), so >8 h stale means
+  # the worker is stopped, wedged, or the rig is down — whichever OS it is in.
+  - id: retro-cable-worker-progress
+    name: "retro-cable rig worker: progress.json at the LiveTV root updated within 8 h"
+    host: mini
+    rig_mode: any
+    cmd: >-
+      f=/mnt/nas-livetv/progress.json; m=$(stat -c %Y "$f" 2>/dev/null || echo 0);
+      age=$(( $(date +%s) - m )); [ "$age" -lt 28800 ]
+      && echo "WORKER_PROGRESS_OK age=${age}s" || echo "WORKER_PROGRESS_STALE age=${age}s"
+    expect: '^WORKER_PROGRESS_OK '
+    severity: warn
+    task_id: rig-win-03
+    runbook: wiki/docs/runbooks/rig-windows-mode.md

@@ -15561,5 +15561,128 @@
   "mode": "ai",
   "gate": "",
   "summary": "Alfred (repo ~/GitHub/alfred): React PWA + Node/Hono/SQLite server in front of the Mac's Hermes Agent API server (loopback :8642, API_SERVER_* in ~/.hermes/.env). Runs as launchd us.tabaska.alfred on the MacBook bound to its tailnet IP :8790; mini Caddy vhost alfred.tabaska.us proxies to it. MCP tools on 127.0.0.1:8788. Nightly encrypted backup (launchd us.tabaska.alfred.nightly 02:30) to mini:/opt/stacks/backups/alfred (restic->B2), weekly restore check. Down while the Mac sleeps."
+ },
+ {
+  "id": "rig-win-01",
+  "title": "Rig Windows 11 mode: SSH from the Mac (key-only OpenSSH, LAN+tailnet), 24/7 power, RTC as UTC",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [],
+  "estimate": "30 min",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "mixed",
+  "gate": "",
+  "summary": "Operator request 2026-12-07: the CachyOS drive keeps locking the rig, so the rig also runs the fleet's essentials from its Windows 11 IoT LTSC install (WD SN850X). bootstrap-ssh.ps1 (run once at the console) installs OpenSSH key-only with the homelab-maint key, scopes sshd + ping to LAN/tailnet, sets 24/7 power and turns off Fast Startup. Mac/mini alias rig-win with HostKeyAlias (same IP as CachyOS). RealTimeIsUniversal=1 so both OSes treat the RTC as UTC.",
+  "steps": [
+   "configs/host/rig-windows/bootstrap-ssh.ps1 at the console (elevated).",
+   "ssh alias rig-win on Mac (+ chezmoi) and mini.",
+   "RealTimeIsUniversal=1."
+  ],
+  "verify": "`ssh rig-win whoami` from the Mac; sshd banner OpenSSH_for_Windows on :22."
+ },
+ {
+  "id": "rig-win-02",
+  "title": "Rig Windows mode: native Windows Strata (Qwen3.8-Flash-Next IQ3_S), lazy, boot task",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-01"
+  ],
+  "estimate": "2 hrs",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Native Windows Strata 0.2.28 (Terminal 0.1.76; sha256 + signature checked), not WSL (WSL pins only ~1 GB). C:\\llm\\strata, task \\rig\\rig-strata (S4U, highest privileges, priority 4), loopback :8090, key required, lazy_load via run-defaults.json, CachyOS hand flags via --set resident-experts=on --set vram-reserve-mib=1200, --mtp on (the default silently skipped the draft layer). Lock-pages-in-memory right + Defender exclusion for C:\\llm.",
+  "steps": [
+   "strata-serve.ps1 + install-strata-task.ps1 (configs/host/rig-windows/strata/).",
+   "First launch downloads ~89 GB (model 83.6 + draft 5.2)."
+  ],
+  "verify": "Measured 2026-12-07: cold load + answer 22 s; 1488-token decode 82.5 tok/s (CachyOS 120); 35.2 GiB experts page-locked (full resident mode), MTP draft head loaded."
+ },
+ {
+  "id": "rig-win-03",
+  "title": "Rig Windows mode: WSL2 host + retro-cable transcode worker (NVENC)",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-01"
+  ],
+  "estimate": "2 hrs",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "WSL2 Ubuntu 24.04 with mirrored networking (listeners on 192.168.10.12), systemd, docker-ce + nvidia-container-toolkit (CDI --mode=wsl), 5 GB cap (WSL page cache starved Strata at 10 GB), task \\rig\\rig-wsl keeps it up with nobody logged on, Hyper-V firewall rule for 4000/9292. Worker: retro-cable checkout + .env + retro-cable.db (integrity ok) copied off the CachyOS drive read-only (rescue=nologreplay: its btrfs tree-log is corrupt), same NAS CIFS lines, make-rshared.service for the rslave binds, RC_ENCODER=nvenc (WDDM nvidia-smi idles at 11-16% > gpu.py MAX_UTIL 10).",
+  "steps": [
+   "configs/host/rig-windows/wsl/ (wslconfig, wsl.conf, apply-wsl.ps1, make-rshared.service).",
+   "ops/rig/up.sh in WSL."
+  ],
+  "verify": "hevc_nvenc test encode in the worker container (300/300 frames); worker pass 2026-12-07: 16321 skipped (caught up), 54 content failures (Pokemon S20 jpn-only audio); progress.json fresh."
+ },
+ {
+  "id": "rig-win-04",
+  "title": "Rig Windows mode: LiteLLM :4000 + llama-swap :9292 in WSL, every text alias -> strata",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-02",
+   "rig-win-03"
+  ],
+  "estimate": "1-2 hrs",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Same digest-pinned images as CachyOS, host networking, LiteLLM DB carried over from the CachyOS volume so every virtual key keeps its value and model scope. Operator decision 2026-12-07: all text aliases (q38, chat, chat-fast, chat-creative, utility, roleplay) and the CachyOS llama-swap ids (dolphin-venice-24b etc.) route to strata; vision/embed/rerank absent. llama-swap shim identical to CachyOS (ttl 30 min). Gateway secrets copied to the vault (ai_stack.litellm_master_key/salt_key/postgres_*) — they existed only on the failing drive.",
+  "steps": [
+   "configs/host/rig-windows/wsl/ai-gateway/ -> /opt/ai-gateway."
+  ],
+  "verify": "All 6 tested virtual keys list their original scopes on :4000 and via llm.tabaska.us; OWUI key -> strata completion OK."
+ },
+ {
+  "id": "rig-win-05",
+  "title": "Mode-aware monitoring: rig_mode gating + Windows-mode checks + coverage",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-04"
+  ],
+  "estimate": "1-2 hrs",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "bin/rig-mode.sh reads the sshd banner (linux|windows|down). checks_runner.py: optional rig_mode per check; untagged checks that run on/probe the rig are linux; the other mode's checks are SKIPPED, a down rig still runs and pages; results carry rig_mode. New checks.d/rig-windows.yaml (rig-mode-known, rig-win-gateway, rig-win-strata-e2e, containers-manifest-rig-windows via a forced-command mini key, retro-cable-worker-progress in both modes); coverage/rig-windows.containers; retro-cable-rig-worker-1 added to coverage/rig.containers (was missing).",
+  "steps": [
+   "Deploy via scripts/verification/deploy.sh."
+  ],
+  "verify": "In Windows mode: 67 CachyOS rig checks skipped (not failed); 5/5 rig-windows checks pass from /opt/verification."
+ },
+ {
+  "id": "rig-win-06",
+  "title": "Rig dual-boot follow-ups (operator decisions)",
+  "host": "rig",
+  "type": "async",
+  "depends_on": [
+   "rig-win-05"
+  ],
+  "estimate": "varies",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "human",
+  "gate": "",
+  "summary": "Open after rig-win-01..05: (1) CachyOS drive — its btrfs root needs `btrfs rescue zero-log` to boot again, or retire it; (2) single source for the retro-cable worker DB before the CachyOS worker ever runs again; (3) retro-cable: make gpu.py MAX_UTIL an env knob (RC_GPU_MAX_UTIL) instead of forcing NVENC; (4) RAM: Strata leaves ~3 GB free on Windows — trim logon autostarts (Steam/Epic/Discord/Docker Desktop) or uninstall Docker Desktop; (5) consider moving LiteLLM off the rig so keys stop diverging between modes; (6) Tailscale on Windows if tailnet access to the rig matters.",
+  "steps": [
+   "Operator picks; each becomes its own task."
+  ],
+  "verify": "n/a"
  }
 ]

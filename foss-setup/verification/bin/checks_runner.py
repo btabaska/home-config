@@ -30,6 +30,15 @@ ENV_FILE = os.environ.get("VERIFICATION_ENV_FILE", "/etc/verification/env")
 CHECK_TIMEOUT = 60  # seconds per check
 SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
 LOCAL_HOSTNAMES = ("macmini", "mini")  # runner host: 'mini'/'local' run without ssh
+# rig-win-05: the rig dual-boots CachyOS / Windows 11. A check needs one OS (`rig_mode:
+# linux|windows`) or either (`any`). Without the key, a check that runs on or probes the rig
+# is a CachyOS check — every rig check predates Windows mode. bin/rig-mode.sh reads the sshd
+# banner; the other mode's checks are SKIPPED, never failed. A `down` rig runs them all, so a
+# real outage still pages.
+RIG_MODES = ("any", "linux", "windows")
+RIG_REF = re.compile(r"cachyos\.tailb31641|192\.168\.10\.12\b"
+                     r"|\bssh\b[^|;&\n]*\s(?:rig|rig-code)(?=[\s'\"]|$)")
+RIG_MODE_SCRIPT = os.path.join(SCRIPT_DIR, "rig-mode.sh")
 
 
 def load_env_file(path):
@@ -65,8 +74,29 @@ def load_checks(checks_dir):
                     raise ValueError(f"{fname}: check missing '{field}': {c}")
             if "expect" not in c and "expect_exit" not in c:
                 raise ValueError(f"{fname}: {c['id']} needs expect or expect_exit")
+            if c.get("rig_mode", "any") not in RIG_MODES:
+                raise ValueError(f"{fname}: {c['id']} rig_mode must be one of {RIG_MODES}")
             checks.append(c)
     return checks
+
+
+def check_rig_mode(check):
+    """The rig OS a check needs: its explicit `rig_mode`, else linux if it touches the rig."""
+    if "rig_mode" in check:
+        return check["rig_mode"]
+    if check["host"] == "rig" or RIG_REF.search(check["cmd"]):
+        return "linux"
+    return "any"
+
+
+def detect_rig_mode():
+    """linux | windows | down from bin/rig-mode.sh; 'unknown' if the probe itself broke."""
+    try:
+        out = subprocess.run(["bash", RIG_MODE_SCRIPT], capture_output=True, text=True,
+                             timeout=20).stdout.strip()
+    except Exception:
+        return "unknown"
+    return out if out in ("linux", "windows", "down") else "unknown"
 
 
 def run_check(check):
@@ -222,12 +252,24 @@ def main():
     else:
         runnable = [c for c in checks if c.get("enabled", True)]
 
+    # rig-win-05: probe the rig's OS once, only if something runnable depends on it.
+    rig_mode = None
+    if any(check_rig_mode(c) != "any" for c in runnable):
+        rig_mode = detect_rig_mode()
+
     results, skipped = [], []
     for c in checks:
         entry = {k: c.get(k) for k in
                  ("id", "name", "host", "domain", "cmd", "severity",
                   "task_id", "runbook")}
-        if c in runnable:
+        want = check_rig_mode(c)
+        if c in runnable and want != "any" and rig_mode in ("linux", "windows") \
+                and want != rig_mode:
+            entry.update({"status": "skipped", "exit_code": None,
+                          "output": f"rig is in {rig_mode} mode (check needs {want})",
+                          "duration_s": 0.0})
+            skipped.append(c["id"])
+        elif c in runnable:
             entry.update(run_check(c))
         else:
             entry.update({"status": "skipped", "exit_code": None,
@@ -289,6 +331,7 @@ def main():
         "timestamp": now,
         "runner_host": platform.node(),
         "host_filter": args.host,
+        "rig_mode": rig_mode,
         "summary": {"total": len(ran), "passed": len(ran) - len(failed),
                     "failed": len(failed), "crit_failed": len(crit_failed),
                     "skipped": len(skipped)},
@@ -322,7 +365,7 @@ def main():
     lines = [f"# Verification run — {now}", "",
              f"**{doc['summary']['passed']}/{doc['summary']['total']} passed**, "
              f"{len(failed)} failed ({len(crit_failed)} crit), "
-             f"{len(skipped)} skipped.", ""]
+             f"{len(skipped)} skipped." + (f" Rig mode: **{rig_mode}**." if rig_mode else ""), ""]
     if failed:
         lines += ["## Failed", "",
                   "| id | sev | task | output (first line) |",

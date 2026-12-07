@@ -8,6 +8,7 @@ checks:
     tier: fast
     name: "syncthing NAS hub: rig + mini both connected over direct LAN (no cloud relay)"
     host: nas
+    rig_mode: linux    # rig-win-05: needs the rig Syncthing peer (CachyOS only)
     cmd: >-
       API=$(grep -o '<apikey>[^<]*</apikey>' /volume1/docker/syncthing/config/config.xml | sed 's/<[^>]*>//g');
       curl -s -H "X-API-Key: $API" http://127.0.0.1:8384/rest/system/connections
@@ -34,6 +35,7 @@ checks:
     tier: fast
     name: "syncthing GUI reverse-proxy URLs (hub + rig) serve via Caddy"
     host: mini
+    rig_mode: linux    # rig-win-05: syncthing-rig vhost is CachyOS-only (skips the mini half too in Windows mode)
     cmd: >-
       out="";
       for h in syncthing.tabaska.us syncthing-rig.tabaska.us; do

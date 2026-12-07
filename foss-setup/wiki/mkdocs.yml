@@ -172,6 +172,7 @@ nav:
       - Unsloth Studio (web UI / llama-swap provider / MCP tools): runbooks/unsloth-studio.md
       - Qwen3.8-27B vLLM option lane (qwen38-27b-rtx3090 / stopped-by-default / switch procedure): runbooks/qwen38-vllm.md
       - Strata lane (Qwen3.8-Flash-Next IQ3_S on GPU+RAM / llama-swap shim / lazy load): runbooks/strata.md
+      - Rig in Windows mode (native Strata + WSL gateway + transcode worker / rig_mode check gating): runbooks/rig-windows-mode.md
       - Alfred (personal-assistant PWA / Hermes API server / Mac launchd): runbooks/alfred.md
       - Retro Cable (tv.home LAN vhost / own-repo deploy / checks): runbooks/retro-cable.md
       - Kiwix (offline ZIM library / no hot-add / sequential queue): runbooks/kiwix.md
@@ -310,6 +311,7 @@ nav:
       - rig: reference/checks/rig.md
       - rig-host-stability: reference/checks/rig-host-stability.md
       - rig-immich-ml: reference/checks/rig-immich-ml.md
+      - rig-windows: reference/checks/rig-windows.md
       - secrets: reference/checks/secrets.md
       - seedbox: reference/checks/seedbox.md
       - soularr-backlog: reference/checks/soularr-backlog.md

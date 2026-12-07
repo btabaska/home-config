@@ -1,0 +1,60 @@
+# Checks — rig-windows
+
+`foss-setup/verification/checks.d/rig-windows.yaml` — 5 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+
+## `rig-mode-known`
+
+rig answers as CachyOS or Windows (sshd banner on 192.168.10.12:22)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-05` · **enabled:** True
+- **expects:** `^(linux|windows)$`
+
+```bash
+/opt/verification/bin/rig-mode.sh
+```
+
+## `rig-win-gateway`
+
+rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata (LAN)
+
+- **host:** `url` · **severity:** `warn` · **guards task:** `rig-win-04` · **enabled:** True
+- **expects:** `^litellm=200 strata_listed=1$`
+
+```bash
+l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness); s=$(curl -s -m 10 http://192.168.10.12:9292/v1/models | grep -c '"id":"strata"'); echo "litellm=$l strata_listed=$s"
+```
+
+## `rig-win-strata-e2e`
+
+rig Windows mode: real Strata completion via LiteLLM -> llama-swap shim -> native Strata
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-02` · **enabled:** True
+- **expects:** `^RIGWIN_STRATA_OK `
+
+```bash
+bash /opt/verification/bin/rig-win-strata-e2e.sh
+```
+
+## `containers-manifest-rig-windows`
+
+rig Windows mode: WSL containers match coverage manifest
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-05` · **enabled:** True
+- **expects:** `COVERAGE_OK`
+
+```bash
+ssh -o BatchMode=yes -o ConnectTimeout=10 rig-win containers | tr -d '\r' | LC_ALL=C sort | diff /opt/verification/coverage/rig-windows.containers - && echo COVERAGE_OK
+```
+
+## `retro-cable-worker-progress`
+
+retro-cable rig worker: progress.json at the LiveTV root updated within 8 h
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-03` · **enabled:** True
+- **expects:** `^WORKER_PROGRESS_OK `
+
+```bash
+f=/mnt/nas-livetv/progress.json; m=$(stat -c %Y "$f" 2>/dev/null || echo 0); age=$(( $(date +%s) - m )); [ "$age" -lt 28800 ] && echo "WORKER_PROGRESS_OK age=${age}s" || echo "WORKER_PROGRESS_STALE age=${age}s"
+```
+
+[← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)
