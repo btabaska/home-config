@@ -102,7 +102,7 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
 - **NVENC is forced** (`RC_ENCODER=nvenc` in the worker `.env`). Windows `nvidia-smi`
   reads 11–16 % utilization at idle, above retro-cable's hard-coded 10 % gate.
 - **RAM:** Strata keeps ~30–33 GiB of experts in page-locked RAM. The WSL cap is 5 GB
-  because WSL's page cache grows to the cap and holds it. Desktop launchers (Steam, Epic,
-  overlays) take another ~3 GB at logon.
+  because WSL's page cache grows to the cap and holds it. Steam, Discord, Epic and Docker
+  Desktop no longer start at logon (disabled 2026-12-07, Task Manager → Startup apps).
 - **Clock:** `RealTimeIsUniversal=1` is set, so Windows and CachyOS agree that the RTC is UTC.
 - **Docker Desktop** is still installed; its Ubuntu integration is off. Leave it off.

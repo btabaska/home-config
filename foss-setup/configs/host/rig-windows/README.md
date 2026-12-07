@@ -92,5 +92,10 @@ Not in git (secrets / other repos):
   4 (Normal): Below-normal throttles Strata's expert load ~25x, and without highest
   privileges the task loses `SeLockMemoryPrivilege`.
 - `ssh` under Windows has no `USERDOMAIN`; use `[Security.Principal.WindowsIdentity]::GetCurrent().Name`.
-- Docker Desktop is still installed and autostarts at logon; its Ubuntu integration is off
-  (`settings-store.json`). Turning it back on would shadow docker-ce's socket.
+- Docker Desktop is still installed; its Ubuntu integration is off (`settings-store.json`).
+  Turning it back on would shadow docker-ce's socket.
+- Logon autostart of **Steam, Discord, Epic Games Launcher and Docker Desktop is disabled**
+  (2026-12-07, operator request, for Strata's RAM): `03` flags under
+  `HKCU\…\Explorer\StartupApproved\Run`, as Task Manager's Startup tab writes them, so it
+  holds even when an app rewrites its `Run` value. Re-enable in Task Manager → Startup apps.
+  Battle.net still autostarts.
