@@ -49,9 +49,12 @@ Not in git (secrets / other repos):
 - `/opt/ai-gateway/pgdata` — the LiteLLM DB carried over from the CachyOS volume
   `docker_litellm_pgdata` (pristine copy: `/opt/rig-salvage/`). Every virtual key kept its
   value and model scope. **Keys minted in one mode do not exist in the other.**
-- `/home/btabaska/retro-cable-worker` — the retro-cable checkout (commit `8aee987`, branch
-  `m5/station-manager`), copied with its `ops/rig/.env` and `ops/rig/data/retro-cable.db` from
-  CachyOS. The `.env` gained a `rig-win-03` block: `RC_ENCODER=nvenc`, `RC_GPU_QUEUE_URL=`.
+- `/home/btabaska/retro-cable-worker` — the retro-cable checkout (detached at `fef6dfe`,
+  `m5/station-manager` + PR #31), copied with its `ops/rig/.env` and `ops/rig/data/retro-cable.db`
+  from CachyOS. The `.env` gained a `rig-win-03` block: `RC_GPU_MAX_UTIL=25`, `RC_GPU_QUEUE_URL=`
+  (encoder stays `auto`). WSL has no GitHub credentials: update it with a `git bundle` from the
+  Mac (`git bundle create x.bundle origin/m5/station-manager ^<deployed>`, scp to `C:\llm\wsl\`,
+  `git fetch <bundle> origin/m5/station-manager && git checkout FETCH_HEAD`, `ops/rig/up.sh`).
 - `/etc/samba/cred-nas` + three `/etc/fstab` lines (TV ro, movies ro, LiveTV rw) — same as CachyOS.
 
 ## Rebuild from scratch
@@ -81,8 +84,9 @@ Not in git (secrets / other repos):
   frozen at 2026-12-07 10:47. Before the CachyOS worker runs again, copy the WSL one back
   (or stop that container): a stale DB re-encodes and mis-tracks deleted Live TV sources.
 - `nvidia-smi` under WDDM reports 11-16 % "utilization" at idle P8 clocks (Windows' own GPU
-  counters: desktop <1 %). retro-cable `gpu.py` hard-codes `MAX_UTIL = 10`, so `auto` would
-  never pick NVENC here — hence `RC_ENCODER=nvenc`.
+  counters: desktop <1 %), above retro-cable's default idle bar of 10, so `auto` never picked
+  NVENC. Fixed by retro-cable PR #31 (`RC_GPU_MAX_UTIL`, 25 here): verified idle -> nvenc,
+  Strata loaded (~1.2 GiB VRAM free) -> x264.
 - WSL's page cache fills whatever `memory=` allows (the worker reads video over CIFS). At
   10 GB it starved Strata out of its full resident-RAM mode; the cap is 5 GB.
 - Strata's run config (`%LOCALAPPDATA%\Strata\launch\iq3_s-128k.json`) is rebuilt on every

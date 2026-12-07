@@ -8,7 +8,7 @@ things the fleet needs from it:
   `chat-fast`, `chat-creative`, `utility`, the roleplay names, and the CachyOS llama-swap
   ids such as `dolphin-venice-24b`). Clients keep their names and keys.
 - **Retro Cable transcoding**: the same worker container, converting into the NAS LiveTV
-  share with NVENC.
+  share (NVENC while the card is idle, x264 while Strata holds it).
 
 Everything else on the rig (OWUI, vision, embeddings, ComfyUI, Immich ML, game servers,
 fleet-mcp, Syncthing, restic) runs only on CachyOS. Its checks are **skipped** while the
@@ -99,8 +99,9 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
   needs `btrfs rescue zero-log` before it boots. Read-only access from Windows:
   `wsl --mount \\.\PHYSICALDRIVE2 --partition 2 --type btrfs --options "ro,rescue=nologreplay,subvolid=5"`,
   then `wsl --unmount \\.\PHYSICALDRIVE2`.
-- **NVENC is forced** (`RC_ENCODER=nvenc` in the worker `.env`). Windows `nvidia-smi`
-  reads 11–16 % utilization at idle, above retro-cable's hard-coded 10 % gate.
+- **GPU idle bar is 25 %** (`RC_GPU_MAX_UTIL=25` in the worker `.env`, retro-cable PR #31).
+  Windows `nvidia-smi` reads 11–16 % utilization at idle, above the default bar of 10 %, so
+  without it `auto` never picked NVENC. With Strata loaded the free-VRAM rule still picks x264.
 - **RAM:** Strata keeps ~30–33 GiB of experts in page-locked RAM. The WSL cap is 5 GB
   because WSL's page cache grows to the cap and holds it. Steam, Discord, Epic and Docker
   Desktop no longer start at logon (disabled 2026-12-07, Task Manager → Startup apps).

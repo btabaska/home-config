@@ -74,7 +74,7 @@ Shows that Retro Cable needs but Plex doesn't have are downloaded by two
 - **Profile `LiveTV SD`:** SD qualities rank above a 720p fallback, with no
   upgrades. Everything is re-encoded to 480p HEVC anyway.
 - **The rig worker runs in either rig OS** (CachyOS host docker, or WSL2 docker in
-  [Windows mode](rig-windows-mode.md), NVENC forced). Check `retro-cable-worker-progress`
+  [Windows mode](rig-windows-mode.md), with `RC_GPU_MAX_UTIL=25`). Check `retro-cable-worker-progress`
   watches `progress.json` at the LiveTV root in both.
 - **Originals are deleted** by the rig worker once the HEVC copy passes its
   whole-encode check. *Unmonitor deleted* is on in both twins, so Sonarr and
