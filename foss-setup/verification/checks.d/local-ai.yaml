@@ -75,6 +75,7 @@ checks:
     tier: daily
     name: "OWUI web search consumer path returns SearXNG-sourced pages (lai-03)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 300
     cmd: >-
       w=$(curl -s -m 15 -H "Authorization:Bearer $OWUI_API_KEY" "$OWUI_URL/api/v1/retrieval/config"
@@ -116,6 +117,7 @@ checks:
   - id: owui-mcp-tools
     name: "OWUI native MCP tool servers wired + visible-tool budget (lai-04)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 90
     cmd: python3 /opt/verification/bin/owui-mcp-tools.py
     expect: '^OWUI_MCP_OK '
@@ -318,6 +320,7 @@ checks:
   - id: owui-code-exec
     name: "OWUI terminal proxy runs real code on mini open-terminal (lai-09)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 120
     cmd: >-
       r=$(curl -s -m 90 -X POST -H "Authorization:Bearer $OWUI_API_KEY" -H "Content-Type:application/json"
@@ -398,6 +401,7 @@ checks:
   - id: image-browser-mcp
     name: "comfyui-mcp + playwright-mcp handshake/nav + OWUI image-engine config (lai-11)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 120
     cmd: python3 /opt/verification/bin/image-browser-mcp.py
     expect: '^IMGBROWSER_OK '
@@ -669,6 +673,7 @@ checks:
     tier: daily
     name: "OWUI identify_plant tool chain narrates the golden dandelion (lai-22)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 360
     cmd: PLANT_MODEL=q38 python3 /opt/verification/bin/owui-plant-id-e2e.py
     expect: '^PLANT_ID_E2E_OK '
@@ -691,6 +696,7 @@ checks:
     tier: daily
     name: "identify_plant resolves the image from UI-shaped messages (image_url parts, files stripped)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 240
     cmd: python3 /opt/verification/bin/owui-plant-id-ui-path.py
     expect: '^PLANT_UI_PATH_OK '
@@ -713,6 +719,7 @@ checks:
     tier: daily
     name: "chat-vision lane native vision describes the golden image via OWUI (lai-22)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 360
     cmd: python3 /opt/verification/bin/owui-chat-vision.py
     expect: '^CHAT_VISION_OK '
@@ -758,6 +765,7 @@ checks:
   - id: plant-scout-preset
     name: "Plant Scout preset intact (active, base=chat-vision, vision, identify_plant tool)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 30
     cmd: >-
       curl -s -m 15 -H "Authorization:Bearer $OWUI_API_KEY" "$OWUI_URL/api/v1/models/model?id=plant-scout"

@@ -119,6 +119,7 @@ checks:
     tier: fast
     name: "rig Open WebUI holds the Save-to-Journal action (installed + active)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     cmd: curl -s -m 8 -H "Authorization:Bearer $OWUI_API_KEY" "$OWUI_URL/api/v1/functions/id/save_to_journal" | python3 -c 'import sys,json;f=json.load(sys.stdin);print("OWUI_SAVE_FN_OK" if (f.get("is_active") and f.get("type")=="action") else "OWUI_SAVE_FN_DRIFT "+json.dumps({"active":f.get("is_active"),"type":f.get("type")}))'
     expect: '^OWUI_SAVE_FN_OK$'
     severity: warn
@@ -130,6 +131,7 @@ checks:
     tier: fast
     name: "rig Open WebUI holds the Journaling Coach preset (base dolphin-venice, active)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     cmd: curl -s -m 8 -H "Authorization:Bearer $OWUI_API_KEY" "$OWUI_URL/api/v1/models/model?id=journaling-coach" | python3 -c 'import sys,json;m=json.load(sys.stdin);print("OWUI_COACH_PRESET_OK" if (m.get("base_model_id")=="dolphin-venice" and m.get("is_active")) else "OWUI_COACH_PRESET_DRIFT "+json.dumps({"base":m.get("base_model_id"),"active":m.get("is_active")}))'
     expect: '^OWUI_COACH_PRESET_OK$'
     severity: warn
@@ -231,6 +233,7 @@ checks:
     tier: fast
     name: "memos MCP agent lane: real handshake + OWUI connection wired (journal-09)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     cmd: python3 /opt/verification/bin/journaling-memos-mcp.py
     expect: '^MEMOS_MCP_OK$'
     severity: warn

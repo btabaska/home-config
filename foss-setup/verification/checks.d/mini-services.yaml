@@ -348,6 +348,7 @@ checks:
   - id: mini-wiki-rag-retrieval
     name: "OWUI homelab-wiki collection returns real chunks for a retrieval query (RAG consumer end)"
     host: mini
+    rig_mode: linux    # rig-win-05: needs Open WebUI (CachyOS only)
     timeout: 60
     cmd: |
       python3 - <<'PY'

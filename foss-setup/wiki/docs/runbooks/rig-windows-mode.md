@@ -70,6 +70,9 @@ EOF
 `checks_runner.py` asks `bin/rig-mode.sh` for the mode once per run. A check declares
 `rig_mode: linux|windows|any`. Without the key, a check that runs on the rig (`host: rig`)
 or probes it (the CachyOS tailnet name, `192.168.10.12`, `ssh rig`) counts as `linux`.
+Checks that reach the rig only indirectly carry an explicit `rig_mode: linux`, for example
+anything that needs Open WebUI through `$OWUI_URL` or a helper script. **Tag every new check
+that depends on a CachyOS-only service.**
 The other mode's checks are reported **skipped**, and the summary shows `Rig mode:`.
 **A rig that is down runs and fails everything**, so a real outage still pages.
 
