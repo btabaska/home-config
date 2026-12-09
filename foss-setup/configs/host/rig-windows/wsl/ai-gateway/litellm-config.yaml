@@ -1,7 +1,8 @@
-# rig-win-04: LiteLLM in the rig's Windows mode. Only Strata serves text here, so every
-# CachyOS text alias routes to it (operator decision 2026-12-07): consumers keep their model
-# names and their virtual keys' model scopes. Absent on purpose (no lane in this mode, so a
-# caller gets a clear "model not found"): chat-vision, embed, rerank.
+# rig-win-04: LiteLLM in the rig's Windows mode. Every CachyOS text alias routes to Strata
+# (operator decision 2026-12-07): consumers keep their model names and their virtual keys'
+# model scopes. Second lane since 2026-12-08: q4u (rig-win-07), by its own name only.
+# Absent on purpose (no lane in this mode, so a caller gets a clear "model not found"):
+# chat-vision, embed, rerank.
 # Strata: one request at a time; cold load ~1-2 min (llama-swap's shim).
 model_list:
   - model_name: strata
@@ -49,6 +50,17 @@ model_list:
       model: openai/strata
       api_base: http://127.0.0.1:9292/v1
       api_key: os.environ/STRATA_API_KEY
+  # rig-win-07: Qwen4-35B-A3B Uncensored (llama.cpp on native Windows, via llama-swap). Its own
+  # name, not an alias: asking for it evicts Strata and vice versa. Thinking model (effort
+  # default high); with vision.
+  - model_name: q4u
+    litellm_params:
+      model: openai/q4u
+      api_base: http://127.0.0.1:9292/v1
+      api_key: none
+    model_info:
+      supports_vision: true
+      supports_reasoning: true
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

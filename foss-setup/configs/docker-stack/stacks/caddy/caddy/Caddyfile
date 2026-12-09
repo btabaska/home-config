@@ -321,6 +321,15 @@ unsloth.{$DOMAIN} {
 	reverse_proxy {$RIG_IP}:8210
 }
 
+# otaku — roleplay / creative-writing frontend with long-term memory (rig Windows mode, WSL
+# docker :9600, enclavum/otaku built from its tag; rig-win-08, 2026-12-08). Writes with q4u
+# (Qwen4-35B-A3B Uncensored) through LiteLLM on a q4u-only virtual key. otaku's own password
+# (vault otaku.web_password) gates it; LAN/tailnet posture. Down while the rig is in CachyOS.
+otaku.{$DOMAIN} {
+	import local_tls
+	reverse_proxy {$RIG_IP}:9600
+}
+
 # Marinara-Engine — creative/RP chat (rig, on-demand; ghcr pasta-devs/marinara-engine,
 # ALPHA). Its own Basic Auth is void behind Docker userland-proxy (the app only sees a
 # trusted private/Docker IP), so Caddy is the auth gate here (user+bcrypt hash in .env).

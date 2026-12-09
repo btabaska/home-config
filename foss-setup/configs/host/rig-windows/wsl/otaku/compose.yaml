@@ -1,0 +1,32 @@
+# rig-win-08: otaku (enclavum/otaku, AGPL-3.0) — roleplay / creative-writing frontend with
+# long-term memory and background agents, on the rig's WSL2 docker (Windows mode only).
+# Live: /opt/otaku/ in WSL (this file + .env 0600 + src/ = a checkout of the release tag +
+# data/ = otaku's home: configs, SQLite stories + daily backups, pictures, logs).
+# Public: https://otaku.tabaska.us (mini Caddy -> 192.168.10.12:9600, LAN/tailnet posture).
+# Model: LiteLLM :4000 `q4u` (Qwen4-35B-A3B Uncensored) through otaku's Generic OpenAI
+# provider; the key is a LiteLLM virtual key scoped to q4u (vault ai_stack.otaku_litellm_key),
+# read from GENERIC_API_KEY at request time and never written to data/configs.
+# No published image: built from the tag. Bump: `git -C src fetch --tags && git -C src
+# checkout <tag>`, set the tag below, `docker compose up -d --build`.
+name: otaku
+
+services:
+  otaku:
+    container_name: otaku
+    image: otaku:v0.11.1
+    build:
+      context: ./src
+    restart: unless-stopped
+    # Host networking: WSL mirrored mode puts :9600 on 192.168.10.12 and lets otaku reach
+    # LiteLLM on 127.0.0.1:4000.
+    network_mode: host
+    environment:
+      OTAKU_WEB_HOST: 0.0.0.0
+      OTAKU_WEB_PORT: "9600"
+      OTAKU_WEB_HTTPS: "off"            # TLS terminates on the mini's Caddy
+      OTAKU_WEB_PASSWORD: ${OTAKU_WEB_PASSWORD}   # vault otaku.web_password; hashed at launch
+      OTAKU_LOCAL_ENGINES_HOST: 127.0.0.1
+      OTAKU_DISABLE_UPDATE_CHECK: "1"   # pinned build; bumps go through this file
+      GENERIC_API_KEY: ${OTAKU_LITELLM_KEY}
+    volumes:
+      - ./data:/data

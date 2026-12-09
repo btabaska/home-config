@@ -1,7 +1,8 @@
 # rig-windows (rig-win-05, 2026-12-07): the rig dual-boots CachyOS and Windows 11.
 # Windows mode serves the two things the fleet needs from the rig — the Strata lane (native
-# Windows Strata behind LiteLLM :4000 + llama-swap :9292 in WSL2, every text alias -> strata)
-# and the retro-cable transcode worker (WSL2 docker, NVENC). Layout + rebuild:
+# Windows Strata behind LiteLLM :4000 in WSL2 + native llama-swap :9292, every text alias -> strata)
+# and the retro-cable transcode worker (WSL2 docker, NVENC) — plus, since 2026-12-08, the q4u lane
+# (Qwen4-35B-A3B Uncensored on llama.cpp, rig-win-07) and otaku (rig-win-08). Layout + rebuild:
 # configs/host/rig-windows/README.md; runbook wiki/docs/runbooks/rig-windows-mode.md.
 #
 # `rig_mode:` gates checks on the rig's current OS (bin/rig-mode.sh reads the sshd banner;
@@ -20,14 +21,15 @@ checks:
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
   - id: rig-win-gateway
-    name: "rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata (LAN)"
+    name: "rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata and q4u (LAN)"
     host: url
     rig_mode: windows
     cmd: >-
       l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness);
-      s=$(curl -s -m 10 http://192.168.10.12:9292/v1/models | grep -c '"id":"strata"');
-      echo "litellm=$l strata_listed=$s"
-    expect: '^litellm=200 strata_listed=1$'
+      m=$(curl -s -m 10 http://192.168.10.12:9292/v1/models);
+      s=$(echo "$m" | grep -c '"id":"strata"'); q=$(echo "$m" | grep -c '"id":"q4u"');
+      echo "litellm=$l strata_listed=$s q4u_listed=$q"
+    expect: '^litellm=200 strata_listed=1 q4u_listed=1$'
     severity: warn
     task_id: rig-win-04
     runbook: wiki/docs/runbooks/rig-windows-mode.md
@@ -42,6 +44,31 @@ checks:
     expect: '^RIGWIN_STRATA_OK '
     severity: warn
     task_id: rig-win-02
+    runbook: wiki/docs/runbooks/rig-windows-mode.md
+
+  - id: rig-win-q4u-e2e
+    tier: daily
+    name: "rig Windows mode: real q4u text + image completion with otaku's key via LiteLLM -> llama-swap -> llama.cpp"
+    host: mini
+    rig_mode: windows
+    timeout: 900
+    cmd: bash /opt/verification/bin/rig-win-q4u-e2e.sh
+    expect: '^RIGWIN_Q4U_OK '
+    severity: warn
+    task_id: rig-win-07
+    runbook: wiki/docs/runbooks/rig-windows-mode.md
+
+  # otaku through Caddy, signed in: what otaku itself sees (provider lists q4u, writing model
+  # pinned). Read-only. Down in CachyOS mode by design (rig_mode gate).
+  - id: otaku-e2e
+    name: "otaku: signs in via otaku.tabaska.us; Generic provider lists q4u; writing model generic/q4u"
+    host: mini
+    rig_mode: windows
+    timeout: 120
+    cmd: bash /opt/verification/bin/otaku-e2e.sh
+    expect: '^OTAKU_OK '
+    severity: warn
+    task_id: rig-win-08
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
   - id: containers-manifest-rig-windows

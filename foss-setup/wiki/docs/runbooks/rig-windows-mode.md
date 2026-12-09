@@ -10,25 +10,33 @@ things the fleet needs from it:
 - **Retro Cable transcoding**: the same worker container, converting into the NAS LiveTV
   share (NVENC while the card is idle, x264 while Strata holds it).
 
+Windows-only extras (2026-12-08):
+
+- **`q4u`** — Qwen4-35B-A3B Uncensored (tanarchy's edit of ISTA's GSQ-RCO IQ3_XXS) on llama.cpp,
+  262144 context, MTP (~125 tok/s), vision. Its own model name in LiteLLM and llama-swap; asking
+  for `q4u` unloads Strata and vice versa (~14 s swap). `rig-win-07`.
+- **[otaku](https://otaku.tabaska.us)** — roleplay/story frontend with long-term memory, writing
+  with `q4u`. Its own password (vault `otaku.web_password`) gates it. `rig-win-08`.
+
 Everything else on the rig (OWUI, vision, embeddings, ComfyUI, Immich ML, game servers,
 fleet-mcp, Syncthing, restic) runs only on CachyOS. Its checks are **skipped** while the
-rig is in Windows, not failed (see Monitoring). Built 2026-12-07 (`rig-win-01`…`05`);
+rig is in Windows, not failed (see Monitoring). Built 2026-12-07 (`rig-win-01`…`05`, `07`, `08`);
 rebuild steps and every file: `foss-setup/configs/host/rig-windows/README.md`.
 
 ## How it fits together
 
 ```
-LAN / mini Caddy (llm.tabaska.us) / Hermes / journaling / retro-cable station manager
+LAN / mini Caddy (llm.tabaska.us, otaku.tabaska.us) / Hermes / journaling / station manager
    │
    ▼  192.168.10.12  (WSL2 mirrored networking: WSL listeners are on the Windows IP)
- ┌─ WSL2 Ubuntu 24.04 (docker-ce, systemd) ───────────────────────────────┐
- │  litellm :4000  ──►  llama-swap :9292  (`strata` shim: POST /load, ttl 30 min)
- │  litellm-db (postgres, 127.0.0.1)                     │                │
- │  retro-cable-rig-worker-1  (NVENC via CDI)            │                │
- │      NAS: tv ro, movies ro, LiveTV rw (CIFS automount)│                │
- └───────────────────────────────────────────────────────┼────────────────┘
-                                                         ▼ 127.0.0.1:8090
-                         native Windows Strata (task \rig\rig-strata, lazy, key required)
+ ┌─ WSL2 Ubuntu 24.04 (docker-ce, systemd) ──────────────────────────────┐
+ │  otaku :9600 ──► litellm :4000 ──┐   litellm-db (postgres, 127.0.0.1)   │
+ │  retro-cable-rig-worker-1 (NVENC via CDI; NAS tv ro, movies ro, LiveTV rw)│
+ └──────────────────────────────────┼──────────────────────────────────────┘
+                                    ▼ 127.0.0.1:9292
+   native Windows llama-swap (task \rig\rig-llama-swap; one lane at a time, ttl 30 min)
+      ├─ strata ─► strata-shim.ps1 (POST /load) ─► native Strata 127.0.0.1:8090 (task \rig\rig-strata)
+      └─ q4u    ─► llama-server.exe (llama.cpp b13083) on 127.0.0.1:10001
 ```
 
 | what | where |
@@ -38,6 +46,9 @@ LAN / mini Caddy (llm.tabaska.us) / Hermes / journaling / retro-cable station ma
 | Strata run config | `%LOCALAPPDATA%\Strata\launch\iq3_s-128k.json` (rebuilt every launch) |
 | Strata engine log | `%LOCALAPPDATA%\Strata\launch\iq3_s-128k.engine.log` |
 | WSL keep-alive | task `\rig\rig-wsl` (boot +30 s) |
+| llama-swap | `C:\llm\llama\llama-swap.yaml` (watched), task `\rig\rig-llama-swap` (boot +45 s), log `C:\llm\llama\logs\llama-swap.log` |
+| q4u files | `C:\llm\models\q4u` (model, n-gram table as shard 2, mmproj) |
+| otaku | WSL `/opt/otaku` (`compose.yaml`, `.env`, `src/` = tag checkout, `data/`) |
 | Gateway | WSL `/opt/ai-gateway` (`compose.yaml`, configs, `.env`, `pgdata`) |
 | Worker | WSL `/home/btabaska/retro-cable-worker` (`ops/rig/up.sh`) |
 
@@ -54,8 +65,8 @@ EOF
 
 - **Which mode is the rig in?** `foss-setup/verification/bin/rig-mode.sh` prints
   `linux`, `windows` or `down` (it reads the sshd banner).
-- **Strata status:** `curl -s 127.0.0.1:9292/running` in WSL. Load by asking for the model;
-  unload with `curl -X POST 127.0.0.1:9292/api/models/unload/strata`.
+- **What is loaded:** `curl -s http://192.168.10.12:9292/running`. Load by asking for the model;
+  unload one with `curl -X POST …:9292/api/models/unload/<strata|q4u>`, all with `curl …:9292/unload`.
 - **Restart Strata:** `strata launch --stop` (PowerShell, full path
   `%LOCALAPPDATA%\Strata\terminal\current\bin\strata.cmd`), then
   `Start-ScheduledTask -TaskPath \rig\ -TaskName rig-strata`.
@@ -63,7 +74,13 @@ EOF
   The containers come back through `restart: unless-stopped`.
 - **Change the gateway:** edit `configs/host/rig-windows/wsl/ai-gateway/` in the repo,
   copy to `C:\llm\wsl\ai-gateway\`, then in WSL `install` the files into `/opt/ai-gateway`
-  and `docker compose up -d`.
+  and `docker compose up -d --force-recreate litellm` (a replaced bind-mounted file is not seen
+  by a plain `up -d`).
+- **Change a model lane:** edit `configs/host/rig-windows/llama/llama-swap.yaml`, copy it to
+  `C:\llm\llama\` — llama-swap reloads it. Restart: `Stop-ScheduledTask` / `Start-ScheduledTask
+  -TaskPath \rig\ -TaskName rig-llama-swap` (the launcher clears orphaned `llama-server.exe`).
+- **otaku:** `cd /opt/otaku && docker compose restart` in WSL; logs `docker logs otaku`. Settings
+  live in `data/configs/*.toml` (stop the container before editing).
 
 ## Monitoring
 
@@ -79,9 +96,13 @@ The other mode's checks are reported **skipped**, and the summary shows `Rig mod
 Windows-mode checks (`checks.d/rig-windows.yaml`):
 
 - `rig-mode-known` (fast tier) — the banner reads as CachyOS or Windows.
-- `rig-win-gateway` (quick tier) — LiteLLM liveliness 200 and llama-swap lists `strata`.
+- `rig-win-gateway` (quick tier) — LiteLLM liveliness 200 and llama-swap lists `strata` and `q4u`.
 - `rig-win-strata-e2e` (daily) — a real completion with the ops-agent virtual key through
   LiteLLM → shim → Strata (`bin/rig-win-strata-e2e.sh`); unloads afterwards if it was cold.
+- `rig-win-q4u-e2e` (daily) — a real text and image completion on `q4u` with otaku's key
+  (`bin/rig-win-q4u-e2e.sh`); unloads afterwards if it was cold.
+- `otaku-e2e` — signs in through otaku.tabaska.us and asks otaku what it sees: the provider lists
+  `q4u` and the writing model is `generic/q4u` (`bin/otaku-e2e.sh`, read-only).
 - `containers-manifest-rig-windows` — the WSL containers equal
   `coverage/rig-windows.containers`. The mini's key is forced-command on the rig and can
   only list container names.
@@ -107,3 +128,7 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
   Desktop no longer start at logon (disabled 2026-12-07, Task Manager → Startup apps).
 - **Clock:** `RealTimeIsUniversal=1` is set, so Windows and CachyOS agree that the RTC is UTC.
 - **Docker Desktop** is still installed; its Ubuntu integration is off. Leave it off.
+- **otaku's stories are not backed up off the box** (WSL `/opt/otaku/data`; rig restic is
+  CachyOS-only). otaku keeps 7 daily DB snapshots of its own on the same disk.
+- **Tailscale** is installed but waits for an operator login (`tailscale status` on the rig prints
+  the URL). Until then the Windows side is LAN-only; its firewall rules already allow the tailnet.

@@ -1,0 +1,72 @@
+# rig-win-07: llama-swap in the rig's Windows mode — native Windows (C:\llm\llama\llama-swap.yaml,
+# task \rig\rig-llama-swap, :9292), not WSL docker, so it can start llama-server.exe itself and the
+# q4u n-gram table lives in Windows RAM instead of the 5 GB WSL cap. Replaced the WSL llama-swap
+# container (rig-win-04) on 2026-12-08.
+# Lanes (one at a time, group "big"; asking for one evicts the other):
+#   strata — native Windows Strata on 127.0.0.1:8090 (task \rig\rig-strata, lazy) via strata-shim.ps1
+#   q4u    — tanarchy Qwen4-35B-A3B-Uncensored GSQ-RCO IQ3_XXS + MTP on llama.cpp (rig-win-07)
+# The CachyOS lane ids stay aliases of strata, so direct :9292 callers (journaling's
+# dolphin-venice-24b, Hermes) keep working. Paths use forward slashes: llama-swap splits cmd
+# POSIX-style, so backslashes would be eaten.
+healthCheckTimeout: 900
+startPort: 10001
+
+macros:
+  "srv": >
+    C:/llm/llama/llama.cpp/b13083/llama-server.exe
+    --host 127.0.0.1 --port ${PORT}
+    -ngl 999
+    --flash-attn on
+    --jinja
+    --no-webui
+
+models:
+  "strata":
+    name: "Qwen3.8-Flash-Next ISTA GSQ-RCO IQ3_S via native Windows Strata (128K)"
+    proxy: http://127.0.0.1:8090
+    checkEndpoint: /health
+    cmd: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/strata-shim.ps1 load
+    cmdStop: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/strata-shim.ps1 unload ${PID}
+    ttl: 1800
+    aliases:
+      - qwen3.8-27b
+      - gemma4-31b-heretic
+      - gemma4-12b-hauhau
+      - fast-3b
+      - deckard-heretic
+      - dolphin-venice-24b
+      - cydonia-24b
+      - goetia-24b
+
+  # Qwen4-35B-A3B (256-expert hybrid MoE, 3B active), tanarchy's uncensored edit of ISTA's GSQ-RCO
+  # IQ3_XXS (100.2 % of BF16 task average per ISTA). Shard 2 is ISTA's BF16 n-gram table (41 GB),
+  # which llama.cpp keeps memory-mapped in system RAM, never VRAM. Sampler = the GGUF's thinking
+  # defaults; MTP n-max 2 per the model card (code ~20 % faster than 1). Vision via ISTA's mmproj.
+  # MEASURED 2026-12-08 (RTX 3090 Ti, WDDM, desktop ~0.2 GB): 262144 ctx
+  #   f16 KV  23.65 / 24.56 GB (0.9 GB free — too tight for an image or NVENC beside it)
+  #   q8_0 KV 21.19 GB (3.3 GB free), a 1024px image +0.16 GB and the lane stays up
+  # Cold load 8 s, decode ~125 tok/s (MTP acceptance 0.40-0.60), vision read the probe text.
+  "q4u":
+    name: "Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS + MTP + vision"
+    cmd: |
+      ${srv}
+      --alias q4u
+      --model C:/llm/models/q4u/Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
+      --mmproj C:/llm/models/q4u/mmproj-Qwen4-35B-A3B-BF16.gguf
+      --ctx-size 262144
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --spec-type draft-mtp --spec-draft-n-max 2
+      --ctx-checkpoints 4
+      --parallel 1
+      --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0
+    ttl: 1800
+    aliases:
+      - qwen4
+
+groups:
+  "big":
+    swap: true
+    exclusive: true
+    members:
+      - "strata"
+      - "q4u"

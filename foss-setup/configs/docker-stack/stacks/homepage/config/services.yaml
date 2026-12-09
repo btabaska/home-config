@@ -302,6 +302,11 @@
         href: https://marinara.tabaska.us
         description: Creative/RP chat + game engine (Caddy Basic Auth)
         siteMonitor: http://192.168.10.12:3002
+    - otaku:
+        icon: mdi-book-open-page-variant
+        href: https://otaku.tabaska.us
+        description: Roleplay/story writing with memory (q4u · rig Windows mode)
+        siteMonitor: http://192.168.10.12:9600
     - ComfyUI:
         icon: comfyui.png
         href: https://comfyui.tabaska.us

@@ -3,7 +3,7 @@
 # twin is local-ai-tooling scripts/strata-e2e.sh, run on the rig). Runs on the mini over the
 # LAN, the path every consumer uses:
 #   virtual key (LITELLM_VKEY = vault ai_stack.litellm_ops_agent_key, scope incl. strata)
-#   -> LiteLLM :4000 in WSL -> llama-swap :9292 `strata` shim (POST /load)
+#   -> LiteLLM :4000 in WSL -> native llama-swap :9292 `strata` shim (strata-shim.ps1, POST /load)
 #   -> native Windows Strata 127.0.0.1:8090 -> a real completion comes back.
 # If the lane was NOT loaded before, it is unloaded afterwards so a daily probe does not hold
 # the card (and its NVENC headroom) away from the retro-cable worker for the 30-min ttl.

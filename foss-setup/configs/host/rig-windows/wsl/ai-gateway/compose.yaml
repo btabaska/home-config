@@ -3,13 +3,15 @@
 # LITELLM_SALT_KEY, POSTGRES_USER/PASSWORD/DB, STRATA_API_KEY — same values as the CachyOS
 # side's local-ai-tooling docker/.env, mirrored in the vault).
 #
-# Same ports and images (digest-pinned) as the CachyOS stack, so every consumer
+# Same ports and LiteLLM image (digest-pinned) as the CachyOS stack, so every consumer
 # (Caddy llm.tabaska.us, journaling, memos, bug triage, retro-cable, opencode, Hermes)
 # works unchanged in either mode. Host networking: WSL mirrored mode puts these listeners
 # on 192.168.10.12 directly and lets them reach native Strata on Windows 127.0.0.1:8090.
-# Only Strata serves text here; every text alias routes to it (operator decision
-# 2026-12-07). The LiteLLM DB was carried over from the CachyOS volume, so every virtual
-# key keeps its value and model scope.
+# Every text alias routes to Strata (operator decision 2026-12-07); q4u is the second lane
+# (rig-win-07). The LiteLLM DB was carried over from the CachyOS volume, so every virtual
+# key keeps its value and model scope. llama-swap (:9292) left this stack on 2026-12-08: it
+# runs natively on Windows now (../../llama/), so it can start llama-server.exe itself;
+# LiteLLM still reaches it on 127.0.0.1:9292.
 name: ai-gateway
 
 services:
@@ -47,16 +49,3 @@ services:
     volumes:
       - ./litellm-config.yaml:/app/config.yaml:ro
     command: ["--config", "/app/config.yaml", "--port", "4000"]
-
-  llama-swap:
-    image: ghcr.io/mostlygeek/llama-swap:cuda@sha256:686afd4625e3728ed451c56fa09dd4ca544425fd12254aa6102d3eee56495706
-    container_name: llama-swap
-    restart: unless-stopped
-    network_mode: host
-    # :9292 like the CachyOS publish (there 9292->8080 in-container). No GPU: it only
-    # proxies to Strata and runs the load/unload shim.
-    entrypoint: ["/app/llama-swap", "-config", "/app/config.yaml", "-watch-config", "-listen", ":9292"]
-    environment:
-      STRATA_API_KEY: ${STRATA_API_KEY}
-    volumes:
-      - ./llama-swap-config.yaml:/app/config.yaml:ro

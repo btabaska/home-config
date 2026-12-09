@@ -2,7 +2,8 @@
 # Copy wslconfig + this script to C:\llm\wsl\ first.
 #   1. %USERPROFILE%\.wslconfig from the repo copy (takes effect after `wsl --shutdown`);
 #   2. Hyper-V firewall: mirrored WSL is inbound-blocked by default — allow only the ports the
-#      fleet calls on the rig (LiteLLM 4000, llama-swap 9292) from LAN + tailnet;
+#      fleet calls on the rig's WSL side (LiteLLM 4000, otaku 9600) from LAN + tailnet. llama-swap
+#      9292 runs natively on Windows since 2026-12-08 (rule rig-llama-swap-in, ../llama/);
 #   3. scheduled task "rig-wsl": at boot, as this user (S4U), start Ubuntu and keep one
 #      process attached so systemd (docker, the NAS mounts, the compose stacks) comes up with
 #      nobody logged on. instanceIdleTimeout=-1 alone does not start the distro.
@@ -14,8 +15,8 @@ $allowed = @('192.168.10.0/24', '100.64.0.0/10')
 Copy-Item C:\llm\wsl\wslconfig (Join-Path $env:USERPROFILE '.wslconfig') -Force
 
 Get-NetFirewallHyperVRule -Name 'rig-wsl-ai-in' -ErrorAction SilentlyContinue | Remove-NetFirewallHyperVRule
-New-NetFirewallHyperVRule -Name 'rig-wsl-ai-in' -DisplayName 'rig: WSL LiteLLM 4000 + llama-swap 9292' `
-    -Direction Inbound -VMCreatorId $wslVm -Protocol TCP -LocalPorts 4000, 9292 `
+New-NetFirewallHyperVRule -Name 'rig-wsl-ai-in' -DisplayName 'rig: WSL LiteLLM 4000 + otaku 9600' `
+    -Direction Inbound -VMCreatorId $wslVm -Protocol TCP -LocalPorts 4000, 9600 `
     -RemoteAddresses $allowed -Action Allow | Out-Null
 
 $action = New-ScheduledTaskAction -Execute 'C:\Windows\System32\wsl.exe' `

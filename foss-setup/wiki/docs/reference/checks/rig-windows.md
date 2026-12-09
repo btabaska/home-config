@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 5 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 7 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -15,13 +15,13 @@ rig answers as CachyOS or Windows (sshd banner on 192.168.10.12:22)
 
 ## `rig-win-gateway`
 
-rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata (LAN)
+rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata and q4u (LAN)
 
 - **host:** `url` · **severity:** `warn` · **guards task:** `rig-win-04` · **enabled:** True
-- **expects:** `^litellm=200 strata_listed=1$`
+- **expects:** `^litellm=200 strata_listed=1 q4u_listed=1$`
 
 ```bash
-l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness); s=$(curl -s -m 10 http://192.168.10.12:9292/v1/models | grep -c '"id":"strata"'); echo "litellm=$l strata_listed=$s"
+l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness); m=$(curl -s -m 10 http://192.168.10.12:9292/v1/models); s=$(echo "$m" | grep -c '"id":"strata"'); q=$(echo "$m" | grep -c '"id":"q4u"'); echo "litellm=$l strata_listed=$s q4u_listed=$q"
 ```
 
 ## `rig-win-strata-e2e`
@@ -33,6 +33,28 @@ rig Windows mode: real Strata completion via LiteLLM -> llama-swap shim -> nativ
 
 ```bash
 bash /opt/verification/bin/rig-win-strata-e2e.sh
+```
+
+## `rig-win-q4u-e2e`
+
+rig Windows mode: real q4u text + image completion with otaku's key via LiteLLM -> llama-swap -> llama.cpp
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-07` · **enabled:** True
+- **expects:** `^RIGWIN_Q4U_OK `
+
+```bash
+bash /opt/verification/bin/rig-win-q4u-e2e.sh
+```
+
+## `otaku-e2e`
+
+otaku: signs in via otaku.tabaska.us; Generic provider lists q4u; writing model generic/q4u
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-08` · **enabled:** True
+- **expects:** `^OTAKU_OK `
+
+```bash
+bash /opt/verification/bin/otaku-e2e.sh
 ```
 
 ## `containers-manifest-rig-windows`

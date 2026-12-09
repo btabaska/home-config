@@ -1,4 +1,4 @@
-# rig — Windows 11 mode (rig-win-01…05)
+# rig — Windows 11 mode (rig-win-01…08)
 
 The rig dual-boots. **CachyOS** (WD SN770, disk 2) is the original host. **Windows 11 IoT
 Enterprise LTSC** (WD SN850X, disk 0, `C:`) is the second mode, built 2026-12-07 because
@@ -9,8 +9,11 @@ from the rig:
 | need | Windows mode | CachyOS twin |
 |---|---|---|
 | Strata (Qwen3.8-Flash-Next IQ3_S) | **native Windows Strata**, task `\rig\rig-strata`, `127.0.0.1:8090` | `strata` container |
-| LiteLLM `:4000` + llama-swap `:9292` | WSL2 docker (`/opt/ai-gateway`), **every text alias → strata** | full local-ai-tooling stack |
+| LiteLLM `:4000` | WSL2 docker (`/opt/ai-gateway`), **every text alias → strata**, plus `q4u` | full local-ai-tooling stack |
+| llama-swap `:9292` | **native Windows** (task `\rig\rig-llama-swap`), lanes `strata` + `q4u`, one at a time | `llama-swap` container |
+| **q4u** — Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS (rig-win-07) | llama.cpp b13083 `llama-server.exe`, 262144 ctx, MTP, vision | — (Windows only) |
 | retro-cable transcoding | WSL2 docker, same `ops/rig/compose.yml`, NVENC via CDI | same compose on the host |
+| **otaku** RP/story frontend (rig-win-08) | WSL2 docker (`/opt/otaku`), :9600, otaku.tabaska.us, writes with `q4u` | — (Windows only) |
 
 Not in Windows mode: OWUI, q38/chat/vision llama.cpp lanes, embed/rerank, ComfyUI, Immich
 ML, fleet-mcp, game servers, Syncthing peer, restic, ansible-pull, beszel, the mini
@@ -28,6 +31,12 @@ pins 29.9 GiB and cold-loads in ~25 s.
 | Mac | `ssh rig-win` (Windows OpenSSH, key `homelab-maint`, PowerShell login shell; `HostKeyAlias rig-win` keeps the Windows host key apart from CachyOS's). WSL: `ssh rig-win 'wsl.exe -d Ubuntu -u root -- bash -s' <<'EOF' … EOF` (pipe scripts: PowerShell mangles nested quotes). |
 | mini | `ssh rig-win` — the `mini-verification` key is **forced-command**: it can only print the WSL container names (`containers-manifest-rig-windows`). |
 
+**q4u numbers** (2026-12-08, RTX 3090 Ti under WDDM): 262144 ctx with q8_0 KV uses 21.2 of
+24.6 GB (f16 KV left 0.9 GB, rejected); cold load 8 s; ~125 tok/s with MTP (acceptance
+0.40–0.60); a 1024 px image costs 0.16 GB and the lane stays up; tool calls work with two system
+messages (the opencode shape). The 41 GB BF16 n-gram table stays memory-mapped in Windows RAM
+(that is why llama-swap moved out of WSL). Swapping strata → q4u takes ~14 s.
+
 ## Files (repo → live)
 
 | repo | live | applied by |
@@ -39,7 +48,13 @@ pins 29.9 GiB and cold-loads in ~25 s.
 | `wsl/apply-wsl.ps1` | `C:\llm\wsl\` | once (elevated): `.wslconfig`, Hyper-V firewall rule `rig-wsl-ai-in` (4000/9292 from LAN+tailnet), task `\rig\rig-wsl` |
 | `wsl/wsl.conf` | Ubuntu `/etc/wsl.conf` | copy; systemd on, Windows PATH off, `mountFsTab=false` |
 | `wsl/make-rshared.service` | Ubuntu `/etc/systemd/system/` | `systemctl enable --now` (docker `rslave` binds need `/` shared) |
-| `wsl/ai-gateway/{compose.yaml,litellm-config.yaml,llama-swap-config.yaml}` | Ubuntu `/opt/ai-gateway/` | `docker compose up -d` |
+| `wsl/ai-gateway/{compose.yaml,litellm-config.yaml}` | Ubuntu `/opt/ai-gateway/` (via `C:\llm\wsl\ai-gateway\`) | `docker compose up -d --force-recreate litellm` |
+| `llama/fetch-runtime.ps1` | `C:\llm\llama\` | once per bump: llama.cpp CUDA 13.5 build + cudart, llama-swap for Windows (sha256-checked) |
+| `llama/fetch-q4u.ps1` | `C:\llm\llama\` | once: q4u model, n-gram table (as shard 2), mmproj → `C:\llm\models\q4u` (sha256-checked, pinned revisions) |
+| `llama/llama-swap.yaml` | `C:\llm\llama\llama-swap.yaml` | copy; llama-swap watches it (no restart) |
+| `llama/{llama-swap-serve,strata-shim}.ps1` | `C:\llm\llama\` | copy |
+| `llama/install-llama-swap-task.ps1` | `C:\llm\llama\` | once (elevated): firewall rule `rig-llama-swap-in` (9292 from LAN+tailnet), task `\rig\rig-llama-swap` (boot +45 s) |
+| `wsl/otaku/compose.yaml` | Ubuntu `/opt/otaku/` (via `C:\llm\wsl\otaku\`) | `docker compose up -d --build` |
 
 Not in git (secrets / other repos):
 
@@ -56,6 +71,15 @@ Not in git (secrets / other repos):
   Mac (`git bundle create x.bundle origin/m5/station-manager ^<deployed>`, scp to `C:\llm\wsl\`,
   `git fetch <bundle> origin/m5/station-manager && git checkout FETCH_HEAD`, `ops/rig/up.sh`).
 - `/etc/samba/cred-nas` + three `/etc/fstab` lines (TV ro, movies ro, LiveTV rw) — same as CachyOS.
+- `/opt/otaku/src` — `git clone --branch v0.11.1 https://github.com/enclavum/otaku.git` (no published
+  image). `/opt/otaku/.env` (0600): `OTAKU_WEB_PASSWORD` (vault `otaku.web_password`),
+  `OTAKU_LITELLM_KEY` (vault `ai_stack.otaku_litellm_key`, LiteLLM alias `otaku`, scope `[q4u]`).
+  `/opt/otaku/data` (uid 1000) = otaku's home; three hand edits after the first launch:
+  `configs/providers.toml` gains `[generic] url = "http://127.0.0.1:4000/v1"` (key empty: it comes
+  from `GENERIC_API_KEY`), `configs/state.toml` `writing = "generic/q4u"`, `configs/config.toml`
+  `max_context = 196608`. **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
+  daily DB snapshots in `data/database/backups/`).
+- `C:\llm\models\q4u` (57 GB) and `C:\llm\llama\{llama.cpp,llama-swap}` — re-fetch with the two scripts.
 
 ## Rebuild from scratch
 
@@ -73,8 +97,19 @@ Not in git (secrets / other repos):
    (Docker Desktop leftover) and keep Docker Desktop's WSL integration **off**.
 4. Gateway: `/opt/ai-gateway` = the three files + `.env` + `pgdata` (uid 70, 0700), `docker compose up -d`.
 5. Worker: NAS creds + fstab lines, checkout + `.env` + `data/`, `ops/rig/up.sh`.
+6. llama-swap + q4u: `llama/fetch-runtime.ps1`, `llama/fetch-q4u.ps1`, copy the `llama/` files to
+   `C:\llm\llama\`, run `install-llama-swap-task.ps1`, `Start-ScheduledTask \rig\rig-llama-swap`.
+7. otaku: clone the tag to `/opt/otaku/src`, compose + `.env`, `docker compose up -d --build`, the
+   three config edits above, `docker compose restart`.
 
 ## Gotchas
+
+- **llama-swap on Windows:** it splits `cmd` POSIX-style, so paths in `llama-swap.yaml` use forward
+  slashes (backslashes are eaten). Windows does not end children with their parent: a killed
+  llama-swap leaves `llama-server.exe` holding the card, so `llama-swap-serve.ps1` clears leftover
+  `llama-server.exe` and Strata-shim processes before it starts. Unload all = `GET /unload`.
+- **A docker bind-mounted file keeps the old inode:** after `install`-ing a new
+  `litellm-config.yaml`, `docker compose up -d` does not notice — use `--force-recreate litellm`.
 
 - **The CachyOS root no longer mounts normally** (2026-12-07): its btrfs tree-log is
   corrupt (`btrfs_replay_log … errno=-5`, `corrupt 12`). Read-only access works with
@@ -98,6 +133,9 @@ Not in git (secrets / other repos):
 - `ssh` under Windows has no `USERDOMAIN`; use `[Security.Principal.WindowsIdentity]::GetCurrent().Name`.
 - Docker Desktop is still installed; its Ubuntu integration is off (`settings-store.json`).
   Turning it back on would shadow docker-ce's socket.
+- **Tailscale** 1.106.4 is installed (unattended, `--hostname rig-win --advertise-tags tag:server
+  --accept-routes=false`) but waits for an operator login (`tailscale status` prints the URL); until
+  then the Windows side is LAN-only. sshd, 4000, 9292 and 9600 already allow `100.64.0.0/10`.
 - Logon autostart of **Steam, Discord, Epic Games Launcher and Docker Desktop is disabled**
   (2026-12-07, operator request, for Strata's RAM): `03` flags under
   `HKCU\…\Explorer\StartupApproved\Run`, as Task Manager's Startup tab writes them, so it
