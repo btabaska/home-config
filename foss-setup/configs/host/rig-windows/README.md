@@ -28,7 +28,7 @@ pins 29.9 GiB and cold-loads in ~25 s.
 
 | from | how |
 |---|---|
-| Mac | `ssh rig-win` (Windows OpenSSH, key `homelab-maint`, PowerShell login shell; `HostKeyAlias rig-win` keeps the Windows host key apart from CachyOS's). WSL: `ssh rig-win 'wsl.exe -d Ubuntu -u root -- bash -s' <<'EOF' … EOF` (pipe scripts: PowerShell mangles nested quotes). |
+| Mac | `ssh rig-win` (via `rig-win.tailb31641.ts.net`, so it works off the LAN too; Windows OpenSSH, key `homelab-maint`, PowerShell login shell; `HostKeyAlias rig-win` keeps the Windows host key apart from CachyOS's). WSL: `ssh rig-win 'wsl.exe -d Ubuntu -u root -- bash -s' <<'EOF' … EOF` (pipe scripts: PowerShell mangles nested quotes). |
 | mini | `ssh rig-win` — the `mini-verification` key is **forced-command**: it can only print the WSL container names (`containers-manifest-rig-windows`). |
 
 **q4u numbers** (2026-12-08, RTX 3090 Ti under WDDM): 262144 ctx with q8_0 KV uses 21.2 of
@@ -45,7 +45,7 @@ messages (the opencode shape). The 41 GB BF16 n-gram table stays memory-mapped i
 | `strata/strata-serve.ps1` | `C:\llm\strata\strata-serve.ps1` | task `\rig\rig-strata` at boot (+60 s) |
 | `strata/install-strata-task.ps1` | `C:\llm\strata\` | once (elevated): Lock-pages-in-memory right, Defender exclusion `C:\llm`, registers the task |
 | `wsl/wslconfig` | `%USERPROFILE%\.wslconfig` | `apply-wsl.ps1`, then `wsl --shutdown` |
-| `wsl/apply-wsl.ps1` | `C:\llm\wsl\` | once (elevated): `.wslconfig`, Hyper-V firewall rule `rig-wsl-ai-in` (4000/9292 from LAN+tailnet), task `\rig\rig-wsl` |
+| `wsl/apply-wsl.ps1` | `C:\llm\wsl\` | once (elevated): `.wslconfig`, Hyper-V firewall rule `rig-wsl-ai-in` (4000 LiteLLM + 9600 otaku from LAN+tailnet), task `\rig\rig-wsl` |
 | `wsl/wsl.conf` | Ubuntu `/etc/wsl.conf` | copy; systemd on, Windows PATH off, `mountFsTab=false` |
 | `wsl/make-rshared.service` | Ubuntu `/etc/systemd/system/` | `systemctl enable --now` (docker `rslave` binds need `/` shared) |
 | `wsl/ai-gateway/{compose.yaml,litellm-config.yaml}` | Ubuntu `/opt/ai-gateway/` (via `C:\llm\wsl\ai-gateway\`) | `docker compose up -d --force-recreate litellm` |
@@ -133,9 +133,11 @@ Not in git (secrets / other repos):
 - `ssh` under Windows has no `USERDOMAIN`; use `[Security.Principal.WindowsIdentity]::GetCurrent().Name`.
 - Docker Desktop is still installed; its Ubuntu integration is off (`settings-store.json`).
   Turning it back on would shadow docker-ce's socket.
-- **Tailscale** 1.106.4 is installed (unattended, `--hostname rig-win --advertise-tags tag:server
-  --accept-routes=false`) but waits for an operator login (`tailscale status` prints the URL); until
-  then the Windows side is LAN-only. sshd, 4000, 9292 and 9600 already allow `100.64.0.0/10`.
+- **Tailscale** 1.106.4 (2026-12-08): node `rig-win` (`rig-win.tailb31641.ts.net`, 100.115.83.17),
+  `tag:server` (no key expiry), unattended (up with nobody logged on), `--accept-routes=false`. The
+  Mac `rig-win` alias uses the tailnet name; the mini's stays on the LAN IP. sshd, 4000, 9292 and
+  9600 allow `100.64.0.0/10`; the Tailscale adapter is a Private network. Re-login if ever needed:
+  `tailscale up --unattended --hostname=rig-win --advertise-tags=tag:server --accept-routes=false`.
 - Logon autostart of **Steam, Discord, Epic Games Launcher and Docker Desktop is disabled**
   (2026-12-07, operator request, for Strata's RAM): `03` flags under
   `HKCU\…\Explorer\StartupApproved\Run`, as Task Manager's Startup tab writes them, so it

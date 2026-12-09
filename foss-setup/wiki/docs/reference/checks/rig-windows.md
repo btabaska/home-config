@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 7 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 8 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -33,6 +33,17 @@ rig Windows mode: real Strata completion via LiteLLM -> llama-swap shim -> nativ
 
 ```bash
 bash /opt/verification/bin/rig-win-strata-e2e.sh
+```
+
+## `rig-win-tailnet`
+
+rig Windows mode: on the tailnet as rig-win (LiteLLM answers via rig-win.tailb31641.ts.net)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-06` · **enabled:** True
+- **expects:** `^litellm_via_tailnet=200$`
+
+```bash
+curl -s -o /dev/null -m 15 -w 'litellm_via_tailnet=%{http_code}\n' http://rig-win.tailb31641.ts.net:4000/health/liveliness
 ```
 
 ## `rig-win-q4u-e2e`

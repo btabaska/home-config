@@ -46,6 +46,20 @@ checks:
     task_id: rig-win-02
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
+  # Tailscale on the Windows side (rig-win-06 item 6, 2026-12-08): node rig-win, tag:server. The
+  # mini reaches LiteLLM through the tailnet name, the path an off-LAN client takes.
+  - id: rig-win-tailnet
+    name: "rig Windows mode: on the tailnet as rig-win (LiteLLM answers via rig-win.tailb31641.ts.net)"
+    host: mini
+    rig_mode: windows
+    cmd: >-
+      curl -s -o /dev/null -m 15 -w 'litellm_via_tailnet=%{http_code}\n'
+      http://rig-win.tailb31641.ts.net:4000/health/liveliness
+    expect: '^litellm_via_tailnet=200$'
+    severity: warn
+    task_id: rig-win-06
+    runbook: wiki/docs/runbooks/rig-windows-mode.md
+
   - id: rig-win-q4u-e2e
     tier: daily
     name: "rig Windows mode: real q4u text + image completion with otaku's key via LiteLLM -> llama-swap -> llama.cpp"

@@ -99,6 +99,7 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
 - `rig-win-gateway` (quick tier) — LiteLLM liveliness 200 and llama-swap lists `strata` and `q4u`.
 - `rig-win-strata-e2e` (daily) — a real completion with the ops-agent virtual key through
   LiteLLM → shim → Strata (`bin/rig-win-strata-e2e.sh`); unloads afterwards if it was cold.
+- `rig-win-tailnet` — the mini reaches LiteLLM through `rig-win.tailb31641.ts.net`.
 - `rig-win-q4u-e2e` (daily) — a real text and image completion on `q4u` with otaku's key
   (`bin/rig-win-q4u-e2e.sh`); unloads afterwards if it was cold.
 - `otaku-e2e` — signs in through otaku.tabaska.us and asks otaku what it sees: the provider lists
@@ -130,5 +131,6 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
 - **Docker Desktop** is still installed; its Ubuntu integration is off. Leave it off.
 - **otaku's stories are not backed up off the box** (WSL `/opt/otaku/data`; rig restic is
   CachyOS-only). otaku keeps 7 daily DB snapshots of its own on the same disk.
-- **Tailscale** is installed but waits for an operator login (`tailscale status` on the rig prints
-  the URL). Until then the Windows side is LAN-only; its firewall rules already allow the tailnet.
+- **Tailscale:** the Windows side is its own tailnet node, `rig-win.tailb31641.ts.net` (`tag:server`,
+  unattended, so it is up before anyone logs on). The CachyOS side stays `cachyos`. `ssh rig-win`
+  from the Mac uses the tailnet name. Checked by `rig-win-tailnet`.
