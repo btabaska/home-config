@@ -323,7 +323,7 @@ unsloth.{$DOMAIN} {
 
 # otaku — roleplay / creative-writing frontend with long-term memory (rig Windows mode, WSL
 # docker :9600, enclavum/otaku built from its tag; rig-win-08, 2026-12-08). Writes with q4u
-# (Qwen4-35B-A3B Uncensored) through LiteLLM on a q4u-only virtual key. otaku's own password
+# (Qwen4-35B-A3B Uncensored) through llama-swap on the rig. otaku's own password
 # (vault otaku.web_password) gates it; LAN/tailnet posture. Down while the rig is in CachyOS.
 otaku.{$DOMAIN} {
 	import local_tls

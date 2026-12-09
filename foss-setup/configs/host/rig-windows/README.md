@@ -13,7 +13,7 @@ from the rig:
 | llama-swap `:9292` | **native Windows** (task `\rig\rig-llama-swap`), lanes `strata` + `q4u`, one at a time | `llama-swap` container |
 | **q4u** — Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS (rig-win-07) | llama.cpp b13083 `llama-server.exe`, 262144 ctx, MTP, vision | — (Windows only) |
 | retro-cable transcoding | WSL2 docker, same `ops/rig/compose.yml`, NVENC via CDI | same compose on the host |
-| **otaku** RP/story frontend (rig-win-08) | WSL2 docker (`/opt/otaku`), :9600, otaku.tabaska.us, writes with `q4u` | — (Windows only) |
+| **otaku** RP/story frontend (rig-win-08) | WSL2 docker (`/opt/otaku`), :9600, otaku.tabaska.us, writes with `q4u` via llama-swap | — (Windows only) |
 
 Not in Windows mode: OWUI, q38/chat/vision llama.cpp lanes, embed/rerank, ComfyUI, Immich
 ML, fleet-mcp, game servers, Syncthing peer, restic, ansible-pull, beszel, the mini
@@ -74,19 +74,21 @@ Not in git (secrets / other repos):
 - `/etc/samba/cred-nas` + three `/etc/fstab` lines (TV ro, movies ro, LiveTV rw) — same as CachyOS.
 - `/opt/otaku/src` — `git clone --branch v0.11.1 https://github.com/enclavum/otaku.git` (no published
   image). `/opt/otaku/.env` (0600): `OTAKU_WEB_PASSWORD` (vault `otaku.web_password`),
-  `OTAKU_LITELLM_KEY` (vault `ai_stack.otaku_litellm_key`, LiteLLM alias `otaku`, scope `[q4u]`).
+  `OTAKU_LITELLM_KEY` (vault `ai_stack.otaku_litellm_key`, LiteLLM alias `otaku`, scope `[q4u]`;
+  used by the `rig-win-q4u-e2e` probe and otaku's spare Generic route).
   `/opt/otaku/data` (uid 1000) = otaku's home; set after the first launch:
-  `configs/providers.toml` gains `[generic] url = "http://127.0.0.1:4000/v1"` (key empty: it comes
-  from `GENERIC_API_KEY`), `configs/state.toml` `writing = "generic/q4u"`, `configs/config.toml`
+  `configs/providers.toml` `[llamacpp] url = "http://127.0.0.1:9292/v1"` (llama-swap; its listing
+  carries `context_length` 262144 + vision — through LiteLLM otaku saw no window and cut every story
+  to its 8192 default) and a spare `[generic] url = "http://127.0.0.1:4000/v1"` (key from
+  `GENERIC_API_KEY`), `configs/state.toml` `writing = "llamacpp/q4u"`, `configs/config.toml`
   `max_context = 65536` (prefill is ~3500 tok/s, and once a long story drops middle messages each
   turn re-reads from there: 64K ≈ 19 s worst case; 196K would be ~57 s). `configs/models.toml`
   `[q4u]` = Qwen4's thinking-mode sampler from its model card (`temperature 1.0, top_p 0.95,
   top_k 20, min_p 0.0, presence_penalty 0.0, repetition_penalty 1.0`), `think = "high"` (the
   model's default; ~5 s a turn), `max_tokens 16384` (card: give `high` thinking 8K+); set through
-  `PATCH /api/providers/generic/models/q4u/settings`. If long stories start looping, raise
-  `presence_penalty` (card: 0–2; high values can mix languages). The Generic provider cannot
-  learn capabilities, so otaku does not send pictures to q4u (only its llama.cpp provider reads
-  `/props`, which would mean bypassing LiteLLM). **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
+  `PATCH /api/providers/llamacpp/models/q4u/settings` (models.toml is keyed by bare model name). If long stories start looping, raise
+  `presence_penalty` (card: 0–2; high values can mix languages). otaku reaches llama-swap
+  directly (no LiteLLM key gate — llama-swap is LAN/tailnet-open anyway); it can attach pictures. **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
   daily DB snapshots in `data/database/backups/`).
 - `C:\llm\models\q4u` (57 GB) and `C:\llm\llama\{llama.cpp,llama-swap}` — re-fetch with the two scripts.
 

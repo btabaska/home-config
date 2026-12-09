@@ -16,7 +16,8 @@ Windows-only extras (2026-12-08):
   262144 context, MTP (~125 tok/s), vision. Its own model name in LiteLLM and llama-swap; asking
   for `q4u` unloads Strata and vice versa (~14 s swap). `rig-win-07`.
 - **[otaku](https://otaku.tabaska.us)** — roleplay/story frontend with long-term memory, writing
-  with `q4u`. Its own password (vault `otaku.web_password`) gates it. `rig-win-08`.
+  with `q4u` through its llama.cpp provider pointed at llama-swap (`llamacpp/q4u`). Its own password
+  (vault `otaku.web_password`) gates it. `rig-win-08`.
 
 Everything else on the rig (OWUI, vision, embeddings, ComfyUI, Immich ML, game servers,
 fleet-mcp, Syncthing, restic) runs only on CachyOS. Its checks are **skipped** while the
@@ -29,11 +30,12 @@ rebuild steps and every file: `foss-setup/configs/host/rig-windows/README.md`.
 LAN / mini Caddy (llm.tabaska.us, otaku.tabaska.us) / Hermes / journaling / station manager
    │
    ▼  192.168.10.12  (WSL2 mirrored networking: WSL listeners are on the Windows IP)
- ┌─ WSL2 Ubuntu 24.04 (docker-ce, systemd) ──────────────────────────────┐
- │  otaku :9600 ──► litellm :4000 ──┐   litellm-db (postgres, 127.0.0.1)   │
- │  retro-cable-rig-worker-1 (NVENC via CDI; NAS tv ro, movies ro, LiveTV rw)│
- └──────────────────────────────────┼──────────────────────────────────────┘
-                                    ▼ 127.0.0.1:9292
+ ┌─ WSL2 Ubuntu 24.04 (docker-ce, systemd) ─────────────────────────────────┐
+ │  litellm :4000 (+ litellm-db, 127.0.0.1)   otaku :9600 (llama.cpp provider) │
+ │  retro-cable-rig-worker-1 (NVENC via CDI; NAS tv ro, movies ro, LiveTV rw)  │
+ └───────────────┬────────────────────────────────┬───────────────────────────┘
+                 └────────────────┬───────────────┘
+                                  ▼ 127.0.0.1:9292
    native Windows llama-swap (task \rig\rig-llama-swap; one lane at a time, ttl 30 min)
       ├─ strata ─► strata-shim.ps1 (POST /load) ─► native Strata 127.0.0.1:8090 (task \rig\rig-strata)
       └─ q4u    ─► llama-server.exe (llama.cpp b13083) on 127.0.0.1:10001
@@ -105,8 +107,9 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
 - `rig-win-tailnet` — the mini reaches LiteLLM through `rig-win.tailb31641.ts.net`.
 - `rig-win-q4u-e2e` (daily) — a real text and image completion on `q4u` with otaku's key
   (`bin/rig-win-q4u-e2e.sh`); unloads afterwards if it was cold.
-- `otaku-e2e` — signs in through otaku.tabaska.us and asks otaku what it sees: the provider lists
-  `q4u` and the writing model is `generic/q4u` (`bin/otaku-e2e.sh`, read-only).
+- `otaku-e2e` — signs in through otaku.tabaska.us and asks otaku what it sees: its llama.cpp
+  provider lists `q4u`, the writing model is `llamacpp/q4u`, and the window is 262144
+  (`bin/otaku-e2e.sh`, read-only).
 - `containers-manifest-rig-windows` — the WSL containers equal
   `coverage/rig-windows.containers`. The mini's key is forced-command on the rig and can
   only list container names.
@@ -132,6 +135,10 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
   Desktop no longer start at logon (disabled 2026-12-07, Task Manager → Startup apps).
 - **Clock:** `RealTimeIsUniversal=1` is set, so Windows and CachyOS agree that the RTC is UTC.
 - **Docker Desktop** is still installed; its Ubuntu integration is off. Leave it off.
+- **otaku must see q4u's context window.** "The story does not fit the context limit … the
+  context is 8,192 tokens" = otaku does not know the window (it falls back to 8192). That happened
+  through LiteLLM, whose `/v1/models` has no `context_length`; otaku now lists models from
+  llama-swap, which has it. `otaku-e2e` guards it.
 - **q4u reasoning levels:** Qwen4 grades `xhigh/high/low/off`; the rig's template also accepts
   `none/minimal/medium/max` (mapped), which the stock template rejected with a 500.
 - **otaku's stories are not backed up off the box** (WSL `/opt/otaku/data`; rig restic is
