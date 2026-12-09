@@ -75,7 +75,7 @@ checks:
   # otaku through Caddy, signed in: what otaku itself sees (provider lists q4u, writing model
   # pinned). Read-only. Down in CachyOS mode by design (rig_mode gate).
   - id: otaku-e2e
-    name: "otaku: signs in via otaku.tabaska.us; llama.cpp provider lists q4u; writing llamacpp/q4u with its 262144 window"
+    name: "otaku: signs in via otaku.tabaska.us; Generic provider (llama-swap) lists q4u; writing generic/q4u with its 262144 window"
     host: mini
     rig_mode: windows
     timeout: 120

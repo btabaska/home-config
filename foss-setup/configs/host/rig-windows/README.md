@@ -75,20 +75,22 @@ Not in git (secrets / other repos):
 - `/opt/otaku/src` — `git clone --branch v0.11.1 https://github.com/enclavum/otaku.git` (no published
   image). `/opt/otaku/.env` (0600): `OTAKU_WEB_PASSWORD` (vault `otaku.web_password`),
   `OTAKU_LITELLM_KEY` (vault `ai_stack.otaku_litellm_key`, LiteLLM alias `otaku`, scope `[q4u]`;
-  used by the `rig-win-q4u-e2e` probe and otaku's spare Generic route).
+  used by the `rig-win-q4u-e2e` probe).
   `/opt/otaku/data` (uid 1000) = otaku's home; set after the first launch:
-  `configs/providers.toml` `[llamacpp] url = "http://127.0.0.1:9292/v1"` (llama-swap; its listing
-  carries `context_length` 262144 + vision — through LiteLLM otaku saw no window and cut every story
-  to its 8192 default) and a spare `[generic] url = "http://127.0.0.1:4000/v1"` (key from
-  `GENERIC_API_KEY`), `configs/state.toml` `writing = "llamacpp/q4u"`, `configs/config.toml`
+  `configs/providers.toml` `[generic] url = "http://127.0.0.1:9292/v1"` (llama-swap: its listing
+  carries `context_length` 262144 — through LiteLLM otaku saw no window and cut every story to its
+  8192 default; otaku's `[llamacpp]` provider is NOT usable on llama-swap: the listing's `status`
+  makes it act as a llama.cpp router and `POST /models/load`, a 404, so a cold q4u never loads),
+  `configs/state.toml` `writing = "generic/q4u"`, `configs/config.toml`
   `max_context = 65536` (prefill is ~3500 tok/s, and once a long story drops middle messages each
   turn re-reads from there: 64K ≈ 19 s worst case; 196K would be ~57 s). `configs/models.toml`
   `[q4u]` = Qwen4's thinking-mode sampler from its model card (`temperature 1.0, top_p 0.95,
   top_k 20, min_p 0.0, presence_penalty 0.0, repetition_penalty 1.0`), `think = "high"` (the
   model's default; ~5 s a turn), `max_tokens 16384` (card: give `high` thinking 8K+); set through
-  `PATCH /api/providers/llamacpp/models/q4u/settings` (models.toml is keyed by bare model name). If long stories start looping, raise
+  `PATCH /api/providers/generic/models/q4u/settings` (models.toml is keyed by bare model name). If long stories start looping, raise
   `presence_penalty` (card: 0–2; high values can mix languages). otaku reaches llama-swap
-  directly (no LiteLLM key gate — llama-swap is LAN/tailnet-open anyway); it can attach pictures. **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
+  directly (no LiteLLM key gate — llama-swap is LAN/tailnet-open anyway). The Generic provider
+  never learns capabilities, so otaku sends no pictures to q4u. **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
   daily DB snapshots in `data/database/backups/`).
 - `C:\llm\models\q4u` (57 GB) and `C:\llm\llama\{llama.cpp,llama-swap}` — re-fetch with the two scripts.
 

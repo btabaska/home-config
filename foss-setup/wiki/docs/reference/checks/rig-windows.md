@@ -59,7 +59,7 @@ bash /opt/verification/bin/rig-win-q4u-e2e.sh
 
 ## `otaku-e2e`
 
-otaku: signs in via otaku.tabaska.us; llama.cpp provider lists q4u; writing llamacpp/q4u with its 262144 window
+otaku: signs in via otaku.tabaska.us; Generic provider (llama-swap) lists q4u; writing generic/q4u with its 262144 window
 
 - **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-08` · **enabled:** True
 - **expects:** `^OTAKU_OK `

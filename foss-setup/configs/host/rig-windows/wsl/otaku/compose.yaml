@@ -3,11 +3,13 @@
 # Live: /opt/otaku/ in WSL (this file + .env 0600 + src/ = a checkout of the release tag +
 # data/ = otaku's home: configs, SQLite stories + daily backups, pictures, logs).
 # Public: https://otaku.tabaska.us (mini Caddy -> 192.168.10.12:9600, LAN/tailnet posture).
-# Model: `q4u` (Qwen4-35B-A3B Uncensored) through otaku's llama.cpp provider pointed at llama-swap
-# (data/configs/providers.toml [llamacpp] url = http://127.0.0.1:9292/v1). Not LiteLLM: LiteLLM's
-# /v1/models carries no context length, so otaku fell back to an 8192-token window; llama-swap's
-# listing gives 262144 + vision. GENERIC_API_KEY (q4u-only LiteLLM key, vault
-# ai_stack.otaku_litellm_key) is only for the Generic provider, now a spare route.
+# Model: `q4u` (Qwen4-35B-A3B Uncensored) through otaku's Generic provider pointed at llama-swap
+# (data/configs/providers.toml [generic] url = http://127.0.0.1:9292/v1 → writing generic/q4u).
+# Not LiteLLM: its /v1/models has no context length, so otaku fell back to an 8192-token window.
+# Not otaku's llama.cpp provider: llama-swap's listing carries a `status`, which makes it treat
+# llama-swap as a llama.cpp router and POST /models/load (404) whenever q4u has idled out.
+# Cost: Generic never learns vision, so otaku sends no pictures. GENERIC_API_KEY (vault
+# ai_stack.otaku_litellm_key) rides along as a bearer llama-swap ignores.
 # No published image: built from the tag. Bump: `git -C src fetch --tags && git -C src
 # checkout <tag>`, set the tag below, `docker compose up -d --build`.
 name: otaku
@@ -29,6 +31,6 @@ services:
       OTAKU_WEB_PASSWORD: ${OTAKU_WEB_PASSWORD}   # vault otaku.web_password; hashed at launch
       OTAKU_LOCAL_ENGINES_HOST: 127.0.0.1
       OTAKU_DISABLE_UPDATE_CHECK: "1"   # pinned build; bumps go through this file
-      GENERIC_API_KEY: ${OTAKU_LITELLM_KEY}   # spare Generic route via LiteLLM (see top)
+      GENERIC_API_KEY: ${OTAKU_LITELLM_KEY}   # see top
     volumes:
       - ./data:/data
