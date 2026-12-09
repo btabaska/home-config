@@ -80,7 +80,10 @@ EOF
   `C:\llm\llama\` — llama-swap reloads it. Restart: `Stop-ScheduledTask` / `Start-ScheduledTask
   -TaskPath \rig\ -TaskName rig-llama-swap` (the launcher clears orphaned `llama-server.exe`).
 - **otaku:** `cd /opt/otaku && docker compose restart` in WSL; logs `docker logs otaku`. Settings
-  live in `data/configs/*.toml` (stop the container before editing).
+  live in `data/configs/*.toml` (stop the container before editing). Tuned for q4u (2026-12-08):
+  Qwen4's thinking-mode sampler, thinking `high`, `max_tokens` 16384, prompt budget 64K tokens
+  (~19 s worst-case re-read at ~3500 tok/s prefill). Long stories looping → raise
+  `presence_penalty` in the model settings.
 
 ## Monitoring
 
@@ -129,6 +132,8 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
   Desktop no longer start at logon (disabled 2026-12-07, Task Manager → Startup apps).
 - **Clock:** `RealTimeIsUniversal=1` is set, so Windows and CachyOS agree that the RTC is UTC.
 - **Docker Desktop** is still installed; its Ubuntu integration is off. Leave it off.
+- **q4u reasoning levels:** Qwen4 grades `xhigh/high/low/off`; the rig's template also accepts
+  `none/minimal/medium/max` (mapped), which the stock template rejected with a 500.
 - **otaku's stories are not backed up off the box** (WSL `/opt/otaku/data`; rig restic is
   CachyOS-only). otaku keeps 7 daily DB snapshots of its own on the same disk.
 - **Tailscale:** the Windows side is its own tailnet node, `rig-win.tailb31641.ts.net` (`tag:server`,

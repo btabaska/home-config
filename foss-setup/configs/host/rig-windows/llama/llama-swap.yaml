@@ -46,6 +46,9 @@ models:
   #   f16 KV  23.65 / 24.56 GB (0.9 GB free — too tight for an image or NVENC beside it)
   #   q8_0 KV 21.19 GB (3.3 GB free), a 1024px image +0.16 GB and the lane stays up
   # Cold load 8 s, decode ~125 tok/s (MTP acceptance 0.40-0.60), vision read the probe text.
+  # Prefill ~3500 tok/s flat to 105K tokens (a 105K prompt re-reads in ~31 s).
+  # Template = the GGUF's own + a mapping of none/minimal/medium/max onto Qwen4's off/low/high/xhigh
+  # (q4u-chat-template.jinja): the stock one raises on them, which 500'd otaku's "off".
   "q4u":
     name: "Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS + MTP + vision"
     cmd: |
@@ -53,6 +56,7 @@ models:
       --alias q4u
       --model C:/llm/models/q4u/Qwen4-35B-A3B-Uncensored-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf
       --mmproj C:/llm/models/q4u/mmproj-Qwen4-35B-A3B-BF16.gguf
+      --chat-template-file C:/llm/llama/q4u-chat-template.jinja
       --ctx-size 262144
       --cache-type-k q8_0 --cache-type-v q8_0
       --spec-type draft-mtp --spec-draft-n-max 2

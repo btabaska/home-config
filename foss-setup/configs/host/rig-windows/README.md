@@ -52,6 +52,7 @@ messages (the opencode shape). The 41 GB BF16 n-gram table stays memory-mapped i
 | `llama/fetch-runtime.ps1` | `C:\llm\llama\` | once per bump: llama.cpp CUDA 13.5 build + cudart, llama-swap for Windows (sha256-checked) |
 | `llama/fetch-q4u.ps1` | `C:\llm\llama\` | once: q4u model, n-gram table (as shard 2), mmproj → `C:\llm\models\q4u` (sha256-checked, pinned revisions) |
 | `llama/llama-swap.yaml` | `C:\llm\llama\llama-swap.yaml` | copy; llama-swap watches it (no restart) |
+| `llama/q4u-chat-template.jinja` | `C:\llm\llama\` | copy; the GGUF's template + `none/minimal/medium/max` → `off/low/high/xhigh` |
 | `llama/{llama-swap-serve,strata-shim}.ps1` | `C:\llm\llama\` | copy |
 | `llama/install-llama-swap-task.ps1` | `C:\llm\llama\` | once (elevated): firewall rule `rig-llama-swap-in` (9292 from LAN+tailnet), task `\rig\rig-llama-swap` (boot +45 s) |
 | `wsl/otaku/compose.yaml` | Ubuntu `/opt/otaku/` (via `C:\llm\wsl\otaku\`) | `docker compose up -d --build` |
@@ -74,10 +75,18 @@ Not in git (secrets / other repos):
 - `/opt/otaku/src` — `git clone --branch v0.11.1 https://github.com/enclavum/otaku.git` (no published
   image). `/opt/otaku/.env` (0600): `OTAKU_WEB_PASSWORD` (vault `otaku.web_password`),
   `OTAKU_LITELLM_KEY` (vault `ai_stack.otaku_litellm_key`, LiteLLM alias `otaku`, scope `[q4u]`).
-  `/opt/otaku/data` (uid 1000) = otaku's home; three hand edits after the first launch:
+  `/opt/otaku/data` (uid 1000) = otaku's home; set after the first launch:
   `configs/providers.toml` gains `[generic] url = "http://127.0.0.1:4000/v1"` (key empty: it comes
   from `GENERIC_API_KEY`), `configs/state.toml` `writing = "generic/q4u"`, `configs/config.toml`
-  `max_context = 196608`. **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
+  `max_context = 65536` (prefill is ~3500 tok/s, and once a long story drops middle messages each
+  turn re-reads from there: 64K ≈ 19 s worst case; 196K would be ~57 s). `configs/models.toml`
+  `[q4u]` = Qwen4's thinking-mode sampler from its model card (`temperature 1.0, top_p 0.95,
+  top_k 20, min_p 0.0, presence_penalty 0.0, repetition_penalty 1.0`), `think = "high"` (the
+  model's default; ~5 s a turn), `max_tokens 16384` (card: give `high` thinking 8K+); set through
+  `PATCH /api/providers/generic/models/q4u/settings`. If long stories start looping, raise
+  `presence_penalty` (card: 0–2; high values can mix languages). The Generic provider cannot
+  learn capabilities, so otaku does not send pictures to q4u (only its llama.cpp provider reads
+  `/props`, which would mean bypassing LiteLLM). **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
   daily DB snapshots in `data/database/backups/`).
 - `C:\llm\models\q4u` (57 GB) and `C:\llm\llama\{llama.cpp,llama-swap}` — re-fetch with the two scripts.
 
@@ -108,6 +117,9 @@ Not in git (secrets / other repos):
   slashes (backslashes are eaten). Windows does not end children with their parent: a killed
   llama-swap leaves `llama-server.exe` holding the card, so `llama-swap-serve.ps1` clears leftover
   `llama-server.exe` and Strata-shim processes before it starts. Unload all = `GET /unload`.
+- **Qwen4's stock template raises on any `reasoning_effort` outside `xhigh/high/low/off`** — OpenAI's
+  `none/minimal/medium` (otaku's "off" is `none`) came back as HTTP 500. `q4u-chat-template.jinja`
+  (`--chat-template-file`) maps them; re-extract the base from `/upstream/q4u/props` if the GGUF changes.
 - **A docker bind-mounted file keeps the old inode:** after `install`-ing a new
   `litellm-config.yaml`, `docker compose up -d` does not notice — use `--force-recreate litellm`.
 
