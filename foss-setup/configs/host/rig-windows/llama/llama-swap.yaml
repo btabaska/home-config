@@ -5,6 +5,7 @@
 # Lanes (one at a time, group "big"; asking for one evicts the other):
 #   strata — native Windows Strata on 127.0.0.1:8090 (task \rig\rig-strata, lazy) via strata-shim.ps1
 #   q4u    — tanarchy Qwen4-35B-A3B-Uncensored GSQ-RCO IQ3_XXS + MTP on llama.cpp (rig-win-07)
+#   whisperx — WhisperX large-v3 + pyannote speech-to-text, a WSL docker container (Hermes transcribe skill)
 # The CachyOS lane ids stay aliases of strata, so direct :9292 callers (journaling's
 # dolphin-venice-24b, Hermes) keep working. Paths use forward slashes: llama-swap splits cmd
 # POSIX-style, so backslashes would be eaten.
@@ -67,6 +68,24 @@ models:
     aliases:
       - qwen4
 
+  # WhisperX large-v3 (fp16, batched) + wav2vec2 word alignment + pyannote diarization, served
+  # OpenAI-style at /v1/audio/transcriptions by configs/host/rig-windows/whisperx/server.py in WSL
+  # docker (image whisperx-api:local). Born from the Poppy ebook run (2026-12-10). Host networking +
+  # WSL mirrored mode put its 127.0.0.1:${PORT} on the Windows loopback. Its own repair pass
+  # re-transcribes the stretches the batched pass drops. MEASURED 2026-12-11: ready in ~6 s
+  # (models cached in /opt/whisperx/cache), 3 min of speech with diarization in 12 s, 4.7 GB VRAM.
+  # In "big" so it never shares the card with strata/q4u; the short ttl hands the card back fast.
+  "whisperx":
+    name: "WhisperX large-v3 + pyannote diarization (speech-to-text)"
+    cmd: wsl.exe -d Ubuntu -u root -- /opt/whisperx/lane.sh ${PORT}
+    cmdStop: wsl.exe -d Ubuntu -u root -- /opt/whisperx/lane.sh stop
+    proxy: http://127.0.0.1:${PORT}
+    checkEndpoint: /health
+    ttl: 120
+    aliases:
+      - whisper-1
+      - whisper
+
 groups:
   "big":
     swap: true
@@ -74,3 +93,4 @@ groups:
     members:
       - "strata"
       - "q4u"
+      - "whisperx"

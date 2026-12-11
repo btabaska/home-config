@@ -1,4 +1,4 @@
-# rig — Windows 11 mode (rig-win-01…08)
+# rig — Windows 11 mode (rig-win-01…09)
 
 The rig dual-boots. **CachyOS** (WD SN770, disk 2) is the original host. **Windows 11 IoT
 Enterprise LTSC** (WD SN850X, disk 0, `C:`) is the second mode, built 2026-12-07 because
@@ -14,6 +14,7 @@ from the rig:
 | **q4u** — Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS (rig-win-07) | llama.cpp b13083 `llama-server.exe`, 262144 ctx, MTP, vision | — (Windows only) |
 | retro-cable transcoding | WSL2 docker, same `ops/rig/compose.yml`, NVENC via CDI | same compose on the host |
 | **otaku** RP/story frontend (rig-win-08) | WSL2 docker (`/opt/otaku`), :9600, otaku.tabaska.us, writes with `q4u` via llama-swap | — (Windows only) |
+| **whisperx** speech-to-text (rig-win-09) | llama-swap lane → WSL2 docker `whisperx-lane` (`/opt/whisperx`), Whisper large-v3 + pyannote, for Hermes' audio-tools skill — runbook `runbooks/whisperx-transcription.md` | — (Windows only) |
 
 Not in Windows mode: OWUI, q38/chat/vision llama.cpp lanes, embed/rerank, ComfyUI, Immich
 ML, fleet-mcp, game servers, Syncthing peer, restic, ansible-pull, beszel, the mini
@@ -56,6 +57,7 @@ messages (the opencode shape). The 41 GB BF16 n-gram table stays memory-mapped i
 | `llama/{llama-swap-serve,strata-shim}.ps1` | `C:\llm\llama\` | copy |
 | `llama/install-llama-swap-task.ps1` | `C:\llm\llama\` | once (elevated): firewall rule `rig-llama-swap-in` (9292 from LAN+tailnet), task `\rig\rig-llama-swap` (boot +45 s) |
 | `wsl/otaku/compose.yaml` | Ubuntu `/opt/otaku/` (via `C:\llm\wsl\otaku\`) | `docker compose up -d --build` |
+| `whisperx/{server.py,lane.sh,Dockerfile}` | Ubuntu `/opt/whisperx/` | copy; `docker build -t whisperx-api:local /opt/whisperx` after a Dockerfile change; `lane.sh stop` reloads server.py. `Dockerfile.base` rebuilds `whisperx:local` |
 
 Not in git (secrets / other repos):
 
@@ -92,6 +94,8 @@ Not in git (secrets / other repos):
   directly (no LiteLLM key gate — llama-swap is LAN/tailnet-open anyway). The Generic provider
   never learns capabilities, so otaku sends no pictures to q4u. **Not backed up off the box** (rig restic is CachyOS-only; otaku keeps 7
   daily DB snapshots in `data/database/backups/`).
+- `/opt/whisperx/.env` (0600) — `HF_TOKEN` (vault `ai_stack.hf_token`, pyannote gated models);
+  `/opt/whisperx/cache` (3 GB) — Whisper/align/pyannote weights, re-downloaded on first use if lost.
 - `C:\llm\models\q4u` (57 GB) and `C:\llm\llama\{llama.cpp,llama-swap}` — re-fetch with the two scripts.
 
 ## Rebuild from scratch

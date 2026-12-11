@@ -1,6 +1,6 @@
 # Roadmap — ops
 
-57 task(s). Status mirrors `docs/progress.json` (the source of truth).
+58 task(s). Status mirrors `docs/progress.json` (the source of truth).
 
 | Task | Title | Status | Effort |
 |---|---|---|---|
@@ -56,6 +56,7 @@
 | `rig-win-06` | Rig dual-boot follow-ups (operator decisions) | ⬜ open | varies |
 | `rig-win-07` | Rig Windows mode: q4u lane (Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS) + native llama-swap | ✅ done | 2 hrs |
 | `rig-win-08` | otaku RP/story frontend on the rig (Windows mode) at otaku.tabaska.us, writing with q4u | ✅ done | 1 hr |
+| `rig-win-09` | Transcription + audio clips from Hermes: WhisperX llama-swap lane on the rig (Windows mode) + Hermes audio-tools skill | ✅ done | 3 hr |
 | `sbom-01` | Deploy OWASP Dependency-Track v5 (the SBOM / vulnerability dashboard) | 🗑️ retired | 45-60 min |
 | `sbom-02` | Nightly SBOMs with Syft + Grype, uploaded to Dependency-Track | 🗑️ retired | 45-60 min/host |
 | `sbom-03` | Track /etc in Git with etckeeper (auto-commit on every package op) | ✅ done | 30-45 min/host |

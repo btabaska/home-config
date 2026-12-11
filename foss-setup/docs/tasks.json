@@ -15698,6 +15698,22 @@
   "summary": "Operator request 2026-12-08. enclavum/otaku v0.11.1 (AGPL-3.0, no published image) built from the tag in WSL docker (/opt/otaku, host network :9600, compose configs/host/rig-windows/wsl/otaku/). Password gate OTAKU_WEB_PASSWORD (vault otaku.web_password, hashed at launch); Generic OpenAI provider -> LiteLLM 127.0.0.1:4000 with a q4u-only virtual key (alias otaku, vault ai_stack.otaku_litellm_key) read from GENERIC_API_KEY (never written to its configs); state.toml writing = generic/q4u, max_context 196608. Mini Caddy vhost otaku.tabaska.us -> 192.168.10.12:9600 (LE DNS-01), Homepage AI tile; /opt/stacks 544b844. Hyper-V rule rig-wsl-ai-in now 4000 + 9600. Verified: a story turn streamed reasoning + narration via otaku in 12 s (probe story deleted). Check otaku-e2e (signed in via Caddy: provider lists q4u, writing pinned); coverage rig-windows.containers += otaku, -= llama-swap. Same day: otaku cut stories to 8192 tokens because LiteLLM's /v1/models has no context_length — switched otaku to its Generic provider on llama-swap :9292/v1 (writing generic/q4u: window 262144; its llama.cpp provider broke cold loads — llama-swap's listing has a `status`, so otaku POSTs a router /models/load that 404s; cost: no pictures); tuned Qwen4 thinking sampler, think high, max_tokens 16384, prompt budget 65536; otaku-e2e now guards the window."
  },
  {
+  "id": "rig-win-09",
+  "title": "Transcription + audio clips from Hermes: WhisperX llama-swap lane on the rig (Windows mode) + Hermes audio-tools skill",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-07"
+  ],
+  "estimate": "3 hr",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-11: hook the Poppy-ebook Whisper stack into Hermes ('transcribe this podcast/song/meeting/Pocket recording') and clip audio ranges to MP3. Rig: WhisperX 3.8.6 image (whisperx:local) + FastAPI layer whisperx-api:local; configs/host/rig-windows/whisperx/server.py serves OpenAI-shaped /v1/audio/transcriptions; llama-swap lane `whisperx` (group big, ttl 120, cmd wsl.exe lane.sh) evicts strata/q4u and queued requests wait for it. Default accurate mode = sequential faster-whisper large-v3 (bench Poppy 1: 16.7k words in 6.3 min vs batched 15.7k in 1.1 min; batched kept as --fast), wav2vec2 alignment, post-align repair of >6 s gaps + hallucination lines, pyannote diarization (HF token vault ai_stack.hf_token). Mac: ~/.hermes/skills/media/audio-tools (audiotool.py find/transcribe/clip/rename; sources file, URL via yt-dlp (brew-upgraded, 2024 build could not read YouTube), podcast:<show> via Apple Podcasts library then public RSS (DRM .movpkg -> feed copy), pocket:<recording> via Pocket audio-url; outputs iCloud Drive Transcripts/ + Clips/, MEDIA:\"path\" delivery verified on the desktop platform; Mac faster-whisper small fallback when the lane is down). Verified via Hermes in plain words (clip + Pocket transcript). Checks: rig-win-whisperx-e2e (daily, two-voice sample, both sentences + 2 speakers), rig-win-gateway lists whisperx, coverage diff ignores the on-demand whisperx-lane. Runbook runbooks/whisperx-transcription.md."
+ },
+ {
   "id": "rig-win-06",
   "title": "Rig dual-boot follow-ups (operator decisions)",
   "host": "rig",

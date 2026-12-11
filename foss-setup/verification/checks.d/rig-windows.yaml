@@ -21,15 +21,16 @@ checks:
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
   - id: rig-win-gateway
-    name: "rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata and q4u (LAN)"
+    name: "rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata, q4u and whisperx (LAN)"
     host: url
     rig_mode: windows
     cmd: >-
       l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness);
       m=$(curl -s -m 10 http://192.168.10.12:9292/v1/models);
       s=$(echo "$m" | grep -c '"id":"strata"'); q=$(echo "$m" | grep -c '"id":"q4u"');
-      echo "litellm=$l strata_listed=$s q4u_listed=$q"
-    expect: '^litellm=200 strata_listed=1 q4u_listed=1$'
+      w=$(echo "$m" | grep -c '"id":"whisperx"');
+      echo "litellm=$l strata_listed=$s q4u_listed=$q whisperx_listed=$w"
+    expect: '^litellm=200 strata_listed=1 q4u_listed=1 whisperx_listed=1$'
     severity: warn
     task_id: rig-win-04
     runbook: wiki/docs/runbooks/rig-windows-mode.md
@@ -72,6 +73,20 @@ checks:
     task_id: rig-win-07
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
+  # WhisperX speech-to-text lane (rig-win-09, 2026-12-11): what Hermes' audio-tools skill calls.
+  # Two-voice sample -> llama-swap `whisperx` -> WSL docker lane; both sentences + 2 speakers.
+  - id: rig-win-whisperx-e2e
+    tier: daily
+    name: "rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via llama-swap"
+    host: mini
+    rig_mode: windows
+    timeout: 900
+    cmd: bash /opt/verification/bin/rig-win-whisperx-e2e.sh
+    expect: '^RIGWIN_WHISPERX_OK '
+    severity: warn
+    task_id: rig-win-09
+    runbook: wiki/docs/runbooks/whisperx-transcription.md
+
   # otaku through Caddy, signed in: what otaku itself sees (provider lists q4u, writing model
   # pinned). Read-only. Down in CachyOS mode by design (rig_mode gate).
   - id: otaku-e2e
@@ -91,9 +106,10 @@ checks:
     rig_mode: windows
     # The mini's key is FORCED-COMMAND on the rig (administrators_authorized_keys): whatever
     # is asked, it runs only `docker ps --format '{{.Names}}'` in WSL Ubuntu.
+    # whisperx-lane is llama-swap's on-demand STT lane (rig-win-09): up only while transcribing.
     cmd: >-
       ssh -o BatchMode=yes -o ConnectTimeout=10 rig-win containers
-      | tr -d '\r' | LC_ALL=C sort
+      | tr -d '\r' | grep -vx whisperx-lane | LC_ALL=C sort
       | diff /opt/verification/coverage/rig-windows.containers - && echo COVERAGE_OK
     expect: COVERAGE_OK
     severity: warn

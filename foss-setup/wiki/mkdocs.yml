@@ -173,6 +173,7 @@ nav:
       - Qwen3.8-27B vLLM option lane (qwen38-27b-rtx3090 / stopped-by-default / switch procedure): runbooks/qwen38-vllm.md
       - Strata lane (Qwen3.8-Flash-Next IQ3_S on GPU+RAM / llama-swap shim / lazy load): runbooks/strata.md
       - Rig in Windows mode (native Strata + WSL gateway + transcode worker / rig_mode check gating): runbooks/rig-windows-mode.md
+      - Transcription & audio clips (WhisperX lane / Hermes audio-tools / Pocket + podcasts): runbooks/whisperx-transcription.md
       - Alfred (personal-assistant PWA / Hermes API server / Mac launchd): runbooks/alfred.md
       - Retro Cable (tv.home LAN vhost / own-repo deploy / checks): runbooks/retro-cable.md
       - Kiwix (offline ZIM library / no hot-add / sequential queue): runbooks/kiwix.md

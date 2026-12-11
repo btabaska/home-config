@@ -9,6 +9,8 @@ Get-CimInstance Win32_Process -Filter "Name = 'llama-server.exe'" |
 Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
     Where-Object { $_.CommandLine -like '*strata-shim.ps1 load*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# ...and the whisperx lane's WSL container, which outlives its wsl.exe parent.
+wsl.exe -d Ubuntu -u root -- /opt/whisperx/lane.sh stop
 
 $log = 'C:\llm\llama\logs\llama-swap.log'
 New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null

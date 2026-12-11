@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 8 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 9 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -15,13 +15,13 @@ rig answers as CachyOS or Windows (sshd banner on 192.168.10.12:22)
 
 ## `rig-win-gateway`
 
-rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata and q4u (LAN)
+rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata, q4u and whisperx (LAN)
 
 - **host:** `url` · **severity:** `warn` · **guards task:** `rig-win-04` · **enabled:** True
-- **expects:** `^litellm=200 strata_listed=1 q4u_listed=1$`
+- **expects:** `^litellm=200 strata_listed=1 q4u_listed=1 whisperx_listed=1$`
 
 ```bash
-l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness); m=$(curl -s -m 10 http://192.168.10.12:9292/v1/models); s=$(echo "$m" | grep -c '"id":"strata"'); q=$(echo "$m" | grep -c '"id":"q4u"'); echo "litellm=$l strata_listed=$s q4u_listed=$q"
+l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness); m=$(curl -s -m 10 http://192.168.10.12:9292/v1/models); s=$(echo "$m" | grep -c '"id":"strata"'); q=$(echo "$m" | grep -c '"id":"q4u"'); w=$(echo "$m" | grep -c '"id":"whisperx"'); echo "litellm=$l strata_listed=$s q4u_listed=$q whisperx_listed=$w"
 ```
 
 ## `rig-win-strata-e2e`
@@ -57,6 +57,17 @@ rig Windows mode: real q4u text + image completion with otaku's key via LiteLLM 
 bash /opt/verification/bin/rig-win-q4u-e2e.sh
 ```
 
+## `rig-win-whisperx-e2e`
+
+rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via llama-swap
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-09` · **enabled:** True
+- **expects:** `^RIGWIN_WHISPERX_OK `
+
+```bash
+bash /opt/verification/bin/rig-win-whisperx-e2e.sh
+```
+
 ## `otaku-e2e`
 
 otaku: signs in via otaku.tabaska.us; Generic provider (llama-swap) lists q4u; writing generic/q4u with its 262144 window
@@ -76,7 +87,7 @@ rig Windows mode: WSL containers match coverage manifest
 - **expects:** `COVERAGE_OK`
 
 ```bash
-ssh -o BatchMode=yes -o ConnectTimeout=10 rig-win containers | tr -d '\r' | LC_ALL=C sort | diff /opt/verification/coverage/rig-windows.containers - && echo COVERAGE_OK
+ssh -o BatchMode=yes -o ConnectTimeout=10 rig-win containers | tr -d '\r' | grep -vx whisperx-lane | LC_ALL=C sort | diff /opt/verification/coverage/rig-windows.containers - && echo COVERAGE_OK
 ```
 
 ## `retro-cable-worker-progress`

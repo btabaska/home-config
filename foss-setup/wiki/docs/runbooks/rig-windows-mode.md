@@ -101,7 +101,7 @@ The other mode's checks are reported **skipped**, and the summary shows `Rig mod
 Windows-mode checks (`checks.d/rig-windows.yaml`):
 
 - `rig-mode-known` (fast tier) — the banner reads as CachyOS or Windows.
-- `rig-win-gateway` (quick tier) — LiteLLM liveliness 200 and llama-swap lists `strata` and `q4u`.
+- `rig-win-gateway` (quick tier) — LiteLLM liveliness 200 and llama-swap lists `strata`, `q4u` and `whisperx`.
 - `rig-win-strata-e2e` (daily) — a real completion with the ops-agent virtual key through
   LiteLLM → shim → Strata (`bin/rig-win-strata-e2e.sh`); unloads afterwards if it was cold.
 - `rig-win-tailnet` — the mini reaches LiteLLM through `rig-win.tailb31641.ts.net`.
@@ -110,8 +110,11 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
 - `otaku-e2e` — signs in through otaku.tabaska.us and asks otaku what it sees: its Generic
   provider lists `q4u`, the writing model is `generic/q4u`, and the window is 262144
   (`bin/otaku-e2e.sh`, read-only).
+- `rig-win-whisperx-e2e` (daily) — a two-voice sample through llama-swap's `whisperx` lane comes back
+  word-perfect with two speakers (`bin/rig-win-whisperx-e2e.sh`; see
+  [Transcription and audio clips](whisperx-transcription.md)).
 - `containers-manifest-rig-windows` — the WSL containers equal
-  `coverage/rig-windows.containers`. The mini's key is forced-command on the rig and can
+  `coverage/rig-windows.containers` (the on-demand `whisperx-lane` is ignored). The mini's key is forced-command on the rig and can
   only list container names.
 - `retro-cable-worker-progress` (both modes) — `progress.json` at the LiveTV root is under 8 h old.
 
