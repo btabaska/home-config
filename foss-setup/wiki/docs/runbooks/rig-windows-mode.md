@@ -18,6 +18,10 @@ Windows-only extras (2026-12-08):
 - **[otaku](https://otaku.tabaska.us)** — roleplay/story frontend with long-term memory, writing
   with `q4u` through its Generic provider pointed at llama-swap (`generic/q4u`). Its own password
   (vault `otaku.web_password`) gates it. `rig-win-08`.
+- **Game streaming to the Steam Deck** — Vibepollo + MoonDeck, headless (virtual display, desk monitor
+  off), handheld 1280×800@90 and docked 4K60. **While a stream runs the AI lanes are unloaded and
+  llama-swap is stopped** (gaming mode), so text calls fail until it ends. `rig-win-10`, runbook
+  [Game streaming to the Steam Deck](rig-windows-streaming.md).
 
 Everything else on the rig (OWUI, vision, embeddings, ComfyUI, Immich ML, game servers,
 fleet-mcp, Syncthing, restic) runs only on CachyOS. Its checks are **skipped** while the
@@ -105,6 +109,9 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
 - `rig-win-strata-e2e` (daily) — a real completion with the ops-agent virtual key through
   LiteLLM → shim → Strata (`bin/rig-win-strata-e2e.sh`); unloads afterwards if it was cold.
 - `rig-win-tailnet` — the mini reaches LiteLLM through `rig-win.tailb31641.ts.net`.
+- `rig-win-stream-serverinfo`, `rig-win-moondeck-buddy` — game streaming (Vibepollo answers with its
+  virtual display driver ready; MoonDeck Buddy answers). The AI-lane checks are **skipped** while a
+  stream runs (`skip_while_streaming`, see [Game streaming](rig-windows-streaming.md#monitoring)).
 - `rig-win-q4u-e2e` (daily) — a real text and image completion on `q4u` with otaku's key
   (`bin/rig-win-q4u-e2e.sh`); unloads afterwards if it was cold.
 - `otaku-e2e` — signs in through otaku.tabaska.us and asks otaku what it sees: its Generic

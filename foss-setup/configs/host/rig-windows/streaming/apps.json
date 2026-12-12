@@ -1,0 +1,54 @@
+{
+    "apps": [
+        {
+            "allow-client-commands": false,
+            "image-path": "desktop.png",
+            "name": "Desktop",
+            "uuid": "5358088A-7E4D-7D02-2883-743E36A8E599"
+        },
+        {
+            "detached": [
+                "steam://open/bigpicture"
+            ],
+            "image-path": "steam.png",
+            "name": "Steam Big Picture",
+            "prep-cmd": [
+                {
+                    "do": "",
+                    "elevated": false,
+                    "undo": "steam://close/bigpicture"
+                }
+            ],
+            "uuid": "8DD02548-0309-962C-F698-2789FF930936"
+        },
+        {
+            "auto-detach": false,
+            "cmd": "C:\\rig\\streaming\\MoonDeckBuddy\\bin\\MoonDeckStream.exe",
+            "exit-timeout": 5,
+            "image-path": "steam.png",
+            "name": "MoonDeckStream",
+            "prep-cmd": [
+                {
+                    "do": "",
+                    "elevated": false,
+                    "undo": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\\rig\\streaming\\moondeck-cleanup.ps1"
+                }
+            ],
+            "uuid": "6D0E2B1C-4F3A-4C9E-9A57-2C1F8E7B5D30",
+            "wait-all": true,
+            "working-dir": "C:\\rig\\streaming\\MoonDeckBuddy\\bin"
+        },
+        {
+            "image-path": "remote-session/remote-input.png",
+            "name": "Remote Input",
+            "uuid": "9a1c5a25-58fe-40e0-b9aa-7d3f00000006"
+        },
+        {
+            "image-path": "remote-session/remote-monitor.png",
+            "name": "Remote Monitor",
+            "uuid": "9a1c5a25-58fe-40e0-b9aa-7d3f00000005"
+        }
+    ],
+    "env": {},
+    "version": 2
+}

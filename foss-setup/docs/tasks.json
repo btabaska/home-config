@@ -15714,6 +15714,30 @@
   "summary": "Operator request 2026-12-11: hook the Poppy-ebook Whisper stack into Hermes ('transcribe this podcast/song/meeting/Pocket recording') and clip audio ranges to MP3. Rig: WhisperX 3.8.6 image (whisperx:local) + FastAPI layer whisperx-api:local; configs/host/rig-windows/whisperx/server.py serves OpenAI-shaped /v1/audio/transcriptions; llama-swap lane `whisperx` (group big, ttl 120, cmd wsl.exe lane.sh) evicts strata/q4u and queued requests wait for it. Default accurate mode = sequential faster-whisper large-v3 (bench Poppy 1: 16.7k words in 6.3 min vs batched 15.7k in 1.1 min; batched kept as --fast), wav2vec2 alignment, post-align repair of >6 s gaps + hallucination lines, pyannote diarization (HF token vault ai_stack.hf_token). Mac: ~/.hermes/skills/media/audio-tools (audiotool.py find/transcribe/clip/rename; sources file, URL via yt-dlp (brew-upgraded, 2024 build could not read YouTube), podcast:<show> via Apple Podcasts library then public RSS (DRM .movpkg -> feed copy), pocket:<recording> via Pocket audio-url; outputs iCloud Drive Transcripts/ + Clips/, MEDIA:\"path\" delivery verified on the desktop platform; Mac faster-whisper small fallback when the lane is down). Verified via Hermes in plain words (clip + Pocket transcript). Checks: rig-win-whisperx-e2e (daily, two-voice sample, both sentences + 2 speakers), rig-win-gateway lists whisperx, coverage diff ignores the on-demand whisperx-lane. Runbook runbooks/whisperx-transcription.md."
  },
  {
+  "id": "rig-win-10",
+  "title": "Game streaming to the Steam Deck OLED from the rig (Windows mode): Vibepollo + MoonDeck, headless, handheld 1280x800@90 + docked 4K60, gaming mode frees the GPU",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-07"
+  ],
+  "estimate": "4 hr",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-12: seamless Windows-rig -> Steam Deck OLED streaming. Host: Vibepollo upgraded 1.15.5 -> 2.18.9 (signed WiX, sha256-pinned; config+pairing kept; virtual_display_mode per_client + virtual_display_layout exclusive = headless, desk Odyssey G95SC off for the session; resolution/refresh/HDR follow the client; NVENC HEVC P4 two-pass quarter_res). Web login reset (vault apollo_windows.*; the vault apollo.* creds are CachyOS-only). MoonDeck Buddy 1.11.0 (C:\\rig\\streaming\\MoonDeckBuddy, task \\rig\\rig-moondeck-buddy at logon, interactive; LAN-only :59999; clients.json seeded with the Deck's MoonDeck clientId). Vibepollo app MoonDeckStream (auto-detach off, wait-all) + host undo moondeck-cleanup.ps1 (closes Steam RunningAppID via Buddy + leaves Big Picture: MoonDeck 1.13's own close-on-exit is cancelled before it is sent when Steam's Exit game kills the runner). Global prep gaming-mode.ps1: enter = unload llama-swap lanes, stop llama-swap, stop whisperx lane, docker pause retro-cable worker; leave = unpause + restart llama-swap (operator choice: AI blocked during streams). Deck: Moonlight paired with DESKTOP-9TRFOI4 (new client given launch+input perms; stale May cert unpaired); MoonDeck host added and current: handheld 1280x800@90 80 Mbps linked to 'Internal screen (100x160 mm)', any external display -> 3840x2160@60 150 Mbps; closeHostAppOnExit, closeSteam BigPictureMode. DisplayFusion: operator chose to skip (Vibepollo switches displays natively). Verified live: handheld stream 1280x800x90 HEVC 0 loss; 4K60 HEVC ~119 Mbps 0 loss; MoonDeck tap -> Destiny 2 running on the host in 30 s -> Exit game -> closed on the host in 4 s, Big Picture closed, llama-swap back, worker unpaused. Known: the G95SC drops off the bus after a few minutes without signal (press its button; expected, operator often has it off); a paused session (Moonlight disconnect) keeps gaming mode on until the app closes; no auto-logon after reboot (Buddy/Steam need a signed-in session). Monitoring: rig-win-stream-serverinfo, rig-win-moondeck-buddy; runner skip_while_streaming via bin/rig-streaming.sh (Vibepollo web API current_app; creds VIBEPOLLO_WEB_* in /etc/verification/env) on the 5 AI-lane checks. Runbook runbooks/rig-windows-streaming.md; files configs/host/rig-windows/streaming/ (install-streaming.ps1 rebuild).",
+  "steps": [
+   "Upgrade Vibepollo, configure virtual display + gaming mode",
+   "Install + seed MoonDeck Buddy, MoonDeckStream app + cleanup undo",
+   "Pair Moonlight, add MoonDeck host + profiles on the Deck",
+   "E2E: handheld, 4K, MoonDeck launch + exit",
+   "Checks + runner skip_while_streaming, runbook"
+  ],
+  "verify": "rig-win-stream-serverinfo + rig-win-moondeck-buddy green; MoonDeck launch on the Deck starts the game on the host and Exit game closes it; AI-lane checks skipped (not failed) while a stream runs"
+ },
+ {
   "id": "rig-win-06",
   "title": "Rig dual-boot follow-ups (operator decisions)",
   "host": "rig",

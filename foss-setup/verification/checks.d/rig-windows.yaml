@@ -24,6 +24,7 @@ checks:
     name: "rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata, q4u and whisperx (LAN)"
     host: url
     rig_mode: windows
+    skip_while_streaming: true
     cmd: >-
       l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness);
       m=$(curl -s -m 10 http://192.168.10.12:9292/v1/models);
@@ -35,11 +36,45 @@ checks:
     task_id: rig-win-04
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
+  # Game streaming (rig-win-10, 2026-12-12): Vibepollo (Apollo fork) on the Windows side, the
+  # GameStream request every Moonlight client makes first, plus its virtual display driver (the
+  # stream renders on a virtual display; the desk monitor is switched off for the session).
+  - id: rig-win-stream-serverinfo
+    name: "rig Windows mode: Vibepollo answers GameStream /serverinfo on :47989 with its virtual display driver ready"
+    host: mini
+    rig_mode: windows
+    cmd: >-
+      out=$(curl -s -m 10 http://192.168.10.12:47989/serverinfo);
+      st=$(echo "$out" | sed -n 's/.*<state>\([^<]*\)<.*/\1/p');
+      vdd=$(echo "$out" | sed -n 's/.*<VirtualDisplayDriverReady>\([^<]*\)<.*/\1/p');
+      case "$out" in *'status_code="200"'*) echo "VIBEPOLLO_OK state=${st:-?} vdd_ready=${vdd:-?}";;
+      *) printf 'VIBEPOLLO_BAD %.120s\n' "${out:-empty-response}";; esac
+    expect: '^VIBEPOLLO_OK state=SUNSHINE_SERVER_(FREE|BUSY) vdd_ready=true$'
+    severity: warn
+    task_id: rig-win-10
+    runbook: wiki/docs/runbooks/rig-windows-streaming.md
+
+  # MoonDeck Buddy: the host half of the Deck's MoonDeck plugin (launches and closes the Steam
+  # game). A per-user tray app (task \rig\rig-moondeck-buddy, at logon), so this also goes red
+  # when nobody is logged on after a reboot, the state in which MoonDeck cannot start a game.
+  - id: rig-win-moondeck-buddy
+    name: "rig Windows mode: MoonDeck Buddy API answers on :59999 (MoonDeck can launch games)"
+    host: mini
+    rig_mode: windows
+    cmd: >-
+      v=$(curl -sk -m 10 https://192.168.10.12:59999/apiVersion);
+      echo "buddy=${v:-no-answer}"
+    expect: '^buddy=\{"version":[0-9]+\}$'
+    severity: warn
+    task_id: rig-win-10
+    runbook: wiki/docs/runbooks/rig-windows-streaming.md
+
   - id: rig-win-strata-e2e
     tier: daily
     name: "rig Windows mode: real Strata completion via LiteLLM -> llama-swap shim -> native Strata"
     host: mini
     rig_mode: windows
+    skip_while_streaming: true
     timeout: 900
     cmd: bash /opt/verification/bin/rig-win-strata-e2e.sh
     expect: '^RIGWIN_STRATA_OK '
@@ -66,6 +101,7 @@ checks:
     name: "rig Windows mode: real q4u text + image completion with otaku's key via LiteLLM -> llama-swap -> llama.cpp"
     host: mini
     rig_mode: windows
+    skip_while_streaming: true
     timeout: 900
     cmd: bash /opt/verification/bin/rig-win-q4u-e2e.sh
     expect: '^RIGWIN_Q4U_OK '
@@ -80,6 +116,7 @@ checks:
     name: "rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via llama-swap"
     host: mini
     rig_mode: windows
+    skip_while_streaming: true
     timeout: 900
     cmd: bash /opt/verification/bin/rig-win-whisperx-e2e.sh
     expect: '^RIGWIN_WHISPERX_OK '
@@ -93,6 +130,7 @@ checks:
     name: "otaku: signs in via otaku.tabaska.us; Generic provider (llama-swap) lists q4u; writing generic/q4u with its 262144 window"
     host: mini
     rig_mode: windows
+    skip_while_streaming: true
     timeout: 120
     cmd: bash /opt/verification/bin/otaku-e2e.sh
     expect: '^OTAKU_OK '

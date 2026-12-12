@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 9 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 11 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -22,6 +22,28 @@ rig Windows mode: LiteLLM :4000 live + llama-swap :9292 lists strata, q4u and wh
 
 ```bash
 l=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://192.168.10.12:4000/health/liveliness); m=$(curl -s -m 10 http://192.168.10.12:9292/v1/models); s=$(echo "$m" | grep -c '"id":"strata"'); q=$(echo "$m" | grep -c '"id":"q4u"'); w=$(echo "$m" | grep -c '"id":"whisperx"'); echo "litellm=$l strata_listed=$s q4u_listed=$q whisperx_listed=$w"
+```
+
+## `rig-win-stream-serverinfo`
+
+rig Windows mode: Vibepollo answers GameStream /serverinfo on :47989 with its virtual display driver ready
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-10` · **enabled:** True
+- **expects:** `^VIBEPOLLO_OK state=SUNSHINE_SERVER_(FREE|BUSY) vdd_ready=true$`
+
+```bash
+out=$(curl -s -m 10 http://192.168.10.12:47989/serverinfo); st=$(echo "$out" | sed -n 's/.*<state>\([^<]*\)<.*/\1/p'); vdd=$(echo "$out" | sed -n 's/.*<VirtualDisplayDriverReady>\([^<]*\)<.*/\1/p'); case "$out" in *'status_code="200"'*) echo "VIBEPOLLO_OK state=${st:-?} vdd_ready=${vdd:-?}";; *) printf 'VIBEPOLLO_BAD %.120s\n' "${out:-empty-response}";; esac
+```
+
+## `rig-win-moondeck-buddy`
+
+rig Windows mode: MoonDeck Buddy API answers on :59999 (MoonDeck can launch games)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-10` · **enabled:** True
+- **expects:** `^buddy=\{"version":[0-9]+\}$`
+
+```bash
+v=$(curl -sk -m 10 https://192.168.10.12:59999/apiVersion); echo "buddy=${v:-no-answer}"
 ```
 
 ## `rig-win-strata-e2e`

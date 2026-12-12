@@ -39,6 +39,10 @@ RIG_MODES = ("any", "linux", "windows")
 RIG_REF = re.compile(r"cachyos\.tailb31641|192\.168\.10\.12\b"
                      r"|\bssh\b[^|;&\n]*\s(?:rig|rig-code)(?=[\s'\"]|$)")
 RIG_MODE_SCRIPT = os.path.join(SCRIPT_DIR, "rig-mode.sh")
+# rig-win-10: a game stream on the Windows side stops llama-swap on purpose (gaming-mode.ps1).
+# Checks of the AI lanes declare `skip_while_streaming: true` and are SKIPPED while
+# bin/rig-streaming.sh says `streaming`; with no stream running they run (and fail) as usual.
+RIG_STREAMING_SCRIPT = os.path.join(SCRIPT_DIR, "rig-streaming.sh")
 
 
 def load_env_file(path):
@@ -97,6 +101,16 @@ def detect_rig_mode():
     except Exception:
         return "unknown"
     return out if out in ("linux", "windows", "down") else "unknown"
+
+
+def detect_rig_streaming():
+    """streaming | idle | unknown from bin/rig-streaming.sh."""
+    try:
+        out = subprocess.run(["bash", RIG_STREAMING_SCRIPT], capture_output=True, text=True,
+                             timeout=20).stdout.strip()
+    except Exception:
+        return "unknown"
+    return out if out in ("streaming", "idle") else "unknown"
 
 
 def run_check(check):
@@ -256,6 +270,8 @@ def main():
     rig_mode = None
     if any(check_rig_mode(c) != "any" for c in runnable):
         rig_mode = detect_rig_mode()
+    streaming = rig_mode == "windows" and any(c.get("skip_while_streaming") for c in runnable) \
+        and detect_rig_streaming() == "streaming"
 
     results, skipped = [], []
     for c in checks:
@@ -267,6 +283,11 @@ def main():
                 and want != rig_mode:
             entry.update({"status": "skipped", "exit_code": None,
                           "output": f"rig is in {rig_mode} mode (check needs {want})",
+                          "duration_s": 0.0})
+            skipped.append(c["id"])
+        elif c in runnable and streaming and c.get("skip_while_streaming"):
+            entry.update({"status": "skipped", "exit_code": None,
+                          "output": "game stream running on the rig (gaming mode holds the GPU)",
                           "duration_s": 0.0})
             skipped.append(c["id"])
         elif c in runnable:

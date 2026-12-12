@@ -1,0 +1,8 @@
+{
+    "port":  59999,
+    "logging_rules":  "",
+    "ssl_protocol":  "SecureProtocols",
+    "steam_exec_override":  "",
+    "mac_address_override":  "50:EB:F6:B5:82:C6",
+    "env_capture_regex":  "^(?:SUNSHINE|APOLLO).*"
+}

@@ -1,0 +1,131 @@
+# Game streaming to the Steam Deck (rig, Windows mode)
+
+The rig's Windows side streams Steam games to the Steam Deck OLED with **Vibepollo** (an
+Apollo/Sunshine fork) on the host, **Moonlight** on the Deck, and **MoonDeck** (Decky plugin) plus
+**MoonDeck Buddy** (its host half) to launch and close games from the Deck's own library.
+Built 2026-12-12 (`rig-win-10`). Files and rebuild: `foss-setup/configs/host/rig-windows/streaming/`.
+
+What you get:
+
+- **Headless.** Each stream renders on a Vibepollo virtual display shaped like the client. The desk
+  monitor (Odyssey G95SC) is switched off for the whole session (`virtual_display_layout = exclusive`)
+  and switched back on when the stream ends.
+- **Handheld: 1280×800 @ 90 fps, HEVC, 80 Mbps.** MoonDeck links this profile to the Deck's
+  internal screen.
+- **Docked (TV): 3840×2160 @ 60 fps, HEVC, 150 Mbps.** Any display that is not the internal
+  screen gets this profile, whatever resolution the Deck itself outputs.
+- **Games open and close with the Deck.** Press MoonDeck's button on a game page; Buddy starts the
+  game in Big Picture on the host. Exit the game on the Deck (Steam button → Exit game) and the
+  host closes it within seconds.
+- **The GPU belongs to the game.** While any stream runs, the AI lanes are unloaded and llama-swap
+  is stopped, so nothing can reload a model mid-game. The retro-cable worker is paused.
+
+## How it fits together
+
+```
+Steam Deck (Gaming Mode)                                 rig, Windows 11 (192.168.10.12)
+ MoonDeck button on a game page
+   ├─ Moonlight: stream "MoonDeckStream" ─────────────►  Vibepollo (service ApolloService, :47984/47989/48010)
+   │   --resolution/--fps/--bitrate from the profile        1. global prep: gaming-mode.ps1 enter
+   │                                                         (unload llama-swap lanes, stop llama-swap,
+   │                                                          pause retro-cable worker)
+   │                                                      2. virtual display at the client's mode,
+   │                                                         Odyssey switched off (exclusive layout)
+   │                                                      3. runs MoonDeckStream.exe (Buddy)
+   └─ runner → Buddy :59999 "launch app <id>" ────────►  MoonDeck Buddy (task \rig\rig-moondeck-buddy)
+                                                           → Steam Big Picture → the game
+ Exit game on the Deck ───────────────────────────────►  stream ends → app undo: moondeck-cleanup.ps1
+                                                           (close RunningAppID via Buddy, leave Big Picture)
+                                                         → global undo: gaming-mode.ps1 leave
+                                                           (unpause worker, start llama-swap)
+                                                         → Odyssey switched back on
+```
+
+| what | where |
+|---|---|
+| Vibepollo 2.18.9 | `C:\Program Files\Apollo` (config `config\sunshine.conf`, `config\apps.json`, logs `config\logs\`), web UI `https://192.168.10.12:47990` (user `admin`, vault `apollo_windows.*`) |
+| MoonDeck Buddy 1.11.0 | `C:\rig\streaming\MoonDeckBuddy\bin` (`settings.json`, `clients.json` = paired MoonDeck ids, logs `moondeckbuddy.log`, `moondeckstream.log`) |
+| Gaming mode | `C:\rig\streaming\gaming-mode.ps1`, log `C:\rig\streaming\logs\gaming-mode.log`, marker `C:\rig\streaming\state\gaming.json` while a stream runs |
+| Deck | Moonlight flatpak 6.1.0; MoonDeck 1.13.0, settings `~/.config/moondeck/settings.json` (host `DESKTOP-9TRFOI4`, id `2705A91C-2288-C30B-0100-E42C2EC8EEEC`) |
+
+## Use it
+
+- **Play:** open a game in the Deck's library, press the **MoonDeck** button (bottom right of the
+  game page). The first launch after the host has been idle takes ~30 s.
+- **Stop:** quit the game, or Steam button → **Exit game**. Both close the game on the host.
+- **Docked:** the same button. MoonDeck sees an external display and streams 4K60 at 150 Mbps.
+- **Plain Moonlight** (Desktop, Steam Big Picture) still works and gets the same virtual display,
+  gaming mode and monitor switching. Quit from Moonlight's menu, or the session stays paused
+  (below).
+
+## Operate
+
+- **Is a stream running?** `foss-setup/verification/bin/rig-streaming.sh` (needs `VIBEPOLLO_WEB_*`;
+  the mini has them) prints `streaming|idle|unknown`. Or the web UI's dashboard.
+- **End a stuck or paused session:** web UI → Applications → close, or
+  `POST /api/apps/close` (logged in). That runs the undo commands, so the monitor and AI come back.
+- **Pair a new Moonlight client:** start pairing in the client, then web UI → PIN. A new client
+  only gets *list + view*; give it **Launch applications** (and input) under Clients, or Moonlight
+  gets `403 … lacks the "Launch applications" permission`.
+- **Pair MoonDeck with Buddy:** MoonDeck's pairing dialog shows a PIN that Buddy asks for in a tray
+  dialog on the rig's console. Without a console: add the Deck's MoonDeck `clientId` (from
+  `~/.config/moondeck/settings.json`) to Buddy's `clients.json` (a JSON array) and restart the
+  task. `pairingState/<id>` on :59999 then says `Paired`.
+- **Restart Buddy:** `Stop-Process -Name MoonDeckBuddy; Start-ScheduledTask -TaskPath \rig\ -TaskName rig-moondeck-buddy`
+  (it must run in the console session, so never start it from an ssh shell directly).
+- **Restart Vibepollo:** `Restart-Service ApolloService`. Change config: edit the repo copy, copy it to
+  `C:\rig\streaming\`, stop the service, copy into `config\`, start it. Vibepollo adds its built-in
+  *Remote Input* / *Remote Monitor* apps to `apps.json` by itself (the repo copy has them).
+- **Change a stream profile:** MoonDeck → Host settings → Resolution on the Deck. The handheld entry
+  is linked to the display `Internal screen (100x160 mm)`; the 4K entry is the selected custom one.
+
+## Monitoring
+
+In `checks.d/rig-windows.yaml` (all `rig_mode: windows`):
+
+- `rig-win-stream-serverinfo` — Vibepollo answers GameStream `/serverinfo` and its virtual display
+  driver is ready.
+- `rig-win-moondeck-buddy` — Buddy's API answers on :59999. Red after a reboot until someone logs
+  on (see Gotchas).
+- The AI-lane checks (`rig-win-gateway`, `rig-win-strata-e2e`, `rig-win-q4u-e2e`,
+  `rig-win-whisperx-e2e`, `otaku-e2e`) carry `skip_while_streaming: true`: the runner asks
+  `bin/rig-streaming.sh` once per run and reports them **skipped** while a stream runs. With no
+  stream they run as usual, so a gaming mode that never ended (llama-swap still stopped) fails
+  `rig-win-gateway`.
+
+## Gotchas
+
+- **The desk monitor drops off after a few minutes of streaming.** With no signal the G95SC goes into
+  deep standby and disappears from Windows, so when the stream ends Vibepollo has nothing to switch
+  back on. Press the monitor's power button and the 5120×1440 desktop returns. Expected, not a fault.
+  Streaming does not need it: the virtual display works with the monitor off or unplugged.
+- **A paused session holds everything.** If Moonlight disconnects without quitting (Deck sleeps,
+  Wi-Fi drops, Moonlight killed), the app keeps running: virtual display, monitor off, AI stopped.
+  Reconnect and quit, or close the app from the web UI.
+- **MoonDeck's own "close app on host on exit" does not work with Exit game** (MoonDeck 1.13 and
+  upstream as of 2026-12-12): the runner's close request to Buddy is cancelled before it is sent
+  (`Failed to close app on host`). That is why `MoonDeckStream` has a host-side undo,
+  `moondeck-cleanup.ps1`, which closes Steam's `RunningAppID` through Buddy. Keep it.
+- **After a reboot nobody is logged on**, so Buddy and Steam are not running and MoonDeck cannot
+  start a game. Sign in once at the console (streaming the sign-in screen over Moonlight Desktop
+  is untested). Windows auto-logon is not set (it would store the password).
+- **Unauthenticated `/serverinfo` always says `SUNSHINE_SERVER_FREE`**, even mid-stream. Use the web
+  API's `current_app` (that is what `rig-streaming.sh` does).
+- **The Deck knows two hosts at 192.168.10.12**: `cachyos` (Apollo on CachyOS) and `DESKTOP-9TRFOI4`
+  (Windows). Each OS has its own pairing; MoonDeck's current host is the Windows one. After booting
+  CachyOS, pick `cachyos` in MoonDeck's host list.
+- **Moonlight CLI pairing from ssh:** run `flatpak run com.moonlight_stream.Moonlight pair
+  192.168.10.12 --pin NNNN` in the foreground with `DISPLAY=:0` (a detached or `offscreen` run dies
+  silently), wait until its log shows `phrase=getservercert`, then submit the PIN. A PIN sent earlier
+  lands on nothing (`{"status":false}`). Paired = the host's `srvcert` in `Moonlight.conf` is not
+  `@ByteArray()`.
+- **Strata, q4u and WhisperX are unavailable while you play.** Hermes, otaku and LiteLLM text calls
+  fail until the stream ends; then llama-swap starts again and lanes load on the next request.
+
+## Rebuild
+
+`configs/host/rig-windows/streaming/install-streaming.ps1`, run elevated as the console user from a
+copy of that folder: installs the pinned, sha256-checked Vibepollo and Buddy, applies the config,
+registers the Buddy task and firewall rule. Then set the web login (`sunshine.exe --creds admin
+<vault apollo_windows.web_password>` with the service stopped), pair Moonlight, seed Buddy's
+`clients.json`, and add the host in MoonDeck (profiles above).
