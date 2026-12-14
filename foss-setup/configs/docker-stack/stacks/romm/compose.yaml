@@ -47,6 +47,8 @@ services:
       - HASHEOUS_API_ENABLED=true
       - RETROACHIEVEMENTS_API_KEY=${RETROACHIEVEMENTS_API_KEY}   # RA metadata + per-user achievement sync (vault: romm.retroachievements_api_key)
       - HLTB_API_ENABLED=true                                   # HowLongToBeat completion-time provider (no key; unofficial howlongtobeatpy scraper)
+      - ENABLE_SCHEDULED_RESCAN=true                            # nightly library rescan: seedbox→NAS ROM imports (import-rom-packs.py on the NAS) land with no manual Scan click
+      - "SCHEDULED_RESCAN_CRON=0 4 * * *"                       # 04:00, clear of Kometa (03:30) and the 03:00 default. RESCAN_ON_FILESYSTEM_CHANGE is deliberately OFF: inotify never fires for changes made on the NAS side of this CIFS mount, so the watcher would only burn CPU.
     volumes:
       - romm_resources:/romm/resources        # IGDB covers/screenshots
       - romm_redis_data:/redis-data            # bundled redis cache
