@@ -24,6 +24,12 @@
 # `move` deletes the source after a successful transfer (stops seeding, frees
 # seedbox space). Only use `move` for files you deliberately do NOT want to seed.
 #
+# ROM PACKS ARE NOT THIS JOB'S: game packs grabbed under the `manual` label are
+# pulled straight into RomM by /volume1/games/.rom-import/import-rom-packs.py.
+# Every pack `src` in its rom-packs-manifest.json is excluded here, otherwise the
+# same pack is written to /volume1 twice by two concurrent rclone jobs — that
+# pinned the single-disk /volume1 at 100% and made Plex crawl (2026-12-14).
+#
 # DSM SETUP: Control Panel -> Task Scheduler -> Create -> Scheduled Task ->
 #   User-defined script, User = root, repeat every 15 minutes,
 #   Command = /volume1/scripts/media/rclone-manual-copy.sh
@@ -38,12 +44,26 @@ RCLONE_CONF="${RCLONE_CONF:-/root/.config/rclone/rclone.conf}"
 SRC="${SRC:-seedbox:/home/hd34/btabaska/files/manual}"  # manual label folder ONLY
 DST="${DST:-/volume1/manual}"
 LOG="${LOG:-/var/log/rclone-manual.log}"
+ROM_MANIFEST="${ROM_MANIFEST:-/volume1/games/.rom-import/rom-packs-manifest.json}"
 
 mkdir -p "$DST"
+
+# one anchored --exclude per ROM pack dir (glob metachars escaped for rclone)
+EXCLUDES=()
+if [[ -r "$ROM_MANIFEST" ]]; then
+  while IFS= read -r -d '' src; do
+    EXCLUDES+=(--exclude "/${src}/**")
+  done < <(python3 -c '
+import json, re, sys
+for p in json.load(open(sys.argv[1])).get("packs", []):
+    sys.stdout.write(re.sub(r"([*?\[\]{}\\])", r"\\\1", p["src"].strip("/")) + "\0")
+' "$ROM_MANIFEST")
+fi
 
 exec "$RCLONE" copy "$SRC" "$DST" \
   --config "$RCLONE_CONF" \
   --min-age 5m \
   --transfers 4 \
+  "${EXCLUDES[@]}" \
   --log-file "$LOG" \
   --log-level INFO

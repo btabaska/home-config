@@ -32,6 +32,12 @@
  `move` deletes the source after a successful transfer (stops seeding, frees
  seedbox space). Only use `move` for files you deliberately do NOT want to seed.
 
+ ROM PACKS ARE NOT THIS JOB'S: game packs grabbed under the `manual` label are
+ pulled straight into RomM by /volume1/games/.rom-import/import-rom-packs.py.
+ Every pack `src` in its rom-packs-manifest.json is excluded here, otherwise the
+ same pack is written to /volume1 twice by two concurrent rclone jobs — that
+ pinned the single-disk /volume1 at 100% and made Plex crawl (2026-12-14).
+
  DSM SETUP: Control Panel -> Task Scheduler -> Create -> Scheduled Task ->
    User-defined script, User = root, repeat every 15 minutes,
    Command = /volume1/scripts/media/rclone-manual-copy.sh
@@ -43,7 +49,7 @@
 
 ## Environment / variables referenced
 
-`DST`, `LOG`, `RCLONE`, `RCLONE_CONF`, `SRC`
+`DST`, `EXCLUDES`, `LOG`, `RCLONE`, `RCLONE_CONF`, `ROM_MANIFEST`, `SRC`
 
 ## See also
 
