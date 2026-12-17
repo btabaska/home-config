@@ -21,7 +21,8 @@ import os
 import re
 import sqlite3
 import time
-from datetime import date, datetime, timedelta
+from contextlib import contextmanager
+from datetime import date, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -113,6 +114,17 @@ def db():
         topics TEXT, origin TEXT, created REAL, active INT DEFAULT 1);
     """)
     return con
+
+
+@contextmanager
+def opendb():
+    """One connection per request: committed on success, always closed."""
+    con = db()
+    try:
+        with con:
+            yield con
+    finally:
+        con.close()
 
 
 def rule_dict(r):
@@ -223,15 +235,19 @@ def meta_line(st, day):
     return ' · '.join(esc(b) for b in bits)
 
 
+def safe_url(u):
+    return u if re.match(r'^https?://', u or '', re.I) else '#'  # feed text: never javascript: or data: links
+
+
 def link(st):
     label = esc(st['headline']) + (' <span class="meta">(satire)</span>' if st.get('satire') else '')
-    return '<a class="hl" href="%s" rel="noopener noreferrer">%s</a>' % (esc(st['url']), label)
+    return '<a class="hl" href="%s" rel="noopener noreferrer">%s</a>' % (esc(safe_url(st['url'])), label)
 
 
 def also(st):
     if not st.get('also'):
         return ''
-    parts = ['<a href="%s" rel="noopener noreferrer">%s</a>' % (esc(a['url']), esc(a['source'])) for a in st['also']]
+    parts = ['<a href="%s" rel="noopener noreferrer">%s</a>' % (esc(safe_url(a['url'])), esc(a['source'])) for a in st['also']]
     return '<div class="also">Also covered by %s.</div>' % ', '.join(parts)
 
 
@@ -485,6 +501,11 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def do_HEAD(self):  # uptime monitors probe with HEAD
+        self.send_response(200 if urlparse(self.path).path in ('/', '/healthz', '/archive') else 404)
+        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        self.end_headers()
+
     def body(self):
         n = min(int(self.headers.get('Content-Length') or 0), 64 * 1024)
         return self.rfile.read(n).decode('utf-8', 'replace')
@@ -504,24 +525,24 @@ class H(BaseHTTPRequestHandler):
             if path == '/healthz':
                 latest = days[-1] if days else None
                 n = len(load(latest)['stories']) if latest else 0
-                with db() as con:
+                with opendb() as con:
                     pend = con.execute("SELECT COUNT(*) FROM notes WHERE status='pending'").fetchone()[0]
                 return self.send(200, json.dumps({'ok': True, 'latest': latest, 'stories': n,
                                                   'today': date.today().isoformat(), 'pending_notes': pend}),
                                  'application/json')
             if path == '/api/feedback':
-                with db() as con:
+                with opendb() as con:
                     return self.send(200, json.dumps(feedback_json(con)), 'application/json')
             m = re.fullmatch(r'/api/edition/(\d{4}-\d\d-\d\d)', path)
             if m and m.group(1) in days:
-                with db() as con:
+                with opendb() as con:
                     v = view(m.group(1), con)
                 return self.send(200, json.dumps({'date': v['date'], 'top': v['top'], 'live': v['live'],
                                                   'rochester': v['rochester'], 'movies': v['movies'],
                                                   'title': v['edition'].get('title')}), 'application/json')
             if path == '/archive':
                 return self.send(200, render_archive())
-            with db() as con:
+            with opendb() as con:
                 if path in ('/', '/index.html'):
                     if not days:
                         return self.send(200, page('Today', '<header class="mast"><h1>Today</h1></header><p>No editions yet.</p>'))
@@ -542,13 +563,13 @@ class H(BaseHTTPRequestHandler):
                 if not self.same_origin():
                     return self.send(403, page('Refused', '<p>That form did not come from this site.</p>'))
                 f = {k: v[0] for k, v in parse_qs(self.body(), keep_blank_values=True).items()}
-                with db() as con:
+                with opendb() as con:
                     back = act(con, f)
                 return self.send(303, '', location=back)
             if path == '/api/rules':
                 if not TOKEN or self.headers.get('Authorization') != 'Bearer ' + TOKEN:
                     return self.send(401, '{"ok": false}', 'application/json')
-                with db() as con:
+                with opendb() as con:
                     apply_rules(con, json.loads(self.body()))
                 return self.send(200, '{"ok": true}', 'application/json')
             return self.send(404, page('Not found', '<p>Nothing here.</p>'))
