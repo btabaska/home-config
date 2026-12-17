@@ -278,7 +278,8 @@ def movies_block(movies):
             rows.append('<div class="film"><b>%s</b>%s%s</div>' % (
                 esc(f['title']), (' <span class="meta">%s</span>' % esc(extra)) if extra else '',
                 ('<div class="meta">%s</div>' % esc(times or note)) if (times or note) else ''))
-        label = 'today\'s showtimes' if any(f.get('times') for f in films) else 'now playing'
+        label = ('in US theaters, check Cinemark for times' if theater == 'Opening this week'
+                 else 'today\'s showtimes' if any(f.get('times') for f in films) else 'now playing')
         out.append('<div class="theater"><div class="tname">%s <span class="meta">%s</span></div>%s</div>' % (
             esc(theater), label, ''.join(rows)))
     return ''.join(out)
