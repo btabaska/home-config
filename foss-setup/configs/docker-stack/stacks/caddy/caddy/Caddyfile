@@ -294,6 +294,14 @@ ldr.{$DOMAIN} {
 	reverse_proxy {$RIG_IP}:5000
 }
 
+# today.tabaska.us — Brandon's daily news front page (stacks/today, 2026-12-17). Editions are
+# pushed from the Mac after the 05:00 news brief. LAN/tailnet only: feedback typed on this page
+# (step 2) feeds the bot's instructions, so it must never be reachable from outside.
+today.{$DOMAIN} {
+	import local_tls
+	reverse_proxy today:8080
+}
+
 # Alfred — personal-assistant PWA in front of Hermes (repo ~/GitHub/alfred). Runs on
 # the MacBook beside Hermes (launchd us.tabaska.alfred), reached over Tailscale; the
 # Hermes key never leaves the Mac. Its own login (argon2id, vault alfred.app_password)

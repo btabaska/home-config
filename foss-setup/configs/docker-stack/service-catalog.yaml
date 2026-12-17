@@ -292,6 +292,13 @@ services:
     url: https://rss.tabaska.us
     on_demand: false
     notes: RSS reader. Container port 8080.
+  - name: today
+    category: Reading & Docs
+    host: mini
+    port: 8080
+    url: https://today.tabaska.us
+    on_demand: false
+    notes: Daily news front page built from the 05:00 news brief (stdlib Python, no host port; Caddy -> today:8080).
   - name: booklogr
     category: Reading & Docs
     host: mini

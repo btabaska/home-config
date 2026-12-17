@@ -124,6 +124,7 @@ nav:
           - komga: services/komga.md
           - miniflux: services/miniflux.md
           - mylar3: services/mylar3.md
+          - today: services/today.md
       - Requests:
           - libreseerr: services/libreseerr.md
           - musicseerr: services/musicseerr.md
