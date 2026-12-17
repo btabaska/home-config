@@ -15756,5 +15756,21 @@
    "Operator picks; each becomes its own task."
   ],
   "verify": "n/a"
+ },
+ {
+  "id": "read-28",
+  "track": "reading",
+  "title": "today.tabaska.us: personal daily newspaper (ranked front page + More/Less/Block feedback that becomes rules + printed paper at 07:40 + Rochester bot for local events and movies)",
+  "summary": "Operator request 2026-12-17: the 05:00 news brief was a 99-item unruly list. Now: Mac today-build.py ranks it (one strata call: topic, score, duplicates; taste file + his votes/rules), mini stack `today` (stdlib renderer behind Caddy, LAN/tailnet only) shows one NVLD-friendly column (Top 5, Around Rochester, topics, what was hidden, What I've learned). Feedback: More/Less like this + Block with an optional reason; reasons become plain rules via today-learn.py (cron every 20 min, POST /api/rules with vault today.api_token); hide rules apply at once. Paper: today-paper.py 07:40 daily (07:30 morning brief now daily too) = brief + feedback-applied top 5 + Around Rochester + QR, one page when it fits, max two, black-only on the Brother. New passive Hermes bot `rochester`: 04:15 research (Strong Museum + Eventbrite within 35 mi + SearXNG; The Little; Cinemark Tinseltown via headless Chrome) feeds the site and paper. Blog Updates chat reply cut to 3 headlines + a pointer.",
+  "host": "mini",
+  "type": "sync",
+  "mode": "ai",
+  "run": 15,
+  "required": false,
+  "depends_on": [],
+  "estimate": "1 day",
+  "files": "configs/docker-stack/stacks/today/{app.py,compose.yaml}; Caddyfile today vhost; verification/checks.d/today.yaml; wiki/docs/runbooks/today.md; Mac ~/.hermes/scripts/today-{build,learn,paper}.py + today-taste.md; ~/.hermes/profiles/rochester/",
+  "verify": "checks today-edition-fresh, today-feedback-learning, today-rochester-section; Healthchecks tag today (rochester-research, edition-built, paper-printed); ~/.hermes/scripts/bot-evals/run_evals.py --only rochester",
+  "pitfalls": "Hermes cron ignores shebangs (paper job uses --interpreter ~/.hermes/venvs/today/bin/python). Eventbrite 'Rochester' reaches Buffalo/Finger Lakes (35 mi geo filter). Cinemark page needs JavaScript (headless Chrome) and its slug changed once. Mini .env must stay owned by btabaska (compose reads it)."
  }
 ]

@@ -9,6 +9,10 @@ today.tabaska.us — Brandon's daily news front page (2026-12-17).
 | **Source** | `foss-setup/configs/docker-stack/stacks/today/compose.yaml` |
 | **Notes** | Daily news front page built from the 05:00 news brief (stdlib Python, no host port; Caddy -> today:8080). |
 
+## About
+
+today.tabaska.us is Brandon's personal daily front page (built 2026-12-17): one reading column in the same order every day, because he has NVLD. Top 5 news, then Around Rochester (events picked for him plus what is playing at The Little and Cinemark Tinseltown), then the rest of the news by topic. Every story has More like this, Less like this and Block (with an optional reason); reasons become plain rules on the Mac and show in a What I've learned section with Remove. The container is a stdlib Python renderer (`python:3.13-alpine`, user nobody) on the `edge` network behind Caddy, LAN/tailnet only on purpose because text typed on the page reaches the bot's prompt; browser form posts must come from the site itself. Editions are built on the Mac after the 05:00 news brief and pushed into `data/editions`; feedback lives in SQLite under `data/feedback`. The same view drives the printed paper at 07:40. Full timeline and fixes: the today runbook.
+
 ## Containers
 
 | Service | Image (pinned) | Ports |
@@ -23,6 +27,12 @@ today.tabaska.us — Brandon's daily news front page (2026-12-17).
 | `today` | `./data/editions:/data/editions:ro` |
 | `today` | `./data/feedback:/data/feedback` |
 | `today` | `/etc/localtime:/etc/localtime:ro` |
+
+## Troubleshooting
+
+- **The page says today's edition isn't ready and shows yesterday.** — The Mac builds editions. Check the 05:00 brief exists (ls ~/newsbriefs/$(date +%F)-daily-brief.md) and run python3 ~/.hermes/scripts/today-build.py on the Mac. Healthchecks check today-edition-built goes down when this is missed.
+- **A vote or block shows 'That form did not come from this site' (403).** — The server refuses form posts whose Origin is not https://today.tabaska.us (CSRF guard, since free text reaches the bot). Open the page through https://today.tabaska.us, not an IP or another hostname.
+- **The learn step gets 401 from /api/rules.** — The token in mini /opt/stacks/today/.env (TODAY_API_TOKEN) must match vault today.api_token. Fix the .env (owned by btabaska, mode 600; compose reads it) and run docker compose up -d.
 
 ## Operations
 

@@ -1,0 +1,38 @@
+# Checks — today
+
+`foss-setup/verification/checks.d/today.yaml` — 3 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+
+## `today-edition-fresh`
+
+today.tabaska.us serves today's edition with a Top 5 (read-28 consumer end)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-28` · **enabled:** True
+- **expects:** `^TODAY_OK `
+
+```bash
+python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); t=n.date(); ok={t.isoformat()} if n.hour>=10 else {t.isoformat(),(t-D.timedelta(days=1)).isoformat()}; h=json.load(u.urlopen('https://today.tabaska.us/healthz',timeout=20)); p=u.urlopen('https://today.tabaska.us/',timeout=20).read().decode(); good=h.get('latest') in ok and h.get('stories',0)>=30 and '<h2>Top 5</h2>' in p and p.count('class=\"hl\"')>=10; print(('TODAY_OK' if good else 'TODAY_BAD')+' latest=%s stories=%s'%(h.get('latest'),h.get('stories')))"
+```
+
+## `today-feedback-learning`
+
+today.tabaska.us: his notes become rules within 2 h (read-28)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-28` · **enabled:** True
+- **expects:** `^LEARN_OK `
+
+```bash
+python3 -c "import json,time,urllib.request as u; d=json.load(u.urlopen('https://today.tabaska.us/api/feedback',timeout=20)); old=[n for n in d.get('pending',[]) if time.time()-n['ts']>7200]; print(('LEARN_OK' if not old else 'LEARN_STUCK')+' pending=%d stuck=%d rules=%d'%(len(d.get('pending',[])),len(old),len(d.get('rules',[]))))"
+```
+
+## `today-rochester-section`
+
+today.tabaska.us edition carries Around Rochester picks or movies (read-28)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-28` · **enabled:** True
+- **expects:** `^ROC_OK`
+
+```bash
+python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); e=json.load(u.urlopen('https://today.tabaska.us/api/edition/'+d,timeout=20)) if n.hour>=10 else None; ok=e is None or bool(e.get('rochester')) or any((e.get('movies') or {}).values()); print(('ROC_OK' if ok else 'ROC_EMPTY')+(' before-10' if e is None else ' picks=%d theaters=%d'%(len(e.get('rochester',[])),sum(1 for v in (e.get('movies') or {}).values() if v))))"
+```
+
+[← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

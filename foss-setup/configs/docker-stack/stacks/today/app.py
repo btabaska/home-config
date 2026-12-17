@@ -90,6 +90,10 @@ details .story{padding:8px 0}
 nav.days{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:12px;border-top:3px double var(--fg)}
 footer{color:var(--muted);font-size:.8rem;margin-top:16px}
 ul.arch{padding-left:1.2rem}
+h3.sub{font:700 1.1rem Georgia,serif;margin:20px 0 4px}
+.theater{margin:10px 0 14px}
+.tname{font-weight:700;border-bottom:1px solid var(--rule);padding-bottom:2px;margin-bottom:4px}
+.film{padding:4px 0}
 """
 
 
@@ -169,13 +173,16 @@ def view(day, con):
     order += sorted([s for s in live if s not in order], key=lambda s: (-s.get('score', 5), s['id']))
     top, per = [], {}
     for s in order:
-        if s.get('topic') == 'Satire' or per.get(s.get('topic'), 0) >= 2:
+        if s.get('topic') in ('Satire', 'Rochester') or per.get(s.get('topic'), 0) >= 2:
             continue
         top.append(s)
         per[s.get('topic')] = per.get(s.get('topic'), 0) + 1
         if len(top) == 5:
             break
-    return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden}
+    roc = sorted([s for s in live if s.get('topic') == 'Rochester'],
+                 key=lambda s: (s.get('local') == 'later', -s.get('score', 5), s['id']))
+    return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden,
+            'rochester': roc, 'movies': ed.get('movies') or {}}
 
 
 # ------------------------------------------------------------------ rendering
@@ -256,6 +263,27 @@ def story(st, day, summary='first'):
         also(st), actions(st, day)))
 
 
+def movies_block(movies):
+    if not any(movies.values()):
+        return ''
+    out = ['<h3 class="sub">At the movies</h3>']
+    for theater, films in movies.items():
+        if not films:
+            continue
+        rows = []
+        for f in films:
+            extra = ' · '.join(x for x in (f.get('rating'), f.get('runtime')) if x)
+            times = ', '.join(f.get('times', []))
+            note = f.get('note', '')
+            rows.append('<div class="film"><b>%s</b>%s%s</div>' % (
+                esc(f['title']), (' <span class="meta">%s</span>' % esc(extra)) if extra else '',
+                ('<div class="meta">%s</div>' % esc(times or note)) if (times or note) else ''))
+        label = 'today\'s showtimes' if any(f.get('times') for f in films) else 'now playing'
+        out.append('<div class="theater"><div class="tname">%s <span class="meta">%s</span></div>%s</div>' % (
+            esc(theater), label, ''.join(rows)))
+    return ''.join(out)
+
+
 def page(title, body):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -304,8 +332,24 @@ def render(day, con, latest_note=''):
         out.append('<li id="s%d">%s<div class="meta">%s</div><p class="sum">%s</p>%s%s</li>' % (
             st['id'], link(st), meta_line(st, day), esc(st.get('summary')), also(st), actions(st, day)))
     out.append('</ol>')
+    roc, movies = v['rochester'], v['movies']
+    if roc or any(movies.values()):
+        week = sorted([s for s in roc if s.get('local') not in ('later', 'new')][:8], key=lambda s: s.get('start') or '9')
+        shown = (week + [s for s in roc if s.get('local') == 'later'][:3]  # this week by date, then coming up,
+                 + [s for s in roc if s.get('local') == 'new'][:2])        # then new places in town
+        rest = [s for s in roc if s not in shown]
+        out.append('<section><h2>Around Rochester <span class="n">%d</span></h2>' % len(roc))
+        out.append('<p class="hint">Picked for you by the Rochester bot from local listings. Dates come from the listing.</p>')
+        out.extend(story(s, day, summary='full') for s in shown)
+        if rest:
+            out.append('<details><summary>%d more around Rochester</summary>%s</details>' % (
+                len(rest), ''.join(story(s, day, summary='full') for s in rest)))
+        out.append(movies_block(movies))
+        out.append('</section>')
     topset = {s['id'] for s in top}
     for topic in ed.get('topics', []):
+        if topic == 'Rochester':
+            continue
         items = sorted([s for s in live if s.get('topic') == topic and s['id'] not in topset],
                        key=lambda s: (-s.get('score', 5), s['id']))
         if not items:
@@ -472,6 +516,7 @@ class H(BaseHTTPRequestHandler):
                 with db() as con:
                     v = view(m.group(1), con)
                 return self.send(200, json.dumps({'date': v['date'], 'top': v['top'], 'live': v['live'],
+                                                  'rochester': v['rochester'], 'movies': v['movies'],
                                                   'title': v['edition'].get('title')}), 'application/json')
             if path == '/archive':
                 return self.send(200, render_archive())

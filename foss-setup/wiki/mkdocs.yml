@@ -179,6 +179,7 @@ nav:
       - Game streaming to the Steam Deck (Vibepollo + MoonDeck / headless / gaming mode): runbooks/rig-windows-streaming.md
       - Alfred (personal-assistant PWA / Hermes API server / Mac launchd): runbooks/alfred.md
       - Retro Cable (tv.home LAN vhost / own-repo deploy / checks): runbooks/retro-cable.md
+      - today.tabaska.us (daily front page / feedback rules / printed paper / Rochester bot): runbooks/today.md
       - Kiwix (offline ZIM library / no hot-add / sequential queue): runbooks/kiwix.md
       - openzim-mcp (ZIM tools for AI / mcpo bridge / RO zim mount): runbooks/openzim-mcp.md
       - GameFAQs corpus (PRIVATE ZIM / IA source / LAN-only / no-redistribute): runbooks/gamefaqs-zim.md
@@ -321,6 +322,7 @@ nav:
       - soularr-backlog: reference/checks/soularr-backlog.md
       - sync: reference/checks/sync.md
       - system: reference/checks/system.md
+      - today: reference/checks/today.md
       - verification-env-integrity: reference/checks/verification-env-integrity.md
       - verification-self: reference/checks/verification-self.md
       # END GENERATED CHECKS NAV
