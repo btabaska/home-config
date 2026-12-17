@@ -1,30 +1,45 @@
 #!/usr/bin/env python3
-"""today.tabaska.us: Brandon's daily news front page (2026-12-17, step 1: read-only).
+"""today.tabaska.us: Brandon's daily news front page (2026-12-17).
 
-Serves editions built on the Mac by ~/.hermes/scripts/today-build.py and pushed to
-/data/editions/YYYY-MM-DD.json. Stdlib only. One reading column in a fixed order (top 5, then
-topics, folded "more"), because he has NVLD: linear text, no grids, same shape every day.
+Step 1: serves editions built on the Mac by ~/.hermes/scripts/today-build.py and pushed to
+/data/editions/YYYY-MM-DD.json. Step 2: feedback. Every story has "More like this",
+"Less like this" and "Block" (with an optional "what didn't you like?"); free-text notes become
+plain rules on the Mac (today-build.py --learn) and come back through /api/rules. Hide rules apply
+to the page at once; votes and rules shape tomorrow's ranking.
 
-Routes: /  (latest edition)  /d/YYYY-MM-DD  /archive  /healthz
-Everything from the feeds is escaped; the page sends no scripts (strict CSP).
+Stdlib only. One reading column in a fixed order (top 5, topics, folded "more", what I've learned),
+because he has NVLD: linear text, no grids, same shape every day. No scripts: plain HTML forms.
+
+Routes: GET / /d/DATE /archive /healthz /api/feedback /api/edition/DATE
+        POST /act (browser forms; same-origin only)   POST /api/rules (Mac; bearer token)
+Everything from the feeds and from feedback is escaped. Form posts from other sites are refused
+(free text here ends up in the bot's prompt).
 """
 import html
 import json
 import os
 import re
-from datetime import date, datetime
+import sqlite3
+import time
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 DATA = Path(os.environ.get('TODAY_DATA', '/data'))
 EDITIONS = DATA / 'editions'
+DB = DATA / 'feedback' / 'feedback.db'
+TOKEN = os.environ.get('TODAY_API_TOKEN', '')
+ORIGIN = os.environ.get('TODAY_ORIGIN', 'https://today.tabaska.us')
 SHOWN_PER_TOPIC = 6
 SHOWN_MIN_SCORE = 5
+MAX_TEXT = 400
 
 CSS = """
-:root{--bg:#fbfaf7;--fg:#1d1c1a;--muted:#6a665e;--rule:#e3dfd6;--accent:#8a3b12;--card:#fffefb;--note:#f3efe6}
+:root{--bg:#fbfaf7;--fg:#1d1c1a;--muted:#6a665e;--rule:#e3dfd6;--accent:#8a3b12;--card:#fffefb;--note:#f3efe6;
+--btn:#efeae0;--on:#dfe9d8;--off:#f3dcd4}
 @media (prefers-color-scheme: dark){:root{--bg:#161514;--fg:#ece8e1;--muted:#a39d92;--rule:#34312c;
---accent:#f0a36b;--card:#1d1c1a;--note:#24221f}}
+--accent:#f0a36b;--card:#1d1c1a;--note:#24221f;--btn:#2a2824;--on:#26361f;--off:#3d2620}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:19px/1.55 -apple-system,system-ui,"Segoe UI",sans-serif;overflow-wrap:anywhere}
 main{max-width:40rem;margin:0 auto;padding:24px 16px 64px}
@@ -37,6 +52,7 @@ a{color:inherit}
 .notice{background:var(--note);border-left:4px solid var(--accent);padding:10px 14px;margin:16px 0}
 h2{font:700 1.35rem/1.2 Georgia,serif;margin:36px 0 4px;padding-top:12px;border-top:1px solid var(--rule)}
 h2 .n{color:var(--muted);font:400 1rem system-ui,sans-serif}
+.hint{color:var(--muted);font-size:.9rem;margin:2px 0 8px}
 ol.top{list-style:none;padding:0;margin:0;counter-reset:t}
 ol.top>li{counter-increment:t;padding:16px 0;border-bottom:1px solid var(--rule)}
 ol.top>li::before{content:counter(t);display:block;font:700 1.6rem Georgia,serif;color:var(--accent)}
@@ -48,20 +64,77 @@ ol.top .hl{font:700 1.3rem/1.3 Georgia,serif}
 .sum{margin:6px 0 0}
 .also{color:var(--muted);font-size:.85rem;margin-top:6px}
 .also a{color:var(--muted)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:8px;font-size:.85rem}
+.acts form{margin:0}
+button{font:inherit;font-size:.85rem;color:var(--fg);background:var(--btn);border:1px solid var(--rule);
+border-radius:6px;padding:4px 10px;cursor:pointer}
+button:hover,button:focus{border-color:var(--accent)}
+button.on{background:var(--on);font-weight:600}
+button.go{background:var(--off);font-weight:600}
+.acts details{margin:0}
+.acts details summary{color:var(--fg);font-weight:400;background:var(--btn);border:1px solid var(--rule);
+border-radius:6px;padding:4px 10px;list-style:none}
+.acts details summary::-webkit-details-marker{display:none}
+.acts details[open]{flex-basis:100%}
+.acts details[open] summary{display:inline-block;margin-bottom:6px}
+textarea,input[type=text]{width:100%;font:inherit;font-size:.95rem;color:var(--fg);background:var(--card);
+border:1px solid var(--rule);border-radius:6px;padding:8px}
+label{display:block;font-size:.9rem;margin-bottom:4px}
+.row{display:flex;gap:8px;margin-top:6px}
 details{margin:10px 0 0}
 summary{cursor:pointer;color:var(--accent);font-weight:600;padding:6px 0}
 details .story{padding:8px 0}
 .notes{color:var(--muted);font-size:.9rem}
+.rule{padding:10px 0;border-bottom:1px solid var(--rule)}
+.rule .from{color:var(--muted);font-size:.85rem}
 nav.days{display:flex;justify-content:space-between;gap:12px;margin-top:40px;padding-top:12px;border-top:3px double var(--fg)}
 footer{color:var(--muted);font-size:.8rem;margin-top:16px}
 ul.arch{padding-left:1.2rem}
 """
 
 
-def esc(s):
-    return html.escape(s or '', quote=True)
+# ------------------------------------------------------------------ storage
+def db():
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(DB, timeout=10)
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS votes(date TEXT, sid INT, value INT, headline TEXT, source TEXT, topic TEXT,
+        summary TEXT, ts REAL, PRIMARY KEY(date, sid));
+    CREATE TABLE IF NOT EXISTS blocks(date TEXT, sid INT, reason TEXT, headline TEXT, source TEXT, topic TEXT,
+        summary TEXT, ts REAL, PRIMARY KEY(date, sid));
+    CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, text TEXT, date TEXT, sid INT, headline TEXT,
+        ts REAL, status TEXT DEFAULT 'pending', rule_id INT);
+    CREATE TABLE IF NOT EXISTS rules(id INTEGER PRIMARY KEY, text TEXT, kind TEXT, keywords TEXT, sources TEXT,
+        topics TEXT, origin TEXT, created REAL, active INT DEFAULT 1);
+    """)
+    return con
 
 
+def rule_dict(r):
+    return {'id': r['id'], 'text': r['text'], 'kind': r['kind'], 'keywords': json.loads(r['keywords'] or '[]'),
+            'sources': json.loads(r['sources'] or '[]'), 'topics': json.loads(r['topics'] or '[]'),
+            'origin': r['origin'], 'created': r['created']}
+
+
+def active_rules(con):
+    return [rule_dict(r) for r in con.execute("SELECT * FROM rules WHERE active=1 ORDER BY id")]
+
+
+def rule_hits(rule, st):
+    """A hide rule matches on whole-word keywords (headline+summary), exact source, or exact topic."""
+    if rule['kind'] != 'hide':
+        return False
+    text = '%s %s' % (st.get('headline', ''), st.get('summary', ''))
+    for k in rule['keywords']:
+        if k and re.search(r'(?<!\w)%s(?!\w)' % re.escape(k), text, re.I):
+            return True
+    if st.get('source') in rule['sources'] or st.get('topic') in rule['topics']:
+        return True
+    return False
+
+
+# ------------------------------------------------------------------ editions
 def editions():
     return sorted(p.stem for p in EDITIONS.glob('*.json') if re.fullmatch(r'\d{4}-\d\d-\d\d', p.stem))
 
@@ -70,13 +143,52 @@ def load(day):
     return json.loads((EDITIONS / ('%s.json' % day)).read_text())
 
 
+def view(day, con):
+    """The edition with feedback applied: what the page (and later the printer) shows."""
+    ed = load(day)
+    stories = [s for s in ed['stories'] if not s.get('dup_of')]
+    votes = {r['sid']: r['value'] for r in con.execute("SELECT sid, value FROM votes WHERE date=?", (day,))}
+    blocks = {r['sid']: r['reason'] for r in con.execute("SELECT sid, reason FROM blocks WHERE date=?", (day,))}
+    rules = active_rules(con)
+    live, blocked, hidden = [], [], []
+    for s in stories:
+        s['vote'] = votes.get(s['id'], 0)
+        if s['id'] in blocks:
+            s['reason'] = blocks[s['id']]
+            blocked.append(s)
+            continue
+        hit = next((r for r in rules if rule_hits(r, s)), None)
+        if hit:
+            s['rule'] = hit['text']
+            hidden.append(s)
+            continue
+        live.append(s)
+    # top 5: the build's picks first (still live), then fill by score; at most 2 per topic, no satire
+    byid = {s['id']: s for s in live}
+    order = [byid[i] for i in ed.get('top', []) if i in byid]
+    order += sorted([s for s in live if s not in order], key=lambda s: (-s.get('score', 5), s['id']))
+    top, per = [], {}
+    for s in order:
+        if s.get('topic') == 'Satire' or per.get(s.get('topic'), 0) >= 2:
+            continue
+        top.append(s)
+        per[s.get('topic')] = per.get(s.get('topic'), 0) + 1
+        if len(top) == 5:
+            break
+    return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden}
+
+
+# ------------------------------------------------------------------ rendering
+def esc(s):
+    return html.escape(s or '', quote=True)
+
+
 def nice_day(day):
     d = date.fromisoformat(day)
     return d.strftime('%A, %B ') + str(d.day) + d.strftime(', %Y')
 
 
 def short_when(when, day):
-    """'Dec 17, 2026 7:00 AM ET' -> '7:00 AM' on the edition's own day, else 'Dec 16, 6:24 PM'."""
     m = re.match(r'([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\s+(.+?)\s*(ET)?$', when or '')
     if not m:
         return when or ''
@@ -104,9 +216,9 @@ def meta_line(st, day):
     return ' · '.join(esc(b) for b in bits)
 
 
-def link(st, cls='hl'):
+def link(st):
     label = esc(st['headline']) + (' <span class="meta">(satire)</span>' if st.get('satire') else '')
-    return '<a class="%s" href="%s" rel="noopener noreferrer">%s</a>' % (cls, esc(st['url']), label)
+    return '<a class="hl" href="%s" rel="noopener noreferrer">%s</a>' % (esc(st['url']), label)
 
 
 def also(st):
@@ -116,11 +228,32 @@ def also(st):
     return '<div class="also">Also covered by %s.</div>' % ', '.join(parts)
 
 
+def form(day, sid, action, label, cls='', extra=''):
+    return ('<form method="post" action="/act"><input type="hidden" name="date" value="%s">'
+            '<input type="hidden" name="sid" value="%d"><input type="hidden" name="action" value="%s">%s'
+            '<button%s>%s</button></form>') % (day, sid, action, extra, ' class="%s"' % cls if cls else '', label)
+
+
+def actions(st, day):
+    v = st.get('vote', 0)
+    up = form(day, st['id'], 'clear' if v > 0 else 'up', 'More like this' + (' ✓' if v > 0 else ''), 'on' if v > 0 else '')
+    down = form(day, st['id'], 'clear' if v < 0 else 'down', 'Less like this' + (' ✓' if v < 0 else ''), 'on' if v < 0 else '')
+    block = ('<details><summary>Block…</summary><form method="post" action="/act">'
+             '<input type="hidden" name="date" value="%s"><input type="hidden" name="sid" value="%d">'
+             '<input type="hidden" name="action" value="block">'
+             '<label for="r%d">What didn\'t you like? (optional)</label>'
+             '<textarea id="r%d" name="text" rows="2" maxlength="%d" placeholder="For example: I don\'t like Sonic the Hedgehog"></textarea>'
+             '<div class="row"><button class="go">Block this story</button></div></form></details>') % (
+        day, st['id'], st['id'], st['id'], MAX_TEXT)
+    return '<div class="acts">%s%s%s</div>' % (up, down, block)
+
+
 def story(st, day, summary='first'):
     s = st.get('summary', '')
     text = s if summary == 'full' else first_sentence(s) if summary == 'first' else ''
-    return ('<div class="story">%s<div class="meta">%s</div>%s%s</div>' % (
-        link(st), meta_line(st, day), '<p class="sum">%s</p>' % esc(text) if text else '', also(st)))
+    return ('<div class="story" id="s%d">%s<div class="meta">%s</div>%s%s%s</div>' % (
+        st['id'], link(st), meta_line(st, day), '<p class="sum">%s</p>' % esc(text) if text else '',
+        also(st), actions(st, day)))
 
 
 def page(title, body):
@@ -130,33 +263,54 @@ def page(title, body):
             '<body><main>%s</main></body></html>') % (esc(title), CSS, body)
 
 
-def render(day, latest_note=''):
-    ed = load(day)
-    stories = [s for s in ed['stories'] if not s.get('dup_of')]
-    byid = {s['id']: s for s in stories}
-    top = [byid[i] for i in ed.get('top', []) if i in byid]
+def learned_section(con):
+    rules = active_rules(con)
+    pending = con.execute("SELECT * FROM notes WHERE status='pending' ORDER BY id").fetchall()
+    out = ['<h2 id="learned">What I\'ve learned <span class="n">%d</span></h2>' % len(rules),
+           '<p class="hint">Rules from what you told me. "Hide" rules apply right away. '
+           'Your votes and the other rules shape tomorrow\'s ranking.</p>']
+    if not rules:
+        out.append('<p class="notes">No rules yet.</p>')
+    for r in rules:
+        out.append('<div class="rule"><div>%s</div><div class="from">%s</div>'
+                   '<div class="acts"><form method="post" action="/act"><input type="hidden" name="action" value="ruleoff">'
+                   '<input type="hidden" name="rule" value="%d"><button>Remove this rule</button></form></div></div>'
+                   % (esc(r['text']), esc(r['origin']), r['id']))
+    if pending:
+        out.append('<p class="hint" style="margin-top:16px">Waiting to be learned (within about 20 minutes):</p>')
+        for n in pending:
+            out.append('<div class="rule"><div>"%s"</div><div class="from">%s</div></div>' % (
+                esc(n['text']), esc('About: ' + n['headline']) if n['headline'] else 'Told directly'))
+    out.append('<form method="post" action="/act" style="margin-top:16px"><input type="hidden" name="action" value="note">'
+               '<label for="tell">Tell me something about what you want (optional)</label>'
+               '<input type="text" id="tell" name="text" maxlength="%d" placeholder="For example: more retro hardware news">'
+               '<div class="row"><button>Save</button></div></form>' % MAX_TEXT)
+    return ''.join(out)
+
+
+def render(day, con, latest_note=''):
+    v = view(day, con)
+    ed, live, top = v['edition'], v['live'], v['top']
     sources = sorted({s['source'] for s in ed['stories']})
     out = ['<header class="mast"><h1>Today</h1><div class="date">%s</div>' % esc(nice_day(day)),
            '<p class="lede">%d stories from %d sources. The top 5 come first, then everything by topic.</p></header>'
-           % (len(stories), len(sources))]
+           % (len(live), len(sources))]
     if latest_note:
         out.append('<div class="notice">%s</div>' % esc(latest_note))
     if not ed.get('model_ok', True):
         out.append('<div class="notice">The sorting step failed this morning, so stories are not ranked today.</div>')
     out.append('<h2>Top 5</h2><ol class="top">')
     for st in top:
-        out.append('<li>%s<div class="meta">%s</div><p class="sum">%s</p>%s</li>' % (
-            link(st), meta_line(st, day), esc(st.get('summary')), also(st)))
+        out.append('<li id="s%d">%s<div class="meta">%s</div><p class="sum">%s</p>%s%s</li>' % (
+            st['id'], link(st), meta_line(st, day), esc(st.get('summary')), also(st), actions(st, day)))
     out.append('</ol>')
     topset = {s['id'] for s in top}
     for topic in ed.get('topics', []):
-        items = sorted([s for s in stories if s.get('topic') == topic and s['id'] not in topset],
+        items = sorted([s for s in live if s.get('topic') == topic and s['id'] not in topset],
                        key=lambda s: (-s.get('score', 5), s['id']))
         if not items:
             continue
-        shown = [s for s in items if s.get('score', 5) >= SHOWN_MIN_SCORE][:SHOWN_PER_TOPIC]
-        if topic == 'Satire':
-            shown = items
+        shown = items if topic == 'Satire' else [s for s in items if s.get('score', 5) >= SHOWN_MIN_SCORE][:SHOWN_PER_TOPIC]
         rest = [s for s in items if s not in shown]
         out.append('<section><h2>%s <span class="n">%d</span></h2>' % (esc(topic), len(items)))
         out.extend(story(s, day) for s in shown)
@@ -164,6 +318,18 @@ def render(day, latest_note=''):
             out.append('<details><summary>%d more in %s</summary>%s</details>' % (
                 len(rest), esc(topic), ''.join(story(s, day, summary='none') for s in rest)))
         out.append('</section>')
+    if v['blocked'] or v['hidden']:
+        out.append('<h2>Not shown today <span class="n">%d</span></h2>' % (len(v['blocked']) + len(v['hidden'])))
+    if v['blocked']:
+        rows = ''.join('<div class="story" id="s%d">%s<div class="meta">%s%s</div><div class="acts">%s</div></div>' % (
+            s['id'], link(s), meta_line(s, day), (' · your reason: "%s"' % esc(s['reason'])) if s.get('reason') else '',
+            form(day, s['id'], 'unblock', 'Unblock')) for s in v['blocked'])
+        out.append('<details><summary>You blocked %d</summary>%s</details>' % (len(v['blocked']), rows))
+    if v['hidden']:
+        rows = ''.join('<div class="story">%s<div class="meta">%s · rule: %s</div></div>' % (
+            link(s), meta_line(s, day), esc(s['rule'])) for s in v['hidden'])
+        out.append('<details><summary>Hidden by your rules: %d</summary>%s</details>' % (len(v['hidden']), rows))
+    out.append(learned_section(con))
     if ed.get('notes'):
         out.append('<h2>Source notes</h2>')
         out.extend('<p class="notes"><b>%s:</b> %s</p>' % (esc(n['source']), esc(n['text'])) for n in ed['notes'])
@@ -182,47 +348,170 @@ def render_archive():
                 '<ul class="arch">%s</ul><nav class="days"><a href="/">Latest edition</a></nav>' % items)
 
 
-class H(BaseHTTPRequestHandler):
-    server_version = 'today/1'
+# ------------------------------------------------------------------ feedback writes
+def snapshot(day, sid):
+    for s in load(day)['stories']:
+        if s['id'] == sid:
+            return s
+    raise KeyError('no story %s in %s' % (sid, day))
 
-    def send(self, code, body, ctype='text/html; charset=utf-8'):
+
+def act(con, f):
+    """Apply one browser action. Returns the URL to send him back to."""
+    a = f.get('action', '')
+    now = time.time()
+    if a in ('ruleoff',):
+        con.execute("UPDATE rules SET active=0 WHERE id=?", (int(f['rule']),))
+        return '/#learned'
+    if a == 'note':
+        text = (f.get('text') or '').strip()[:MAX_TEXT]
+        if text:
+            con.execute("INSERT INTO notes(text, ts) VALUES(?, ?)", (text, now))
+        return '/#learned'
+    day, sid = f['date'], int(f['sid'])
+    if day not in editions():
+        raise KeyError('unknown edition')
+    back = '/d/%s#s%d' % (day, sid)
+    if a in ('up', 'down'):
+        s = snapshot(day, sid)
+        con.execute("INSERT OR REPLACE INTO votes VALUES(?,?,?,?,?,?,?,?)", (
+            day, sid, 1 if a == 'up' else -1, s['headline'], s['source'], s.get('topic'), s.get('summary'), now))
+    elif a == 'clear':
+        con.execute("DELETE FROM votes WHERE date=? AND sid=?", (day, sid))
+    elif a == 'block':
+        s = snapshot(day, sid)
+        reason = (f.get('text') or '').strip()[:MAX_TEXT]
+        con.execute("INSERT OR REPLACE INTO blocks VALUES(?,?,?,?,?,?,?,?)", (
+            day, sid, reason, s['headline'], s['source'], s.get('topic'), s.get('summary'), now))
+        if reason:
+            con.execute("INSERT INTO notes(text, date, sid, headline, ts) VALUES(?,?,?,?,?)",
+                        (reason, day, sid, s['headline'], now))
+        return '/d/%s#learned' % day if reason else '/d/%s' % day
+    elif a == 'unblock':
+        con.execute("DELETE FROM blocks WHERE date=? AND sid=?", (day, sid))
+    else:
+        raise KeyError('unknown action')
+    return back
+
+
+def feedback_json(con, days=60):
+    since = time.time() - days * 86400
+    rows = lambda q: [dict(r) for r in con.execute(q, (since,))]
+    return {'votes': rows("SELECT * FROM votes WHERE ts > ? ORDER BY ts"),
+            'blocks': rows("SELECT * FROM blocks WHERE ts > ? ORDER BY ts"),
+            'rules': active_rules(con),
+            'pending': [dict(r) for r in con.execute("SELECT * FROM notes WHERE status='pending' ORDER BY id")]}
+
+
+def apply_rules(con, body):
+    """From the Mac: {"rules": [{note_id, text, kind, keywords, sources, topics}], "ignored": [note_id]}."""
+    now = time.time()
+    for r in body.get('rules', []):
+        kind = r.get('kind') if r.get('kind') in ('hide', 'less', 'more') else 'less'
+        note = con.execute("SELECT * FROM notes WHERE id=?", (r.get('note_id'),)).fetchone()
+        when = datetime.fromtimestamp(note['ts']) if note else None
+        origin = 'From your note on %s %d: "%s"' % (when.strftime('%b'), when.day, note['text']) if note else 'Learned'
+        clean = lambda xs: json.dumps([str(x)[:60] for x in (xs or []) if str(x).strip()][:12])
+        cur = con.execute("INSERT INTO rules(text, kind, keywords, sources, topics, origin, created) VALUES(?,?,?,?,?,?,?)",
+                          (str(r.get('text', ''))[:200], kind, clean(r.get('keywords')), clean(r.get('sources')),
+                           clean(r.get('topics')), origin, now))
+        if note:
+            con.execute("UPDATE notes SET status='learned', rule_id=? WHERE id=?", (cur.lastrowid, note['id']))
+    for nid in body.get('ignored', []):
+        con.execute("UPDATE notes SET status='ignored' WHERE id=?", (nid,))
+
+
+# ------------------------------------------------------------------ http
+class H(BaseHTTPRequestHandler):
+    server_version = 'today/2'
+
+    def send(self, code, body, ctype='text/html; charset=utf-8', location=None):
         data = body.encode()
         self.send_response(code)
+        if location:
+            self.send_header('Location', location)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Cache-Control', 'no-cache')
-        self.send_header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:")
+        self.send_header('Content-Security-Policy',
+                         "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'")
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Referrer-Policy', 'same-origin')
         self.end_headers()
         self.wfile.write(data)
 
+    def body(self):
+        n = min(int(self.headers.get('Content-Length') or 0), 64 * 1024)
+        return self.rfile.read(n).decode('utf-8', 'replace')
+
+    def same_origin(self):
+        """Browsers send Origin on every form POST; refuse anything not from this site."""
+        o = self.headers.get('Origin')
+        if o:
+            return o == ORIGIN
+        ref = self.headers.get('Referer', '')
+        return ref.startswith(ORIGIN + '/')
+
     def do_GET(self):
-        path = self.path.split('?')[0]
+        path = urlparse(self.path).path
         days = editions()
         try:
             if path == '/healthz':
                 latest = days[-1] if days else None
                 n = len(load(latest)['stories']) if latest else 0
+                with db() as con:
+                    pend = con.execute("SELECT COUNT(*) FROM notes WHERE status='pending'").fetchone()[0]
                 return self.send(200, json.dumps({'ok': True, 'latest': latest, 'stories': n,
-                                                  'today': date.today().isoformat()}), 'application/json')
+                                                  'today': date.today().isoformat(), 'pending_notes': pend}),
+                                 'application/json')
+            if path == '/api/feedback':
+                with db() as con:
+                    return self.send(200, json.dumps(feedback_json(con)), 'application/json')
+            m = re.fullmatch(r'/api/edition/(\d{4}-\d\d-\d\d)', path)
+            if m and m.group(1) in days:
+                with db() as con:
+                    v = view(m.group(1), con)
+                return self.send(200, json.dumps({'date': v['date'], 'top': v['top'], 'live': v['live'],
+                                                  'title': v['edition'].get('title')}), 'application/json')
             if path == '/archive':
                 return self.send(200, render_archive())
-            if path in ('/', '/index.html'):
-                if not days:
-                    return self.send(200, page('Today', '<header class="mast"><h1>Today</h1></header>'
-                                               '<p>No editions yet.</p>'))
-                today = date.today().isoformat()
-                note = '' if days[-1] == today else (
-                    "Today's edition isn't ready yet. This is the most recent one.")
-                return self.send(200, render(days[-1], note))
-            m = re.fullmatch(r'/d/(\d{4}-\d\d-\d\d)', path)
-            if m and m.group(1) in days:
-                return self.send(200, render(m.group(1)))
+            with db() as con:
+                if path in ('/', '/index.html'):
+                    if not days:
+                        return self.send(200, page('Today', '<header class="mast"><h1>Today</h1></header><p>No editions yet.</p>'))
+                    note = '' if days[-1] == date.today().isoformat() else "Today's edition isn't ready yet. This is the most recent one."
+                    return self.send(200, render(days[-1], con, note))
+                m = re.fullmatch(r'/d/(\d{4}-\d\d-\d\d)', path)
+                if m and m.group(1) in days:
+                    return self.send(200, render(m.group(1), con))
             return self.send(404, page('Not found', '<p>Nothing here. <a href="/">Latest edition</a></p>'))
-        except Exception as e:  # a bad edition file must not take the site down
-            self.log_error('render failed: %r', e)
-            return self.send(500, page('Error', '<p>This edition could not be shown. <a href="/archive">Archive</a></p>'))
+        except Exception as e:
+            self.log_error('GET failed: %r', e)
+            return self.send(500, page('Error', '<p>This page could not be shown. <a href="/archive">Archive</a></p>'))
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        try:
+            if path == '/act':
+                if not self.same_origin():
+                    return self.send(403, page('Refused', '<p>That form did not come from this site.</p>'))
+                f = {k: v[0] for k, v in parse_qs(self.body(), keep_blank_values=True).items()}
+                with db() as con:
+                    back = act(con, f)
+                return self.send(303, '', location=back)
+            if path == '/api/rules':
+                if not TOKEN or self.headers.get('Authorization') != 'Bearer ' + TOKEN:
+                    return self.send(401, '{"ok": false}', 'application/json')
+                with db() as con:
+                    apply_rules(con, json.loads(self.body()))
+                return self.send(200, '{"ok": true}', 'application/json')
+            return self.send(404, page('Not found', '<p>Nothing here.</p>'))
+        except (KeyError, ValueError) as e:
+            self.log_error('POST rejected: %r', e)
+            return self.send(400, page('Not saved', '<p>That could not be saved. <a href="/">Back to today</a></p>'))
+        except Exception as e:
+            self.log_error('POST failed: %r', e)
+            return self.send(500, page('Error', '<p>Something went wrong. <a href="/">Back to today</a></p>'))
 
     def log_message(self, fmt, *args):
         if not self.path.startswith('/healthz'):

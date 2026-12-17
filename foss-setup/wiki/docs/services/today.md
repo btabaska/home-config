@@ -20,7 +20,8 @@ today.tabaska.us — Brandon's daily news front page (2026-12-17).
 | Service | Volume |
 |---|---|
 | `today` | `./app.py:/app/app.py:ro` |
-| `today` | `./data:/data:ro` |
+| `today` | `./data/editions:/data/editions:ro` |
+| `today` | `./data/feedback:/data/feedback` |
 | `today` | `/etc/localtime:/etc/localtime:ro` |
 
 ## Operations

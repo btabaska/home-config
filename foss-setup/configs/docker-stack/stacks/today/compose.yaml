@@ -7,14 +7,16 @@ services:
     image: python:3.13-alpine
     container_name: today
     restart: unless-stopped
-    user: "65534:65534" # nobody: read-only site in step 1
+    user: "65534:65534" # nobody; only ./data/feedback is writable (owned 65534 on the host)
     command: ["python", "/app/app.py"]
+    env_file: .env # TODAY_API_TOKEN (vault today.api_token): the Mac's learn step sends it to POST /api/rules
     environment:
       - TODAY_DATA=/data
       - PYTHONUNBUFFERED=1
     volumes:
       - ./app.py:/app/app.py:ro
-      - ./data:/data:ro
+      - ./data/editions:/data/editions:ro
+      - ./data/feedback:/data/feedback # votes, blocks, notes, rules (SQLite); back up with the stack
       - /etc/localtime:/etc/localtime:ro # "is today's edition in?" must use ET, not UTC
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5).status == 200 else 1)"]
