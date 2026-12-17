@@ -4,6 +4,10 @@ Built 2026-12-11 (`rig-win-09`) from the Whisper stack first used for the Poppy 
 **transcribe** a podcast, song, YouTube video, meeting or Pocket recording, or to **clip** a time range of
 audio to MP3. The file comes back in the chat and is also saved to iCloud Drive.
 
+> **Pocket recordings** now arrive through the local-only [Pocket recorder inbox](pocket-inbox.md)
+> (Bluetooth/USB import, rig-only transcription). The `pocket:` source below uses Pocket's cloud API,
+> which no longer receives recordings since the device was paired away from the app (2026-12-17).
+
 ## How it fits together
 
 ```
