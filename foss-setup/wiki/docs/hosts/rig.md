@@ -18,7 +18,7 @@ open task; Wake-on-LAN is kept purely as recovery tooling.
   `local-ai-tooling` repo, `~/Documents/GitHub/local-ai-tooling/docker`):
   native Ollama (`:11434`) + **LiteLLM** gateway (`:4000`,
   [llm.tabaska.us](https://llm.tabaska.us), with its postgres sidecar) +
-  Open WebUI ([ai.tabaska.us](https://ai.tabaska.us)) + mcpo.
+  Open WebUI (`:3000`, LAN-only) + mcpo.
   *There is no LiteLLM on the mini* — a mini-hosted front-door/fallback was
   planned but never deployed (stack dir exists; decision pending 2026-07-09).
 - **Apollo** game-streaming host — a maintained Sunshine fork (AUR `apollo`),
@@ -26,7 +26,7 @@ open task; Wake-on-LAN is kept purely as recovery tooling.
   per-client permissions on this 24/7 headless box. Drop-in for Moonlight
   clients on the same ports; pairing UI `https://192.168.10.12:47990`
 - **Game servers** (compose stacks in `/opt/stacks`): [AMP](../services/amp.md)
-  panel (`amp.tabaska.us`, MinecraftCross Java+Bedrock),
+  panel (retired 2026-09-10, MinecraftCross Java+Bedrock),
   [Palworld](../services/palworld.md) ("Robits Farm"), and the
   [playit](../services/playit.md) tunnel agent for the public game paths
   (dedicated IP 69.9.181.17). Not LinuxGSM — that stayed a research note.
@@ -97,7 +97,7 @@ ansible does not do OS upgrades here), dotfiles via chezmoi.
 ## Failure blast radius
 
 Rig down is an **incident** (since 2026-07-08 this is a 24/7 host). Blast
-radius: the whole AI surface (ai/llm/ollama/mcpo.tabaska.us — there is **no
+radius: the whole AI surface (Open WebUI, llm.tabaska.us, ollama, mcpo — there is **no
 fallback**; the planned mini fallback was never deployed), all game servers
 and their public playit paths, and game streaming. Nothing else in the
 fleet depends on it. Detection: Kuma rig monitors + `ai-stack-rig`

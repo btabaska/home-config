@@ -37,7 +37,7 @@ No cloud fallback, by decision. Rig down = AI down (accepted SPOF).
 ```
 any LAN/tailnet machine
   ├── opencode / pi  ──►  https://llm.tabaska.us  (LiteLLM :4000, virtual keys)
-  ├── browser        ──►  https://ai.tabaska.us   (Open WebUI :3000)
+  ├── browser        ──►  http://192.168.10.12:3000 (Open WebUI, LAN-only)
   ├── llama-swap UI  ──►  https://llamaswap.tabaska.us (:9292, activity/unload)
   └── HA Assist / Obsidian ──► ollama SHIM :11434 (llama3.2:3b · tag:fast · nomic)
                                      │
@@ -89,7 +89,7 @@ overridden to 0.7 here for creative/RP.
 
 **Two creative/RP web frontends ride LiteLLM for these models** (added
 2026-07-18): **Lumiverse** (`ghcr.io/prolix-oc/lumiverse`, pinned by digest;
-`lumiverse.tabaska.us` → rig `:3001`) and **Marinara-Engine**
+rig `:3001`, LAN-only) and **Marinara-Engine**
 (`ghcr.io/pasta-devs/marinara-engine:1.5.0`, alpha; `marinara.tabaska.us` → rig
 `:3002`), both in the same `local-ai-tooling/docker` compose. Neither has a
 server-side model allowlist, so each is pointed (via an **in-app** Custom
@@ -106,7 +106,7 @@ model, with non-scoped models rejected 403) was validated live at deploy.
 ## Image generation (ComfyUI, added 2026-07-18)
 
 **ComfyUI** (`mmartial/comfyui-nvidia-docker`, CDI GPU, `:8188`,
-`comfyui.tabaska.us`) is the RP image-gen backend, in the same
+LAN-only) is the RP image-gen backend, in the same
 `local-ai-tooling/docker` compose. Three stacks, all verified generating
 end-to-end (models in `/opt/comfyui/models`, outside /home like /opt/llm):
 
@@ -283,7 +283,7 @@ source in `foss-setup/scripts/ai/`). Reference it in chat with
   `local-ai-tooling/clients/`). Default `litellm/coder`; switch to
   `coder-strong` for long/gnarly work; `pi` is configured on the rig as the
   minimal-harness alternative (`~/.pi/agent/models.json`).
-- **Chat / homelab Q&A:** `https://ai.tabaska.us`, `#homelab-wiki` for
+- **Chat / homelab Q&A:** `http://192.168.10.12:3000` (Open WebUI), `#homelab-wiki` for
   wiki-grounded answers; the `fleet` tool server for live fleet questions.
 - **Ops diagnosis:** `ssh rig -t '~/Documents/GitHub/local-ai-tooling/ops/ops-agent.sh'`
   (approve each tool call), or `ops_probe.py "question"` for one-shots.

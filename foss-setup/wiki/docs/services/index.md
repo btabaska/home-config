@@ -127,7 +127,7 @@
 
 | Stack | Host | URL |
 |---|---|---|
-| [libreseerr](libreseerr.md) | mini | https://libreseerr.tabaska.us |
+| [libreseerr](libreseerr.md) | mini | — |
 | [musicseerr](musicseerr.md) | mini | https://musicseerr.tabaska.us |
 | [seerr](seerr.md) | mini | https://seerr.tabaska.us |
 | [shelfmark](shelfmark.md) | nas | https://shelfmark.tabaska.us |

@@ -19,7 +19,7 @@ Runs on the mini (wiki-rag-sync.timer, daily). Flow:
      then attach to the knowledge collection; remove deleted/stale versions
   4. save the manifest
 
-Env (from /etc/verification/env): OWUI_URL (default https://ai.tabaska.us),
+Env (from /etc/verification/env): OWUI_URL (default http://192.168.10.12:3000),
 OWUI_API_KEY (created 2026-07-15, admin "rag-sync (ai-01)" key).
 
 Stdlib only (mini has Python 3.10 — no oikb, which needs 3.11+).

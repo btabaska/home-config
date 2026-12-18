@@ -7,7 +7,7 @@ llama_cpp provider "llama-swap (rig lanes)" -> llama-swap -> qwen3.8-27b
 lane (ctx 98304, thinking sampler set, reasoning-effort medium — all
 server-side in llama-swap-config.yaml) -> asserted marker reply.
 
-This exercises exactly what a laptop client gets at unsloth.tabaska.us:
+This exercises exactly what a LAN client gets at rig :8210:
 Studio auth, the saved provider config (DB-only, seeded by local-ai-tooling
 scripts/seed-unsloth-studio.py), container-network reachability of
 llama-swap, and a real completion on the requested lane. Involves a model

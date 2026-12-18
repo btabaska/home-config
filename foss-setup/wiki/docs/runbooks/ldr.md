@@ -8,8 +8,8 @@ this runbook plus the compose comments are the docs.
 
 - **Host:** rig (`192.168.10.12`), Docker, `local-ai-tooling` stack
   (`~/Documents/GitHub/local-ai-tooling/docker/docker-compose.yml`)
-- **URLs:** <https://ldr.tabaska.us> (humans, via the mini Caddy) ·
-  `http://192.168.10.12:5000` (LAN — Homepage siteMonitor, verification)
+- **URL:** `http://192.168.10.12:5000` (LAN-only — the Caddy vhost and Homepage
+  tile were removed 2026-12-18)
 - **Image:** `localdeepresearch/local-deep-research:1.10.1` **pinned by digest**
   (re-resolve + bump to update, like the rest of the AI stack — `ai-images-pinned`
   ignores it only because it scans the five once-rolling services; keep the pin)

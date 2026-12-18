@@ -65,7 +65,7 @@ bot-management that fingerprints/403s mwoffliner — self-completing scaffolding
 shipped; real path = file the openZIM zim-request). Close-out doc:
 **`foss-setup/docs/local-ai-buildout-runlog.md`** (shipped-items table, all commits, the 20 e2e checks,
 verification triage). New services: **SearXNG** (searxng.tabaska.us), **kiwix** + ZIM library incl. full
-Wikipedia (kiwix.tabaska.us), **local-deep-research** (ldr.tabaska.us), **offline maps** PMTiles+Photon
+Wikipedia (kiwix.tabaska.us), **local-deep-research** (rig :5000, LAN-only), **offline maps** PMTiles+Photon
 (maps.tabaska.us), plus OWUI search/RAG/reranker/native-MCP/audio(Kokoro TTS+faster-whisper STT)/
 image(ComfyUI)/code-exec(open-terminal)/native-memory, **opencode 1.18.10** pinned on Mac+rig with the
 plugin array + skills bundle + DIY memory plugin, and reranker/comfyui/playwright/openzim/osm

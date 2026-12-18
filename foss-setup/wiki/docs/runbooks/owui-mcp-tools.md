@@ -2,7 +2,7 @@
 
 Runbook for the `owui-mcp-tools` verification check and the lai-04 MCP rewire.
 OWUI (`0.10.2`, `open-webui` container on the rig, local-ai-tooling compose,
-`ai.tabaska.us` → rig `:3000`) consumes tools through two transports:
+rig `http://192.168.10.12:3000`, LAN-only) consumes tools through two transports:
 
 - **Native MCP (type `mcp`, streamable-HTTP only — OWUI ≥0.6.31):**
     - **fleet** → `http://host.docker.internal:8765/mcp` — the read-only

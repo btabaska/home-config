@@ -287,16 +287,6 @@
         href: https://principal-ai.tabaska.us
         description: Field guide (Aug 2026)
         target: _blank
-    - Open WebUI:
-        icon: open-webui.png
-        href: https://ai.tabaska.us
-        description: Chat UI
-        siteMonitor: http://192.168.10.12:3000
-    - Lumiverse:
-        icon: mdi-drama-masks
-        href: https://lumiverse.tabaska.us
-        description: Creative/RP chat (cydonia · dolphin-venice · goetia)
-        siteMonitor: http://192.168.10.12:3001
     - Marinara:
         icon: mdi-pasta
         href: https://marinara.tabaska.us
@@ -307,16 +297,6 @@
         href: https://otaku.tabaska.us
         description: Roleplay/story writing with memory (q4u · rig Windows mode)
         siteMonitor: http://192.168.10.12:9600
-    - ComfyUI:
-        icon: comfyui.png
-        href: https://comfyui.tabaska.us
-        description: Stable Diffusion
-        siteMonitor: http://192.168.10.12:8188
-    - Unsloth Studio:
-        icon: mdi-sloth
-        href: https://unsloth.tabaska.us
-        description: Run/train GGUF + diffusion (llama-swap lanes incl. Qwen3.8-27B)
-        siteMonitor: http://192.168.10.12:8210/api/health
     - n8n:
         icon: n8n.png
         href: https://n8n.tabaska.us
@@ -337,11 +317,6 @@
         href: https://maps.tabaska.us
         description: Offline US map + geocoder
         siteMonitor: http://pmtiles:8080/us.json
-    - Local Deep Research:
-        icon: mdi-book-search
-        href: https://ldr.tabaska.us
-        description: Deep-research assistant
-        siteMonitor: http://192.168.10.12:5000
 
 - Media Automation:
     - Sonarr:
@@ -394,11 +369,6 @@
         href: https://bitmagnet.tabaska.us
         description: DHT indexer hedge
         siteMonitor: http://192.168.10.4:3333
-    - FlareSolverr:
-        icon: flaresolverr.png
-        href: https://flaresolverr.tabaska.us
-        description: Cloudflare solver
-        siteMonitor: http://192.168.10.4:8191
     - Deluge:
         icon: deluge.png
         href: https://deluge.tabaska.us

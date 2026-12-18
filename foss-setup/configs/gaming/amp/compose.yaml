@@ -43,7 +43,7 @@ services:
     volumes:
       - ./config:/config
     ports:
-      - "8080:8080"       # ADS web panel (fronted by Caddy at amp.tabaska.us)
+      - "8080:8080"       # ADS web panel (Caddy vhost removed 2026-12-18)
       - "8000-8010:8000-8010/udp"  # reserved for game instances AMP provisions
       - "25565:25565"     # Minecraft Java (MinecraftCross)
       - "19132:19132/udp" # Minecraft Bedrock via Geyser (MinecraftCross)

@@ -79,9 +79,9 @@ services:
     category: Requests
     host: mini
     port: 8789
-    url: https://libreseerr.tabaska.us
+    url: null
     on_demand: false
-    notes: Book request portal (feeds Bookshelf, the Readarr fork). Container port 5000. Being superseded by shelfmark.
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.2:8789. Book request portal (feeds Bookshelf, the Readarr fork). Container port 5000. Being superseded by shelfmark.
   - name: shelfmark
     category: Requests
     host: nas
@@ -151,9 +151,9 @@ services:
     category: Media Automation
     host: nas
     port: 8191
-    url: https://flaresolverr.tabaska.us
+    url: null
     on_demand: false
-    notes: Cloudflare-challenge solver for Prowlarr. API only — root returns a status JSON.
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.4:8191. Cloudflare-challenge solver for Prowlarr. API only — root returns a status JSON.
   - name: tautulli
     category: Media Automation
     host: mini
@@ -346,9 +346,9 @@ services:
     category: AI & Gaming
     host: rig
     port: 3000
-    url: https://ai.tabaska.us
+    url: null
     on_demand: false
-    notes: Chat UI. Rig runs 24/7 — a 502 here is an incident (WoL is recovery tooling).
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:3000. Chat UI. Rig runs 24/7 — a 502 here is an incident (WoL is recovery tooling).
   - name: litellm
     category: AI & Gaming
     host: rig
@@ -360,9 +360,9 @@ services:
     category: AI & Gaming
     host: rig
     port: 3001
-    url: https://lumiverse.tabaska.us
+    url: null
     on_demand: false
-    notes: Creative/RP chat frontend (prolix-oc/Lumiverse, TS+Bun; pinned by digest = patched v1.0.0+ for the CVE-2026-44449 RCE cluster). Rides LiteLLM via an in-app Custom connection (virtual key scoped to cydonia/dolphin-venice/goetia — the only model gate). App login = BetterAuth (owner seeded from env). Added 2026-07-18. Rig runs 24/7.
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:3001. Creative/RP chat frontend (prolix-oc/Lumiverse, TS+Bun; pinned by digest = patched v1.0.0+ for the CVE-2026-44449 RCE cluster). Rides LiteLLM via an in-app Custom connection (virtual key scoped to cydonia/dolphin-venice/goetia — the only model gate). App login = BetterAuth (owner seeded from env). Added 2026-07-18. Rig runs 24/7.
   - name: marinara
     category: AI & Gaming
     host: rig
@@ -381,16 +381,16 @@ services:
     category: AI & Gaming
     host: rig
     port: 11434
-    url: https://ollama.tabaska.us
+    url: null
     on_demand: false
-    notes: Native Ollama API — demoted 2026-07-15 (ai-01) to a compat shim for Home Assistant + Obsidian; primary local-model serving moved to llama-swap (:9292). Rig runs 24/7.
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:11434. Native Ollama API — demoted 2026-07-15 (ai-01) to a compat shim for Home Assistant + Obsidian; primary local-model serving moved to llama-swap (:9292). Rig runs 24/7.
   - name: mcpo
     category: AI & Gaming
     host: rig
     port: 8000
-    url: https://mcpo.tabaska.us
+    url: null
     on_demand: false
-    notes: MCP→OpenAPI tool bridge; docs at /docs (root 404s by design). Rig runs 24/7.
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:8000/docs. MCP→OpenAPI tool bridge; docs at /docs (root 404s by design). Rig runs 24/7.
   - name: searxng
     category: AI & Gaming
     host: mini
@@ -432,23 +432,23 @@ services:
     category: AI & Gaming
     host: rig
     port: 8188
-    url: https://comfyui.tabaska.us
+    url: null
     on_demand: false
-    notes: Image-gen backend (ai-01, added 2026-07-18) serving 3 image models — Z-Image Turbo / NoobAI-XL / Flux.2 Klein — for the RP frontends (OWUI/Lumiverse/Marinara). Frontends do NOT hit :8188 directly; they go through the gpu-arbiter (:8189) so image gen and the local LLMs take turns on the single 3090 Ti. LAN posture (like ollama). Rig runs 24/7.
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:8188. Image-gen backend (ai-01, added 2026-07-18) serving 3 image models — Z-Image Turbo / NoobAI-XL / Flux.2 Klein — for the RP frontends (OWUI/Lumiverse/Marinara). Frontends do NOT hit :8188 directly; they go through the gpu-arbiter (:8189) so image gen and the local LLMs take turns on the single 3090 Ti. LAN posture (like ollama). Rig runs 24/7.
   - name: local-deep-research
     category: AI & Gaming
     host: rig
     port: 5000
-    url: https://ldr.tabaska.us
+    url: null
     on_demand: false
-    notes: Iterative deep-research assistant (lai-08, local-ai buildout) — LearningCircuit LDR 1.10.1 (digest-pinned). Multi-step search + synthesis with citations, fully local — LLM = LiteLLM openai_endpoint alias q38 (qwen3.8-27b via llama-swap, scoped virtual key — repointed off coder-strong at lai-30 2026-09-01, key negative-tested), search = the mini SearXNG (lai-01). Per-user SQLCipher-encrypted DBs (no password reset possible); registration open, app login is the auth gate (LAN/tailnet posture like lumiverse). Env-locked config — model/search changes go through the compose, not the UI. Daily consumer check ldr-research-e2e (best-effort under GPU contention).
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:5000. Iterative deep-research assistant (lai-08, local-ai buildout) — LearningCircuit LDR 1.10.1 (digest-pinned). Multi-step search + synthesis with citations, fully local — LLM = LiteLLM openai_endpoint alias q38 (qwen3.8-27b via llama-swap, scoped virtual key — repointed off coder-strong at lai-30 2026-09-01, key negative-tested), search = the mini SearXNG (lai-01). Per-user SQLCipher-encrypted DBs (no password reset possible); registration open, app login is the auth gate (LAN/tailnet posture like lumiverse). Env-locked config — model/search changes go through the compose, not the UI. Daily consumer check ldr-research-e2e (best-effort under GPU contention).
   - name: unsloth-studio
     category: AI & Gaming
     host: rig
     port: 8210
-    url: https://unsloth.tabaska.us
+    url: null
     on_demand: false
-    notes: LLM fine-tuning / experimentation web UI (lai-28) on the rig. Provider type must be the HIDDEN llama_cpp (openai type filters lanes empty); auth = bootstrap diceware file, not the env. Rig runs 24/7, LAN/tailnet posture. Catalog row added fix-97 (deploy-completion — lai-28 shipped without it).
+    notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:8210. LLM fine-tuning / experimentation web UI (lai-28) on the rig. Provider type must be the HIDDEN llama_cpp (openai type filters lanes empty); auth = bootstrap diceware file, not the env. Rig runs 24/7, LAN/tailnet posture. Catalog row added fix-97 (deploy-completion — lai-28 shipped without it).
   - name: bioclip-api
     category: AI & Gaming
     host: rig
@@ -492,9 +492,9 @@ services:
     category: AI & Gaming
     host: rig
     port: 8080
-    url: https://amp.tabaska.us
+    url: null
     on_demand: false
-    notes: "RETIRED 2026-09-10 (retire-gaming-02) — stopped; world archived to amp-minecraftcross01-final-20260910.tar.gz (rig + NAS + B2). 30-day grace, deletion in retire-gaming-03, revival via compose up -d. CubeCoders AMP game panel (MinecraftCross Java+Bedrock instance). Licence is hostname-pinned — never change the compose hostname casually."
+    notes: "Caddy vhost removed 2026-12-18. RETIRED 2026-09-10 (retire-gaming-02) — stopped; world archived to amp-minecraftcross01-final-20260910.tar.gz (rig + NAS + B2). 30-day grace, deletion in retire-gaming-03, revival via compose up -d. CubeCoders AMP game panel (MinecraftCross Java+Bedrock instance). Licence is hostname-pinned — never change the compose hostname casually."
   - name: palworld
     category: AI & Gaming
     host: rig

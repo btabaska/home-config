@@ -1,7 +1,7 @@
 # Journaling Coach — Open WebUI model preset
 
 A free-form, gentle-nudge reflective conversation partner installed as a **Workspace Model**
-on the rig Open WebUI (`https://ai.tabaska.us`). Pair it with the **Save to Journal** action
+on the rig Open WebUI (`http://192.168.10.12:3000`). Pair it with the **Save to Journal** action
 (`save_to_journal_function.py`) — when you hit *Save to Journal*, the conversation is POSTed to
 Memos as a `#journal` entry and **intentionally re-enters** the n8n `journal-analyze` loop, so the
 saved memo receives a reflection comment.

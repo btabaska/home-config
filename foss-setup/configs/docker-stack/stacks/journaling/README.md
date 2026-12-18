@@ -36,7 +36,7 @@ ever makes is faster-whisper's one-time model download from HuggingFace.
                           ├ LLM  ─► rig llama-swap  192.168.10.12:9292
                           │        model dolphin-venice-24b, temp 0.35  (best-effort)
                           └ write-back ─► COMMENT on the source memo (🧭 Reflection …)
- Open WebUI (rig, ai.tabaska.us): "Journaling Coach" preset + "Save to Journal" action
+ Open WebUI (rig, :3000): "Journaling Coach" preset + "Save to Journal" action
                           └► POST Memos /api/v1/memos as #journal ─► re-enters the loop
 ```
 

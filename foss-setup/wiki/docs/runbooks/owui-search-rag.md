@@ -2,7 +2,7 @@
 
 Runbook for the `owui-agentic-search` verification check and the lai-03 Open WebUI
 search + RAG quality pass. OWUI (`0.10.2`, `open-webui` container on the rig,
-local-ai-tooling compose, `ai.tabaska.us` → rig `:3000`) now searches through the
+local-ai-tooling compose, rig `http://192.168.10.12:3000`, LAN-only) now searches through the
 mini's private SearXNG and reranks hybrid RAG retrieval through the rig's local
 qwen3-reranker (lai-01/lai-02).
 

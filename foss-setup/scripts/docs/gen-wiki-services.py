@@ -71,12 +71,10 @@ URL_OVERRIDES = {
     "uptime-kuma": "https://uptime.tabaska.us",
     "immich": "https://immich.tabaska.us (LAN: http://192.168.10.4:2283)",
     "calibre-web-automated": "http://192.168.10.4:8083 (deliberately LAN/VPN-only)",
-    "libreseerr": "https://libreseerr.tabaska.us (LAN: http://192.168.10.2:8789)",
     "media-automation": None,  # multi-app stack; per-service ports below
     "forgejo": "https://git.tabaska.us",
     "beszel": "https://status.tabaska.us",
     "healthchecks": "https://health.tabaska.us",
-    "amp": "https://amp.tabaska.us",
     "palworld": None,   # game server (UDP; public path via playit) — no web UI
     "playit": None,     # tunnel agent
     "bedrock-connect": None,  # UDP 19132 console gateway

@@ -7,8 +7,8 @@ to an Open WebUI chat, ask "what plant is this?" — no cloud API involved.
 
 **One-tap flow — 🌿 Plant Scout (added 2026-08-17):**
 
-1. Open **ai.tabaska.us** (Open WebUI) on your phone (install it as a PWA for
-   an app icon).
+1. Open Open WebUI at **http://192.168.10.12:3000** on your phone (LAN-only
+   since the ai.tabaska.us vhost was removed 2026-12-18).
 2. New chat → pick **🌿 Plant Scout** from the model dropdown (tap the star in
    the dropdown to make it your default, then this step disappears).
 3. Tap the `+`/camera button, take the picture, hit **send — no text needed**.

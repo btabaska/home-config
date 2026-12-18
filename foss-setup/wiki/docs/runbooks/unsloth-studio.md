@@ -2,14 +2,14 @@
 
 Unsloth Studio on the rig (lai-28, 2026-08-17): the browser/web-UI form of
 "Unsloth Desktop" — chat with local models, fine-tune, and export, all
-self-hosted. **https://unsloth.tabaska.us** (mini Caddy → rig `:8210`), also on
-the Homepage AI group. Login: user `unsloth`, password at vault
+self-hosted. **http://192.168.10.12:8210** (LAN-only — the Caddy vhost and Homepage
+tile were removed 2026-12-18). Login: user `unsloth`, password at vault
 `ai_stack.unsloth_studio_password`.
 
 ## What it's wired to
 
 ```
-laptop ── unsloth.tabaska.us ──▶ unsloth-studio (rig :8210, docker)
+laptop ── rig :8210 (LAN) ─────▶ unsloth-studio (rig :8210, docker)
                                    │ provider "llama-swap (rig lanes)"
                                    ├──▶ llama-swap :8080/v1  (chat, coder…, qwen3.8-27b)
                                    │ scan folders (read-only)

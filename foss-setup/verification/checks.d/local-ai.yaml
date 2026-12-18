@@ -740,7 +740,7 @@ checks:
   # the honest maximum here. Verified 2026-08-17: photo-only message on the
   # preset natively emits exactly one identify_plant tool_call.
   # unsloth-studio (2026-08-17): Unsloth Studio web UI on the rig (:8210,
-  # unsloth.tabaska.us via the mini Caddy). Text models are NOT loaded by
+  # LAN-only since the Caddy vhost was removed 2026-12-18). Text models are NOT loaded by
   # Studio — a saved llama_cpp provider points at llama-swap :8080/v1, so all
   # lanes (incl. qwen3.8-27b at its tuned ctx 98304 / thinking sampler set)
   # serve without duplicate VRAM residency. DB-only config (provider, scan

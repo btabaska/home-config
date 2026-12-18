@@ -49,11 +49,7 @@ musicseerr.{$DOMAIN} {
 	reverse_proxy musicseerr:8688
 }
 
-# Book request portal (Readarr)
-libreseerr.{$DOMAIN} {
-	import local_tls
-	reverse_proxy libreseerr:5000
-}
+# libreseerr — vhost removed 2026-12-18 (dashboard cleanup; superseded by shelfmark). LAN: http://192.168.10.2:8789
 
 # RSS reader
 rss.{$DOMAIN} {
@@ -246,17 +242,9 @@ maps.{$DOMAIN} {
 # Rig AI stack (CachyOS — on-demand). HTTPS terminates on Mac mini Caddy, not the rig.
 # Set RIG_IP in .env (default homelab: 192.168.10.12).
 
-# Open WebUI chat UI
-ai.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:3000
-}
+# Open WebUI (ai.) — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:3000 (verification OWUI_URL)
 
-# ComfyUI — Stable Diffusion (rig; :8188)
-comfyui.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:8188
-}
+# ComfyUI — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:8188; frontends use the gpu-arbiter :8189
 
 # LiteLLM gateway (OpenAI-compatible API + /ui admin)
 llm.{$DOMAIN} {
@@ -264,13 +252,7 @@ llm.{$DOMAIN} {
 	reverse_proxy {$RIG_IP}:4000
 }
 
-# Ollama COMPAT SHIM (ai-01 2026-07-15): serves ONLY llama3.2:3b + tag:fast +
-# nomic-embed-text for HA Assist and Obsidian. Big models moved to llama-swap
-# (llamaswap.{$DOMAIN} below); API clients should use llm.{$DOMAIN} (LiteLLM).
-ollama.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:11434
-}
+# Ollama compat shim — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:11434 (HA Ollama uses the IP)
 
 # llama-swap (ai-01): llama.cpp model server + web UI (activity, loaded models,
 # manual unload). Unauthenticated like the old ollama — LAN/tailnet posture.
@@ -279,20 +261,9 @@ llamaswap.{$DOMAIN} {
 	reverse_proxy {$RIG_IP}:9292
 }
 
-# mcpo tool bridge (OpenAPI docs at /docs)
-mcpo.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:8000
-}
+# mcpo — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:8000/docs
 
-# local-deep-research — iterative deep-research assistant (lai-08; rig :5000,
-# LearningCircuit LDR pinned 1.10.1). Rides LiteLLM (coder-strong) + the mini
-# SearXNG. LDR's own per-user login (SQLCipher-encrypted DBs) is the auth gate,
-# like lumiverse — LAN/tailnet posture, nothing port-forwarded outward.
-ldr.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:5000
-}
+# local-deep-research — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:5000
 
 # today.tabaska.us — Brandon's daily news front page (stacks/today, 2026-12-17). Editions are
 # pushed from the Mac after the 05:00 news brief. LAN/tailnet only: feedback typed on this page
@@ -312,22 +283,9 @@ alfred.{$DOMAIN} {
 	reverse_proxy 100.81.199.6:8790
 }
 
-# Lumiverse — creative/RP chat frontend (rig, on-demand; ghcr prolix-oc/lumiverse).
-# App login (BetterAuth) gates it; models restricted to cydonia/dolphin-venice/goetia
-# via a LiteLLM virtual key. Added 2026-07-18.
-lumiverse.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:3001
-}
+# Lumiverse — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:3001
 
-# Unsloth Studio — run/train GGUF + diffusion web UI (rig :8210, 2026-08-17).
-# Text models ride llama-swap via an in-app provider; Studio password login
-# (vault ai_stack.unsloth_studio_password) is the auth gate — LAN/tailnet
-# posture like lumiverse/LDR, never internet-exposed.
-unsloth.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:8210
-}
+# Unsloth Studio — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:8210
 
 # otaku — roleplay / creative-writing frontend with long-term memory (rig Windows mode, WSL
 # docker :9600, enclavum/otaku built from its tag; rig-win-08, 2026-12-08). Writes with q4u
@@ -360,11 +318,7 @@ apollo.{$DOMAIN}, sunshine.{$DOMAIN} {
 	}
 }
 
-# AMP game panel (CubeCoders, on the rig)
-amp.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:8080
-}
+# AMP — vhost removed 2026-12-18 (service RETIRED 2026-09-10, retire-gaming-02).
 
 # Suwayomi — manga acquisition server (rig; read-18). Pulls manga via Tachiyomi/Mihon
 # extensions and writes CBZ to the NAS "manga" share -> Komga's Manga library. No app
@@ -499,11 +453,7 @@ shelfmark.{$DOMAIN} {
 	reverse_proxy {$NAS_IP}:8084
 }
 
-# Cloudflare-challenge solver for Prowlarr indexers (NAS — :8191; API, no real UI)
-flaresolverr.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$NAS_IP}:8191
-}
+# FlareSolverr — vhost removed 2026-12-18 (API only; Prowlarr reaches it as http://flaresolverr:8191).
 
 # Adult media organizer (NAS — :9999; LAN/Tailscale only)
 stash.{$DOMAIN} {
