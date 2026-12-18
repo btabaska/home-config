@@ -1,19 +1,23 @@
 # today.tabaska.us — personal daily newspaper
 
 Brandon's daily front page (built 2026-12-17, tracker `read-28`). One reading column, same order
-every day (he has NVLD): Top 5 news, Around Rochester (events + movies), news by topic, what was
-blocked or hidden, and "What I've learned" (his rules). A one or two page paper prints at 07:40.
+every day (he has NVLD): Top 5 news, Your neighborhood (14620 politics, businesses, meetings), Around
+Rochester (events + movies with director, stars, Rotten Tomatoes, a short description), news by topic,
+Comics (ending with Calvin and Hobbes), what was blocked or hidden, and "What I've learned" (his rules).
+A paper that always fills exactly two pages prints at 07:40.
 
 ## Daily timeline (America/New_York)
 
 | Time | Where | What |
 |---|---|---|
 | 04:15 | Mac, Hermes `rochester` profile, cron "Rochester: daily research" | `~/.hermes/profiles/rochester/scripts/rochester-local.py` fetches Strong Museum + Eventbrite events (35 mi of downtown), SearXNG snippets, The Little (now playing), Cinemark Tinseltown (today's showtimes, headless Chrome) and Box Office Mojo's US calendar ("Opening this week", wide releases + up to 4 limited; his fallback if Tinseltown breaks). Event days/times are computed from the listing, never written by the model; search-snippet picks are labeled "check the listing" and never printed. One strata call picks events. Writes `~/newsbriefs/local/DATE.json`. Pings Healthchecks `today-rochester-research`. |
+| 04:15 (same job) | Mac, `rochester` profile | Also "Your neighborhood": 6 local news RSS feeds (WXXI, CITY, Rochester Beacon, 13WHAM, News10NBC, RochesterFirst) from the last 4 days, SearXNG news searches per area, new pages on uppermonroe.com (llms.txt diff), and public meetings for the next 14 days (UMNA's public Google Calendar with recurring meetings expanded, Brighton CivicPlus calendar RSS, Pittsford event feed). A second strata call picks up to 10 (politics, business, check-out, meeting at most 3, news); never sports or crime blotter. Items shown once are not repeated for 21 days (`~/newsbriefs/local/hood-seen.json`; meetings may repeat). Movie details: TMDB (vault `tmdb.api_key`) + Rotten Tomatoes search page, cached in `~/newsbriefs/local/movie-cache.json` (facts 60 d, score 3 d). Interpreter: `~/.hermes/venvs/today/bin/python` (needs `icalendar` + `recurring-ical-events`). His votes and blocks on Rochester items go into both prompts. |
+| 04:30 | Mac, cron "Today: comics" (today venv) | `~/.hermes/scripts/today-comics.py`, no model call: up to 9 webcomics (his favorites xkcd, SMBC, Savage Chickens, Cyanide and Happiness, Foxes in Love, Awkward Zombie, War and Peas weigh 3; Penny Arcade, Loading Artist, Buttersafe, Dinosaur Comics, PBF weigh 1; x1.6 per net vote on a series, a hide rule turns one off). Newest strip if under 14 days old and unseen, else a random archive strip (never repeated: `~/newsbriefs/comics/history.json`). Calvin and Hobbes daily from GoComics (headless Chrome for the page; image downloads directly). Images pushed to mini `data/editions/comics/DATE/`. Pings `today-comics`. |
 | 05:00 | Mac, Hermes default, cron "Blog Updates" | The news brief (daily-news-brief skill) writes `~/newsbriefs/DATE-daily-brief.md`. Its chat reply is only 3 headlines + a pointer to the site. |
 | 05:15–09:45 every 15 min | Mac, cron "Today: build edition" | `~/.hermes/scripts/today-build.py` parses the brief, one strata call for topic/score/duplicates (taste: `today-taste.md` + his votes/rules), merges the Rochester file, writes `~/newsbriefs/DATE.json`, pushes it to mini `/opt/stacks/today/data/editions/`. Pings `today-edition-built`. |
 | every 20 min | Mac, cron "Today: learn feedback" | `today-learn.py` turns his free-text notes into rules (one strata call) and POSTs them to `/api/rules` with the vault `today.api_token`. |
 | 07:30 | Mac, cron "Morning brief" (daily since 2026-12-17) | Weather + calendar + tasks brief to his Bot Chat. |
-| 07:40 | Mac, cron "Today: print paper" (interpreter `~/.hermes/venvs/today/bin/python`) | `~/.hermes/scripts/today-paper.py`: the 07:30 brief + the site's feedback-applied top 5 + Around Rochester + QR. One page if it fits at ≥90% size, never more than two. Prints black-only on `Brother_HL_L3210CW_series`. PDFs in `~/newsbriefs/paper/`. Pings `today-paper-printed`. |
+| 07:40 | Mac, cron "Today: print paper" (interpreter `~/.hermes/venvs/today/bin/python`) | `~/.hermes/scripts/today-paper.py`: always two full pages. Base: QR masthead, the 07:30 brief, the site's feedback-applied top 5, 2 neighborhood items, 2 events, movie title lists, two comics, Calvin and Hobbes last. Shrinks (down to 80%) only if the base overflows; then adds fill one item at a time while it still fits (more neighborhood, events, detailed films, more comics, one-line More headlines right after the top 5 so they fill page 1). Long weekday briefs leave little fill room; weekends get lots. Prints black-only on `Brother_HL_L3210CW_series`. PDFs in `~/newsbriefs/paper/`. Pings `today-paper-printed`. |
 
 The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), behind Caddy
 `today.{$DOMAIN}`, LAN/tailnet only on purpose: text typed into the page reaches the bot's prompt.
@@ -22,7 +26,8 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 
 - `today-edition-fresh`, `today-feedback-learning`, `today-rochester-section` (verification, domain file
   `checks.d/today.yaml`).
-- Healthchecks (tag `today`): `today-rochester-research`, `today-edition-built`, `today-paper-printed`.
+- `today-comics`: after 10:00 the edition has 3+ comics and the Calvin and Hobbes image loads through Caddy.
+- Healthchecks (tag `today`): `today-rochester-research`, `today-comics`, `today-edition-built`, `today-paper-printed`.
 
 ## Common fixes
 
@@ -36,6 +41,14 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 - **Rochester section empty.** `python3 ~/.hermes/profiles/rochester/scripts/rochester-local.py` and read
   the `errors` list in `~/newsbriefs/local/DATE.json`. Cinemark needs headless Chrome; its page address
   changed once (now `cinemark-tinseltown-rochester-xd-and-imax`).
+- **No comics / no Calvin and Hobbes.** `~/.hermes/venvs/today/bin/python ~/.hermes/scripts/today-comics.py` and read
+  `errors` in `~/newsbriefs/comics/DATE.json`. GoComics blocks plain fetches (403); the script renders the page in headless
+  Chrome and reads the JSON-LD `ImageObject` named "Calvin and Hobbes - <Month D, YYYY>". Then rerun `today-build.py` (it
+  merges late comics into the edition).
+- **Wrong movie details.** Delete the film's row in `~/newsbriefs/local/movie-cache.json` and rerun the Rochester job. Same-
+  name films: the best-known wins; an obscure older namesake of a new release gets no details rather than wrong ones.
+- **Paper ran 3 pages / looks empty.** `--no-print` and look at `~/newsbriefs/paper/DATE.pdf`; the job's stdout says the
+  scale and what fill it added.
 - **A rule hides too much.** Remove it in "What I've learned" on the page (it stays in the DB, inactive).
 - **Restart the site.** `ssh mini 'cd /opt/stacks/today && docker compose restart today'`. Feedback lives in
   `/opt/stacks/today/data/feedback/feedback.db` (dir owned 65534; `.env` must stay owned by btabaska).

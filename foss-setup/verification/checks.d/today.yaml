@@ -52,3 +52,20 @@ checks:
     task_id: read-28
     runbook: wiki/docs/runbooks/today.md
     enabled: true
+
+  - id: today-comics
+    name: "today.tabaska.us edition has comics and a Calvin and Hobbes strip that loads (read-28)"
+    host: mini
+    cmd: >-
+      python3 -c "import json,urllib.request as u,datetime as D;
+      n=D.datetime.now(); d=D.date.today().isoformat();
+      e=json.load(u.urlopen('https://today.tabaska.us/api/edition/'+d,timeout=20)) if n.hour>=10 else None;
+      c=(e or {}).get('calvin') or {};
+      img=u.urlopen('https://today.tabaska.us/comics/'+c['img'],timeout=20) if c.get('img') else None;
+      ok=e is None or (len(e.get('comics',[]))>=3 and img is not None and img.headers.get('Content-Type','').startswith('image/') and len(img.read())>5000);
+      print(('COMICS_OK' if ok else 'COMICS_BAD')+(' before-10' if e is None else ' comics=%d calvin=%s hood=%d'%(len(e.get('comics',[])),bool(c.get('img')),len(e.get('hood',[])))))"
+    expect: '^COMICS_OK'
+    severity: warn
+    task_id: read-28
+    runbook: wiki/docs/runbooks/today.md
+    enabled: true

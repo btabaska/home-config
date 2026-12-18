@@ -10,7 +10,7 @@ to the page at once; votes and rules shape tomorrow's ranking.
 Stdlib only. One reading column in a fixed order (top 5, topics, folded "more", what I've learned),
 because he has NVLD: linear text, no grids, same shape every day. No scripts: plain HTML forms.
 
-Routes: GET / /d/DATE /archive /healthz /api/feedback /api/edition/DATE
+Routes: GET / /d/DATE /archive /healthz /api/feedback /api/edition/DATE /comics/DATE/FILE
         POST /act (browser forms; same-origin only)   POST /api/rules (Mac; bearer token)
 Everything from the feeds and from feedback is escaped. Form posts from other sites are refused
 (free text here ends up in the bot's prompt).
@@ -35,6 +35,8 @@ ORIGIN = os.environ.get('TODAY_ORIGIN', 'https://today.tabaska.us')
 SHOWN_PER_TOPIC = 6
 SHOWN_MIN_SCORE = 5
 MAX_TEXT = 400
+NOT_NEWS = ('Rochester', 'Comics')  # sections of their own, never in the top 5 or the topic list
+IMG_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'gif': 'image/gif', 'webp': 'image/webp'}
 
 CSS = """
 :root{--bg:#fbfaf7;--fg:#1d1c1a;--muted:#6a665e;--rule:#e3dfd6;--accent:#8a3b12;--card:#fffefb;--note:#f3efe6;
@@ -94,7 +96,13 @@ ul.arch{padding-left:1.2rem}
 h3.sub{font:700 1.1rem Georgia,serif;margin:20px 0 4px}
 .theater{margin:10px 0 14px}
 .tname{font-weight:700;border-bottom:1px solid var(--rule);padding-bottom:2px;margin-bottom:4px}
-.film{padding:4px 0}
+.film{padding:6px 0}
+.film .det{color:var(--muted);font-size:.82rem;line-height:1.4;margin-top:1px}
+.film .desc{font-size:.85rem;line-height:1.45;margin-top:2px}
+.why{color:var(--muted);font-size:.9rem;margin:4px 0 0}
+.comic{padding:14px 0;border-bottom:1px solid var(--rule)}
+.comic img{display:block;max-width:100%;height:auto;margin:8px auto;background:#fff;border-radius:2px}
+.comic .alt{color:var(--muted);font-size:.9rem;font-style:italic;margin:4px 0 0}
 """
 
 
@@ -185,16 +193,18 @@ def view(day, con):
     order += sorted([s for s in live if s not in order], key=lambda s: (-s.get('score', 5), s['id']))
     top, per = [], {}
     for s in order:
-        if s.get('topic') in ('Satire', 'Rochester') or per.get(s.get('topic'), 0) >= 2:
+        if s.get('topic') in ('Satire',) + NOT_NEWS or per.get(s.get('topic'), 0) >= 2:
             continue
         top.append(s)
         per[s.get('topic')] = per.get(s.get('topic'), 0) + 1
         if len(top) == 5:
             break
-    roc = sorted([s for s in live if s.get('topic') == 'Rochester'],
+    roc = sorted([s for s in live if s.get('topic') == 'Rochester' and s.get('local') != 'hood'],
                  key=lambda s: (s.get('local') == 'later', -s.get('score', 5), s['id']))
+    hood = [s for s in live if s.get('topic') == 'Rochester' and s.get('local') == 'hood']  # the bot's order, best first
+    comics = [s for s in live if s.get('topic') == 'Comics']
     return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden,
-            'rochester': roc, 'movies': ed.get('movies') or {}}
+            'rochester': roc, 'hood': hood, 'comics': comics, 'calvin': ed.get('calvin'), 'movies': ed.get('movies') or {}}
 
 
 # ------------------------------------------------------------------ rendering
@@ -279,26 +289,61 @@ def story(st, day, summary='first'):
         also(st), actions(st, day)))
 
 
+def film_details(f, repeat=False):
+    """'Dir. Frank Capra · James Stewart, Donna Reed · Rotten Tomatoes 94%' and a short description.
+    repeat: the film was already described under another theater, so only say that."""
+    if repeat:
+        return '<div class="det">Details above.</div>'
+    bits = []
+    if f.get('directors'):
+        bits.append('Dir. ' + ', '.join(f['directors']))
+    if f.get('cast'):
+        bits.append('With ' + ', '.join(f['cast']))
+    if f.get('rt') is not None:
+        bits.append('Rotten\u00a0Tomatoes\u00a0%d%%' % f['rt'])
+    out = '<div class="det">%s</div>' % esc(' · '.join(bits)) if bits else ''
+    if f.get('overview'):
+        out += '<div class="desc">%s</div>' % esc(f['overview'])
+    return out
+
+
 def movies_block(movies):
     if not any(movies.values()):
         return ''
     out = ['<h3 class="sub">At the movies</h3>']
+    described = set()
     for theater, films in movies.items():
         if not films:
             continue
         rows = []
         for f in films:
-            extra = ' · '.join(x for x in (f.get('rating'), f.get('runtime')) if x)
+            extra = ' · '.join(x for x in (f.get('year') if theater == 'The Little' and f.get('year', '9') < str(date.today().year - 1) else '',
+                                             f.get('rating'), f.get('runtime')) if x)
             times = ', '.join(f.get('times', []))
             note = f.get('note', '')
-            rows.append('<div class="film"><b>%s</b>%s%s</div>' % (
+            rows.append('<div class="film"><b>%s</b>%s%s%s</div>' % (
                 esc(f['title']), (' <span class="meta">%s</span>' % esc(extra)) if extra else '',
-                ('<div class="meta">%s</div>' % esc(times or note)) if (times or note) else ''))
+                ('<div class="meta">%s</div>' % esc(times or note)) if (times or note) else '',
+                film_details(f, f['title'].lower() in described)))
+            if f.get('overview'):
+                described.add(f['title'].lower())
         label = ('in US theaters, check Cinemark for times' if theater == 'Opening this week'
                  else 'today\'s showtimes' if any(f.get('times') for f in films) else 'now playing')
         out.append('<div class="theater"><div class="tname">%s <span class="meta">%s</span></div>%s</div>' % (
             esc(theater), label, ''.join(rows)))
     return ''.join(out)
+
+
+def comic_block(st, day):
+    """One comic: series and title, the image, its hover text, and the usual buttons."""
+    title = esc(st['source']) + ((': ' + esc(st['headline'])) if st['headline'] != st['source'] else '')
+    kind = ' <span class="meta">(from the archive)</span>' if st.get('comic_kind') == 'archive' else ''
+    return ('<div class="comic" id="s%d"><a class="hl" href="%s" rel="noopener noreferrer">%s</a>%s'
+            '<img src="/comics/%s" width="%d" height="%d" alt="%s" loading="lazy">%s%s</div>') % (
+        st['id'], esc(safe_url(st['url'])), title, kind, esc(st['img']), st.get('w') or 0, st.get('h') or 0,
+        esc(st['source'] + ' comic'), ('<p class="alt">%s</p>' % esc(st['summary']))
+        if st.get('summary') and st['summary'].strip().lower() != st['headline'].strip().lower() else '',
+        actions(st, day))
 
 
 def page(title, body):
@@ -336,10 +381,11 @@ def learned_section(con):
 def render(day, con, latest_note=''):
     v = view(day, con)
     ed, live, top = v['edition'], v['live'], v['top']
-    sources = sorted({s['source'] for s in ed['stories']})
+    news = [s for s in live if s.get('topic') not in NOT_NEWS]
+    sources = sorted({s['source'] for s in ed['stories'] if s.get('topic') not in NOT_NEWS})
     out = ['<header class="mast"><h1>Today</h1><div class="date">%s</div>' % esc(nice_day(day)),
-           '<p class="lede">%d stories from %d sources. The top 5 come first, then everything by topic.</p></header>'
-           % (len(live), len(sources))]
+           '<p class="lede">%d stories from %d sources. The top 5 come first, then your neighborhood, Rochester, '
+           'everything by topic, and the comics.</p></header>' % (len(news), len(sources))]
     if latest_note:
         out.append('<div class="notice">%s</div>' % esc(latest_note))
     if not ed.get('model_ok', True):
@@ -349,6 +395,14 @@ def render(day, con, latest_note=''):
         out.append('<li id="s%d">%s<div class="meta">%s</div><p class="sum">%s</p>%s%s</li>' % (
             st['id'], link(st), meta_line(st, day), esc(st.get('summary')), also(st), actions(st, day)))
     out.append('</ol>')
+    if v['hood']:
+        out.append('<section><h2>Your neighborhood <span class="n">%d</span></h2>' % len(v['hood']))
+        out.append('<p class="hint">Local politics, businesses, meetings and things to check out around 14620, '
+                   'picked by the Rochester bot from local news and public calendars.</p>')
+        for s in v['hood']:
+            out.append(story(s, day, summary='full').replace(
+                '</p>', '</p>%s' % ('<p class="why">%s</p>' % esc(s['why']) if s.get('why') else ''), 1))
+        out.append('</section>')
     roc, movies = v['rochester'], v['movies']
     if roc or any(movies.values()):
         week = sorted([s for s in roc if s.get('local') not in ('later', 'new')][:8], key=lambda s: s.get('start') or '9')
@@ -365,7 +419,7 @@ def render(day, con, latest_note=''):
         out.append('</section>')
     topset = {s['id'] for s in top}
     for topic in ed.get('topics', []):
-        if topic == 'Rochester':
+        if topic in NOT_NEWS:
             continue
         items = sorted([s for s in live if s.get('topic') == topic and s['id'] not in topset],
                        key=lambda s: (-s.get('score', 5), s['id']))
@@ -378,6 +432,18 @@ def render(day, con, latest_note=''):
         if rest:
             out.append('<details><summary>%d more in %s</summary>%s</details>' % (
                 len(rest), esc(topic), ''.join(story(s, day, summary='none') for s in rest)))
+        out.append('</section>')
+    if v['comics'] or v['calvin']:
+        out.append('<section><h2>Comics <span class="n">%d</span></h2>' % (len(v['comics']) + (1 if v['calvin'] else 0)))
+        out.append('<p class="hint">"More like this" and "Less like this" change how often each comic shows up. '
+                   'Block one with a reason to stop it.</p>')
+        out.extend(comic_block(s, day) for s in v['comics'])
+        c = v['calvin']
+        if c and c.get('img'):
+            out.append('<div class="comic"><a class="hl" href="%s" rel="noopener noreferrer">Calvin and Hobbes</a>'
+                       '<img src="/comics/%s" width="%d" height="%d" alt="Calvin and Hobbes comic" loading="lazy">'
+                       '<p class="alt">Every day, by Bill Watterson (GoComics).</p></div>' % (
+                           esc(safe_url(c.get('link'))), esc(c['img']), c.get('w') or 0, c.get('h') or 0))
         out.append('</section>')
     if v['blocked'] or v['hidden']:
         out.append('<h2>Not shown today <span class="n">%d</span></h2>' % (len(v['blocked']) + len(v['hidden'])))
@@ -501,6 +567,15 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_bytes(self, data, ctype):
+        self.send_response(200)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'public, max-age=86400')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_HEAD(self):  # uptime monitors probe with HEAD
         self.send_response(200 if urlparse(self.path).path in ('/', '/healthz', '/archive') else 404)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
@@ -538,8 +613,15 @@ class H(BaseHTTPRequestHandler):
                 with opendb() as con:
                     v = view(m.group(1), con)
                 return self.send(200, json.dumps({'date': v['date'], 'top': v['top'], 'live': v['live'],
-                                                  'rochester': v['rochester'], 'movies': v['movies'],
+                                                  'rochester': v['rochester'], 'hood': v['hood'], 'comics': v['comics'],
+                                                  'calvin': v['calvin'], 'movies': v['movies'],
                                                   'title': v['edition'].get('title')}), 'application/json')
+            m = re.fullmatch(r'/comics/(\d{4}-\d\d-\d\d)/([a-z0-9-]{1,60})\.(png|jpg|gif|webp)', path)
+            if m:
+                f = EDITIONS / 'comics' / m.group(1) / ('%s.%s' % (m.group(2), m.group(3)))
+                if f.is_file():
+                    return self.send_bytes(f.read_bytes(), IMG_TYPES[m.group(3)])
+                return self.send(404, page('Not found', '<p>No such comic.</p>'))
             if path == '/archive':
                 return self.send(200, render_archive())
             with opendb() as con:
