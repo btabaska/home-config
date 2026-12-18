@@ -69,3 +69,18 @@ checks:
     task_id: read-28
     runbook: wiki/docs/runbooks/today.md
     enabled: true
+  - id: today-nature
+    name: "today.tabaska.us edition carries the Naturalist's 'world around you' note (read-28)"
+    host: mini
+    cmd: >-
+      python3 -c "import json,urllib.request as u,datetime as D;
+      n=D.datetime.now(); d=D.date.today().isoformat();
+      e=json.load(u.urlopen('https://today.tabaska.us/api/edition/'+d,timeout=20)) if n.hour>=10 else None;
+      t=((e or {}).get('nature') or '').strip();
+      ok=e is None or (40<=len(t)<=900);
+      print(('NATURE_OK' if ok else 'NATURE_BAD')+(' before-10' if e is None else ' chars=%d'%len(t)))"
+    expect: '^NATURE_OK'
+    severity: warn
+    task_id: read-28
+    runbook: wiki/docs/runbooks/today.md
+    enabled: true

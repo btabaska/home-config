@@ -205,7 +205,8 @@ def view(day, con):
     hood = [s for s in live if s.get('topic') == 'Rochester' and s.get('local') == 'hood']  # the bot's order, best first
     comics = [s for s in live if s.get('topic') == 'Comics']
     return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden,
-            'rochester': roc, 'hood': hood, 'comics': comics, 'calvin': ed.get('calvin'), 'movies': ed.get('movies') or {}}
+            'rochester': roc, 'hood': hood, 'comics': comics, 'calvin': ed.get('calvin'), 'movies': ed.get('movies') or {},
+            'nature': ed.get('nature')}
 
 
 # ------------------------------------------------------------------ rendering
@@ -391,6 +392,8 @@ def render(day, con, latest_note=''):
         out.append('<div class="notice">%s</div>' % esc(latest_note))
     if not ed.get('model_ok', True):
         out.append('<div class="notice">The sorting step failed this morning, so stories are not ranked today.</div>')
+    if v.get('nature'):  # the Naturalist bot's note: the natural world around Cobbs Hill today
+        out.append('<section class="nature"><h2>The world around you</h2><p>%s</p></section>' % esc(v['nature']))
     out.append('<h2>Top 5</h2><ol class="top">')
     for st in top:
         out.append('<li id="s%d">%s<div class="meta">%s</div><p class="sum">%s</p>%s%s</li>' % (
@@ -615,7 +618,7 @@ class H(BaseHTTPRequestHandler):
                     v = view(m.group(1), con)
                 return self.send(200, json.dumps({'date': v['date'], 'top': v['top'], 'live': v['live'],
                                                   'rochester': v['rochester'], 'hood': v['hood'], 'comics': v['comics'],
-                                                  'calvin': v['calvin'], 'movies': v['movies'],
+                                                  'calvin': v['calvin'], 'movies': v['movies'], 'nature': v['nature'],
                                                   'title': v['edition'].get('title')}), 'application/json')
             m = re.fullmatch(r'/comics/(\d{4}-\d\d-\d\d)/([a-z0-9-]{1,60})\.(png|jpg|gif|webp)', path)
             if m:

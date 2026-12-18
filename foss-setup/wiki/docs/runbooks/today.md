@@ -85,3 +85,23 @@ still build and print; Paperboy owns the rules and explains the paper in chat.
   comic files are named `<series>-<hash>` (a rerun never overwrites a live image), `ran.json` reprints merge.
 - Paper: desk items never double as More headlines; a film at both theaters is one entry with both; "Opening
   soon" prints before the film details; bad `rules.yaml` content falls back to defaults.
+
+## Overnight order and locks (his ask 2026-12-18: nothing may clobber anything)
+
+| Time | Job | Writes | Guard |
+|------|-----|--------|-------|
+| 03:30 | Hermes config snapshot | hermes-config repo | reads only |
+| 04:00 | Plex arrivals | Bot Chat | — |
+| 04:05 | Naturalist: daily note (naturalist profile, `profiles/naturalist/scripts/naturalist-daily.py`) | `~/newsbriefs/nature/DATE.json` | tmp + rename |
+| 04:15 | Rochester: daily research | `~/newsbriefs/local/DATE.json`, event/movie caches | tmp + rename; same-day rerun keeps its own picks |
+| 04:30 | Today: comics | `~/newsbriefs/comics/DATE*` → mini | tmp + rename; `<series>-<hash>` image names |
+| 05:00 | Blog Updates (agent) | `~/newsbriefs/DATE-daily-brief.md` | build waits until the brief is 3 min unchanged |
+| 05:00–11:45 /15 | Today: build edition | `~/newsbriefs/DATE.json` → mini | `~/newsbriefs/.today-build.lock` (flock) |
+| every 20 min | Today: learn feedback (`today-build.py --learn`) | site rules (API) | same lock |
+| 07:30 | Morning brief | Bot Chat | — |
+| 07:40 | Today: print paper | PDF, printer, `paper/ran.json` | waits ≤10 min for the 07:30 brief; takes the build lock and waits ≤30 min for a current edition (cron script limit is 1 h) |
+
+The Naturalist note: Open-Meteo (daylight, forecast, snow depth), iNaturalist species counts within 8 km of Cobbs Hill
+(14 days, research grade), astral (solstice/day length); one strata call, plain fallback. It prints under Weather as
+"The world around you" and shows on the site above the top 5 (`nature` in the edition). Healthchecks `today-nature`
+(vault `healthchecks.today_nature_ping_url`); verification check `today-nature`.

@@ -1,6 +1,6 @@
 # Checks — today
 
-`foss-setup/verification/checks.d/today.yaml` — 4 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/today.yaml` — 5 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `today-edition-fresh`
 
@@ -44,6 +44,17 @@ today.tabaska.us edition has comics and a Calvin and Hobbes strip that loads (re
 
 ```bash
 python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); e=json.load(u.urlopen('https://today.tabaska.us/api/edition/'+d,timeout=20)) if n.hour>=10 else None; c=(e or {}).get('calvin') or {}; img=u.urlopen('https://today.tabaska.us/comics/'+c['img'],timeout=20) if c.get('img') else None; ok=e is None or (len(e.get('comics',[]))>=3 and img is not None and img.headers.get('Content-Type','').startswith('image/') and len(img.read())>5000); print(('COMICS_OK' if ok else 'COMICS_BAD')+(' before-10' if e is None else ' comics=%d calvin=%s hood=%d'%(len(e.get('comics',[])),bool(c.get('img')),len(e.get('hood',[])))))"
+```
+
+## `today-nature`
+
+today.tabaska.us edition carries the Naturalist's 'world around you' note (read-28)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-28` · **enabled:** True
+- **expects:** `^NATURE_OK`
+
+```bash
+python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); e=json.load(u.urlopen('https://today.tabaska.us/api/edition/'+d,timeout=20)) if n.hour>=10 else None; t=((e or {}).get('nature') or '').strip(); ok=e is None or (40<=len(t)<=900); print(('NATURE_OK' if ok else 'NATURE_BAD')+(' before-10' if e is None else ' chars=%d'%len(t)))"
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)
