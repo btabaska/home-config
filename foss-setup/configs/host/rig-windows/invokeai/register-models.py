@@ -76,6 +76,13 @@ assert code == 200, f"login failed: {code} {r}"
 tok = r["token"]
 
 _, have = call("GET", "/v2/models/", token=tok)
+# Deleting a job in ai-toolkit deletes its output folder (LoRA included): drop InvokeAI records that
+# point at a trained LoRA which no longer exists. Only records under TRAINED are ever pruned.
+for m in have["models"]:
+    p = pathlib.Path(m["path"])
+    if str(p).lower().startswith(str(TRAINED).lower()) and not p.exists():
+        code, _ = call("DELETE", f"/v2/models/i/{m['key']}", token=tok)
+        print(f"prune {m['name']} (file gone): {code}")
 paths = {pathlib.Path(m["path"]).name for m in have["models"]}
 jobs = []
 for f, name in candidates():

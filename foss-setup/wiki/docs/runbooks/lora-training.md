@@ -24,17 +24,34 @@ Hermes and InvokeAI can't reach a model until the job ends, the same as during a
 **When it finishes,** everything comes back on its own. The finished LoRA is at
 `C:\llm\ai-toolkit\output\<job>\<job>.safetensors`.
 
-Rough guide on the 3090 Ti: Z-Image LoRAs at 512 px run at a few seconds per step after a
-2–3 minute model load. Qwen-Image training is possible but tight on 24 GB (3-bit quantization
-plus an accuracy-recovery adapter), and Qwen **Edit** LoRAs need about 32 GB, so they don't fit.
-The Z-Image base (`Tongyi-MAI/Z-Image-Turbo`, 33 GB) and the adapter are pre-downloaded.
+**Measured on the 3090 Ti** (2026-12-18 acceptance run: Z-Image Turbo preset, 512 px, rank 16):
+
+- **Model load:** about 1 min once cached, about 2 min cold.
+- **Speed:** 1.4 s per step.
+- **Total for 300 steps:** 7.6 min of training mode.
+
+**300 steps is a smoke test, not a LoRA.** The test LoRA was clearly applied (at weight 4 it reshaped the
+image) but had not learned the subject yet.
+
+- **Subject:** plan on 1500–3000 steps, about 35–70 min with the AI lanes off.
+- **Captions:** use a trigger word in every caption.
+- **Memory:** leave *Cache Text Embeddings* **off**. With it on, the Qwen3 text encoder runs next to the
+  quantized model and runs out of the 24 GB card.
+
+Qwen-Image training is possible but tight on 24 GB (3-bit quantization plus an accuracy-recovery
+adapter). Qwen **Edit** LoRAs need about 32 GB, so they don't fit. The Z-Image base
+(`Tongyi-MAI/Z-Image-Turbo`, 33 GB) and the adapter are pre-downloaded.
+
+**Deleting a job in ai-toolkit deletes its output folder, including the LoRA.** Copy the
+`.safetensors` somewhere first if you want to keep it. InvokeAI drops the dead entry at its next start.
 
 ## Use it in InvokeAI
 
 Open InvokeAI. Every time it starts, it registers each finished LoRA in
 `C:\llm\ai-toolkit\output\` as **"<job> (my LoRA)"**. Step checkpoints (`…_000000500`) are
 skipped. In Generate, pick **Z-Image Turbo NSFW v2**, add your LoRA, and use your trigger
-word in the prompt.
+word in the prompt. InvokeAI identifies ai-toolkit's LoRAs as `z-image` / `lycoris` and applies
+them (verified). Start at weight 1.0 and raise it if the effect is weak.
 
 To use a LoRA from elsewhere (Civitai, Hugging Face), use InvokeAI's Model Manager → add by URL
 or file path.

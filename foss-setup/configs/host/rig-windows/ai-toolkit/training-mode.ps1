@@ -1,14 +1,14 @@
-# rig-win-12: training mode — hands the RTX 3090 Ti to an ai-toolkit LoRA training job for its whole
+# rig-win-12: training mode - hands the RTX 3090 Ti to an ai-toolkit LoRA training job for its whole
 # run, then gives it back to the AI lanes. Called by the venv's sitecustomize gate (enter before
 # run.py starts, leave at its exit) and every 2 min by task \rig\rig-training-reconcile.
 #
 #   enter <pid>:  unload every llama-swap lane (InvokeAI's shim lets an in-progress image finish),
 #                 stop llama-swap so nothing reloads mid-run (LiteLLM text calls fail until training
-#                 ends — operator choice, same as gaming mode), pause the retro-cable worker, wait
+#                 ends - operator choice, same as gaming mode), pause the retro-cable worker, wait
 #                 until VRAM is actually free. Non-zero exit = could not free the card (job aborts,
 #                 lanes restored).
 #   leave <pid>:  unless another training job is still running: unpause the worker, start llama-swap
-#                 again — but NOT while a game stream holds gaming mode (gaming-mode leave does it).
+#                 again - but NOT while a game stream holds gaming mode (gaming-mode leave does it).
 #   reconcile:    training mode on but no ai-toolkit run.py alive (crash, kill, reboot) -> leave.
 #
 # Live copy: C:\llm\ai-toolkit-rig\training-mode.ps1. Repo: configs/host/rig-windows/ai-toolkit/.
@@ -67,12 +67,12 @@ function Restore([string]$why) {
     foreach ($i in 1..30) {
         try { Invoke-RestMethod http://127.0.0.1:9292/running -TimeoutSec 2 | Out-Null; $up = $true; break } catch { Start-Sleep 1 }
     }
-    Log "llama-swap: started (answering=$up) — $why"
+    Log "llama-swap: started (answering=$up) - $why"
 }
 
 if ($Mode -eq 'enter') {
     @{ since = (Get-Date).ToString('s'); pid = $JobPid } | ConvertTo-Json | Set-Content $state
-    Log "training job pid $JobPid starting — taking the GPU"
+    Log "training job pid $JobPid starting - taking the GPU"
     LanesOff
     Wsl "docker pause $worker"
     foreach ($i in 1..150) {
@@ -80,7 +80,7 @@ if ($Mode -eq 'enter') {
         if ($used -lt 2500) { Log "GPU free: $used MiB used"; exit 0 }
         Start-Sleep 2
     }
-    Log "GPU still holds $(VramUsedMiB) MiB after 300 s — aborting the job, restoring lanes"
+    Log "GPU still holds $(VramUsedMiB) MiB after 300 s - aborting the job, restoring lanes"
     Restore 'enter failed'
     exit 1
 }
@@ -89,7 +89,7 @@ if ($Mode -eq 'leave') {
     $self = @($JobPid)
     $p = Get-CimInstance Win32_Process -Filter "ProcessId = $JobPid" -ErrorAction SilentlyContinue
     if ($p) { $self += [int]$p.ParentProcessId }   # the venv trampoline that launched it
-    if (TrainingProcs $self) { Log "another training job is still running — staying in training mode"; exit 0 }
+    if (TrainingProcs $self) { Log "another training job is still running - staying in training mode"; exit 0 }
     if (-not (Test-Path $state)) { exit 0 }
     Restore "job pid $JobPid finished"
     exit 0
@@ -97,7 +97,7 @@ if ($Mode -eq 'leave') {
 
 # reconcile (watchdog)
 if ((Test-Path $state) -and -not (TrainingProcs @())) {
-    Log 'training mode on but no ai-toolkit run.py alive (crash/kill/reboot) — restoring'
+    Log 'training mode on but no ai-toolkit run.py alive (crash/kill/reboot) - restoring'
     Restore 'watchdog'
 }
 exit 0

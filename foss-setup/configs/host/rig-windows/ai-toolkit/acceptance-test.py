@@ -133,17 +133,19 @@ files = [("datasetName", DATASET)] + [("files", f"@{p}") for p in sorted(ds.iter
 c, r = curl(f"https://{AITK}/api/datasets/upload", "POST", token=pw, form=files, timeout=300)
 if c != 200:
     die(f"dataset upload {c} {r}")
+# Mirrors the UI's "Z-Image Turbo (w/ Training Adapter)" preset + defaultJobConfig. Do NOT turn on
+# cache_text_embeddings: it runs the Qwen3 encoder next to the quantized transformer and OOMs 24 GB (run 3).
 cfg = {"job": "extension", "config": {"name": JOB, "process": [{
     "type": "diffusion_trainer", "training_folder": r"C:\llm\ai-toolkit\output", "device": "cuda",
     "trigger_word": "tbskowl", "performance_log_every": 10,
     "network": {"type": "lora", "linear": 16, "linear_alpha": 16},
     "save": {"dtype": "bf16", "save_every": STEPS, "max_step_saves_to_keep": 1, "save_format": "diffusers", "push_to_hub": False},
     "datasets": [{"folder_path": rf"C:\llm\ai-toolkit\datasets\{DATASET}", "caption_ext": "txt", "caption_dropout_rate": 0.05,
-                  "resolution": [512], "cache_latents_to_disk": True, "num_repeats": 1}],
+                  "resolution": [512], "cache_latents_to_disk": False, "num_repeats": 1}],
     "train": {"batch_size": 1, "steps": STEPS, "gradient_accumulation": 1, "train_unet": True, "train_text_encoder": False,
               "gradient_checkpointing": True, "noise_scheduler": "flowmatch", "optimizer": "adamw8bit", "lr": 0.0001,
               "timestep_type": "weighted", "dtype": "bf16", "disable_sampling": True, "skip_first_sample": True,
-              "cache_text_embeddings": True, "unload_text_encoder": False},
+              "cache_text_embeddings": False, "unload_text_encoder": False},
     "logging": {"log_every": 1, "use_ui_logger": True},
     "model": {"name_or_path": "Tongyi-MAI/Z-Image-Turbo", "arch": "zimage:turbo", "quantize": True, "qtype": "qfloat8",
               "quantize_te": True, "qtype_te": "qfloat8", "low_vram": True,
@@ -188,7 +190,12 @@ for _ in range(36):
     if want in models:
         break
     time.sleep(5)
-    models = {m["name"]: m for m in curl(f"https://{INV}/api/v2/models/", token=tok)[1]["models"]}
+    c, r = curl(f"https://{INV}/api/v2/models/", token=tok)
+    if c != 200:  # evicted by an LLM/WhisperX request meanwhile (designed hand-off): wake + sign in again
+        log(f"InvokeAI evicted while waiting (http {c}); waking again")
+        tok, models = invoke_session()
+        continue
+    models = {m["name"]: m for m in r["models"]}
 if want not in models:
     die(f"LoRA not auto-registered in InvokeAI (have: {sorted(n for n in models if 'LoRA' in n)})")
 log(f"InvokeAI registered {want!r}: base={models[want]['base']} format={models[want]['format']}")

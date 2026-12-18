@@ -31,6 +31,9 @@ git -C $base fetch --quiet origin
 git -C $base -c advice.detachedHead=false checkout --quiet $commit
 if ($LASTEXITCODE -ne 0) { throw "checkout $commit failed" }
 "ai-toolkit @ $(git -C $base rev-parse --short HEAD)"
+# A fresh clone has no datasets\ or output\; the UI's create-dataset route makes only the leaf
+# folder, so the first "New dataset" 500s without these (found by acceptance-test.py).
+New-Item -ItemType Directory -Force "$base\datasets", "$base\output" | Out-Null
 
 # uv + Python venv
 Fetch "https://github.com/astral-sh/uv/releases/download/$uv/uv-x86_64-pc-windows-msvc.zip" "$rig\downloads\uv-$uv.zip" $uvSha
