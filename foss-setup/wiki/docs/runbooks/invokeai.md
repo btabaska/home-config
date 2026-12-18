@@ -62,9 +62,16 @@ streaming.
 - **Wake page spins past 5 min:** check `C:\llm\invokeai\logs\invokeai.log` and
   `C:\llm\llama\logs\llama-swap.log`. A failed start usually means low RAM: Strata/q4u
   should have been evicted, so check `/running` on :9292.
-- **Images are very slow:** VRAM is spilling into system RAM. Set NVIDIA Control Panel → *CUDA –
-  Sysmem Fallback Policy* to **Prefer No Sysmem Fallback** for
-  `C:\llm\invokeai\.venv\Scripts\python.exe`. InvokeAI's docs require this on Windows.
+- **Images are very slow:** VRAM is spilling into system RAM. The NVIDIA driver profile
+  **"InvokeAI (rig-win-11)"** sets *CUDA – Sysmem Fallback Policy* = **Prefer no sysmem fallback**
+  (setting `0x10ECECC9` = 1) for the venv launcher and both CPython paths.
+  - It is applied headless by `apply-nvidia-profile.ps1`, which runs NVIDIA Profile Inspector
+    v3.0.2.1 (`-silentImport`, read back with `-exportCustomized`).
+  - Re-run that script after a *clean* driver install, which wipes custom profiles.
+  - It applies when a process starts, so restart InvokeAI after re-applying.
+  - Undo: delete that profile in Profile Inspector.
+  - A pre-change backup of every custom profile is in
+    `C:\llm\tools\nvidiaProfileInspector\3.0.2.1\CustomProfiles_2026-12-18_13-39-12.nip`.
 - **Card not handed back:** `POST http://192.168.10.12:9292/api/models/unload/invokeai`, or
   `Stop-ScheduledTask \rig\rig-invokeai` and kill python processes under `C:\llm\invokeai`.
 - **Upgrade:** back up `root\databases` first. InvokeAI's database migrations are one-way.

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-16"?>
+<!-- rig-win-11: NVIDIA driver profile for InvokeAI's interpreters. "CUDA - Sysmem Fallback Policy"
+     (0x10ECECC9 = 283962569) = 1 "Prefer no sysmem fallback": on WDDM, VRAM overflow fails fast and
+     InvokeAI's partial loading handles it, instead of silently spilling to system RAM (very slow).
+     InvokeAI's docs require it on Windows. Applied by apply-nvidia-profile.ps1 (NVIDIA Profile
+     Inspector -silentImport). Live import file: C:\llm\tools\nvidiaProfileInspector\invokeai.nip -->
+<ArrayOfProfile>
+  <Profile>
+    <ProfileName>InvokeAI (rig-win-11)</ProfileName>
+    <Executeables>
+      <string>c:\llm\invokeai\.venv\scripts\python.exe</string>
+      <string>c:\llm\invokeai\python\cpython-3.12-windows-x86_64-none\python.exe</string>
+      <string>c:\llm\invokeai\python\cpython-3.12.16-windows-x86_64-none\python.exe</string>
+    </Executeables>
+    <Settings>
+      <ProfileSetting>
+        <SettingNameInfo>CUDA - Sysmem Fallback Policy</SettingNameInfo>
+        <SettingID>283962569</SettingID>
+        <SettingValue>1</SettingValue>
+        <ValueType>Dword</ValueType>
+      </ProfileSetting>
+    </Settings>
+  </Profile>
+</ArrayOfProfile>
