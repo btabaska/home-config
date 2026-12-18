@@ -4,7 +4,7 @@ Brandon's daily front page (built 2026-12-17, tracker `read-28`). One reading co
 every day (he has NVLD): Top 5 news, Your neighborhood (14620 politics, businesses, meetings), Around
 Rochester (events + movies with director, stars, Rotten Tomatoes, a short description), news by topic,
 Comics (ending with Calvin and Hobbes), what was blocked or hidden, and "What I've learned" (his rules).
-A paper that always fills exactly two pages prints at 07:40.
+A paper of up to 10 pages that never cuts anything prints at 07:40.
 
 ## Daily timeline (America/New_York)
 
@@ -17,7 +17,7 @@ A paper that always fills exactly two pages prints at 07:40.
 | 05:15–09:45 every 15 min | Mac, cron "Today: build edition" | `~/.hermes/scripts/today-build.py` parses the brief, one strata call for topic/score/duplicates (taste: `today-taste.md` + his votes/rules), merges the Rochester file, writes `~/newsbriefs/DATE.json`, pushes it to mini `/opt/stacks/today/data/editions/`. Pings `today-edition-built`. |
 | every 20 min | Mac, cron "Today: learn feedback" | `today-learn.py` turns his free-text notes into rules (one strata call) and POSTs them to `/api/rules` with the vault `today.api_token`. |
 | 07:30 | Mac, cron "Morning brief" (daily since 2026-12-17) | Weather + calendar + tasks brief to his Bot Chat. |
-| 07:40 | Mac, cron "Today: print paper" (interpreter `~/.hermes/venvs/today/bin/python`) | `~/.hermes/scripts/today-paper.py`: always two full pages. Base: QR masthead, the 07:30 brief, the site's feedback-applied top 5, 2 neighborhood items, 2 events, movie title lists, two comics, Calvin and Hobbes last. Shrinks (down to 80%) only if the base overflows; then adds fill one item at a time while it still fits (more neighborhood, events, detailed films, more comics, one-line More headlines right after the top 5 so they fill page 1). Long weekday briefs leave little fill room; weekends get lots. Prints black-only on `Brother_HL_L3210CW_series`. PDFs in `~/newsbriefs/paper/`. Pings `today-paper-printed`. |
+| 07:40 | Mac, cron "Today: print paper" (interpreter `~/.hermes/venvs/today/bin/python`) | `~/.hermes/scripts/today-paper.py`: up to 10 pages (his ask 2026-12-18, was exactly 2). Prints everything at 100%: QR masthead, the 07:30 brief, the site's feedback-applied top 5, 24 one-line More headlines, every neighborhood item, every listed event + high-scoring later ones, every film with runtime/director/cast/Rotten Tomatoes/short description, every printable comic, Calvin and Hobbes last. Typically ~6 pages. Only if that passes 10 pages does it fall back to the old base set (shrinking to 80% if needed) plus one-item-at-a-time fill. Prints black-only on `Brother_HL_L3210CW_series`. PDFs in `~/newsbriefs/paper/`. Pings `today-paper-printed`. |
 
 The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), behind Caddy
 `today.{$DOMAIN}`, LAN/tailnet only on purpose: text typed into the page reaches the bot's prompt.
