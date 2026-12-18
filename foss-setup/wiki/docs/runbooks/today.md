@@ -90,6 +90,7 @@ still build and print; Paperboy owns the rules and explains the paper in chat.
 
 | Time | Job | Writes | Guard |
 |------|-----|--------|-------|
+| 02:00 | Homelab: nightly report (homelab profile, his call) | Bot Chat | read-only fleet probes (≤5 min); shares no files with the paper chain |
 | 03:30 | Hermes config snapshot | hermes-config repo | reads only |
 | 04:00 | Plex arrivals | Bot Chat | — |
 | 04:05 | Naturalist: daily note (naturalist profile, `profiles/naturalist/scripts/naturalist-daily.py`) | `~/newsbriefs/nature/DATE.json` | tmp + rename |
