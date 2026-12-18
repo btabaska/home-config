@@ -193,7 +193,7 @@ def view(day, con):
     order += sorted([s for s in live if s not in order], key=lambda s: (-s.get('score', 5), s['id']))
     top, per = [], {}
     for s in order:
-        if s.get('topic') in ('Satire',) + NOT_NEWS or per.get(s.get('topic'), 0) >= 2:
+        if s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or per.get(s.get('topic'), 0) >= 2:  # ran = already ran this week
             continue
         top.append(s)
         per[s.get('topic')] = per.get(s.get('topic'), 0) + 1
