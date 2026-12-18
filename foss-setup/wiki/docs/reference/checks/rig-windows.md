@@ -81,7 +81,7 @@ bash /opt/verification/bin/rig-win-q4u-e2e.sh
 
 ## `rig-win-whisperx-e2e`
 
-rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via llama-swap
+rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via llama-swap, spells Kaelyn
 
 - **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-09` · **enabled:** True
 - **expects:** `^RIGWIN_WHISPERX_OK `

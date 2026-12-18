@@ -110,10 +110,11 @@ checks:
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
   # WhisperX speech-to-text lane (rig-win-09, 2026-12-11): what Hermes' audio-tools skill calls.
-  # Two-voice sample -> llama-swap `whisperx` -> WSL docker lane; both sentences + 2 speakers.
+  # Two-voice sample -> llama-swap `whisperx` -> WSL docker lane; all sentences, "Kaelyn" spelled
+  # right (2026-12-18 household-name fix), + 2 speakers.
   - id: rig-win-whisperx-e2e
     tier: daily
-    name: "rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via llama-swap"
+    name: "rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via llama-swap, spells Kaelyn"
     host: mini
     rig_mode: windows
     skip_while_streaming: true

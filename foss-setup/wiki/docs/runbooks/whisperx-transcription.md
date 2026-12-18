@@ -33,6 +33,12 @@ iCloud Drive/Transcripts/<date> <title>/transcript.{md,txt,srt,json}
 - **Repair pass:** after word alignment, gaps longer than 6 s and known hallucination lines ("thanks
   for watching", "welcome back to my channel", an echo of the prompt) are re-transcribed sequentially. The result is de-duplicated
   against the neighbouring lines by time overlap and by words.
+- **Household names** (2026-12-18): Whisper wrote Brandon's wife Kaelyn ("Kay-lynn") as "Kaylin" in
+  Pocket memos, and as "Kalen" when nothing came before the name. `SPELLINGS` in `server.py` rewrites
+  those sound-alikes (Kaylin, Kailyn, Kaelin, Kalen, …) to "Kaelyn" in segment and word text for every
+  caller. "Caitlin" is a real, different name, so it is never rewritten. A faster-whisper `hotwords`
+  bias was tried and dropped: over room noise it produced "Kalen" plus an echoed phrase in the repair
+  pass, where the unbiased model said "Kaylin" cleanly. To add a name, extend `SPELLINGS` and redeploy.
 - **Speaker labels** come from pyannote (`speaker-diarization-community-1` via WhisperX 3.8.6), using the HF token
   in `/opt/whisperx/.env`. The transcript says Speaker 1, 2, …; Hermes renames them with `audiotool.py rename`
   when the hosts introduce themselves.
@@ -81,8 +87,8 @@ the new code. A Dockerfile change needs `docker build -t whisperx-api:local /opt
 ## Monitoring
 
 - `rig-win-whisperx-e2e` (daily, `rig_mode: windows`): `bin/rig-win-whisperx-e2e.sh` posts
-  `assets/whisperx-probe.ogg` (two macOS voices, 9.7 s) through llama-swap and requires both sentences
-  plus two distinct speakers. If the lane was cold, the probe unloads it afterwards.
+  `assets/whisperx-probe.ogg` (two macOS voices, 11.9 s) through llama-swap and requires every sentence,
+  the name spelled "Kaelyn" (Samantha says "Tell Kaylin dinner is ready"), and two distinct speakers. If the lane was cold, the probe unloads it afterwards.
 - `rig-win-gateway`: llama-swap must list `whisperx`.
 - `containers-manifest-rig-windows` ignores `whisperx-lane`, which only exists while it's in use.
 

@@ -7,7 +7,8 @@ POST /v1/audio/transcriptions  (multipart, OpenAI-shaped)
   file             audio/video file (anything ffmpeg reads)
   model            whisperx (llama-swap routes on it)
   language         ISO code, or omit to auto-detect
-  prompt           names/terms to bias spelling (Whisper initial_prompt)
+  prompt           names/terms to bias spelling (Whisper initial_prompt); SPELLINGS below
+                   always applies on top
   response_format  verbose_json (default) | json | text | srt | vtt
   diarize          true → pyannote speaker labels (SPEAKER_00 …)
   min_speakers / max_speakers / num_speakers   diarization hints
@@ -49,6 +50,12 @@ HALLUCINATION = re.compile(
     r"we'll be right back|i'll see you (in the )?next (time|video)|please subscribe.*|"
     r"subtitles by .*|\.+|you)\s*[.!]?\s*$"
     r"|welcome (back )?to my channel|(like and )?subscribe to (my|the|our) channel", re.I)
+# Household names Whisper can't spell from sound alone, rewritten in every transcript: Brandon's
+# wife Kaelyn ("Kay-lynn") came out "Kaylin" in Pocket memos (2026-12-17), and "Kalen" with no
+# context before it. A faster-whisper `hotwords` bias was tried and dropped (2026-12-18): over room
+# noise it gave "Kalen" plus an echoed phrase in the repair pass, where the unbiased model said
+# "Kaylin" cleanly.
+SPELLINGS = [(re.compile(r"\b(Kaylin|Kaylyn|Kaylynn|Kailyn|Kailynn|Kaelin|Kaelynn|Caelyn|Cailyn|Kalen|Kaylen|Kailen|Kaelen)\b", re.I), "Kaelyn")]
 
 app = FastAPI()
 lock = threading.Lock()
@@ -127,6 +134,12 @@ def repair(audio, segments, lang, prompt):
                 continue
             added.append({"start": st, "end": en, "text": t})
     return kept, added, len(windows)
+
+
+def spell(t):
+    for pat, name in SPELLINGS:
+        t = pat.sub(name, t)
+    return t
 
 
 def ts(sec, sep):
@@ -225,9 +238,10 @@ def transcribe(file: UploadFile = File(...), model: str = Form("whisperx"),
         gc.collect()
         torch.cuda.empty_cache()
     for s in segs:
-        s["text"] = s["text"].strip()
+        s["text"] = spell(s["text"].strip())
         s["start"], s["end"] = round(float(s["start"]), 3), round(float(s["end"]), 3)
         for w in s.get("words", []):  # numpy floats / NaN-free for JSON
+            w["word"] = spell(w["word"])
             for k in ("start", "end", "score"):
                 if k in w:
                     w[k] = round(float(w[k]), 3)

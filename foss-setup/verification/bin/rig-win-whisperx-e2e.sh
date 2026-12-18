@@ -2,8 +2,9 @@
 # rig-win-09: consumer-end probe of the WhisperX speech-to-text lane in the rig's WINDOWS mode, the
 # path Hermes' audio-tools skill takes: multipart POST -> native llama-swap :9292 `whisperx` -> WSL
 # docker whisperx-lane (large-v3 + wav2vec2 align + pyannote diarization) -> transcript JSON.
-# The sample (assets/whisperx-probe.ogg, 9.7 s) is two macOS voices: Samantha says the fox
-# sentence, Daniel answers. Pass = both sentences heard AND two distinct speakers labelled.
+# The sample (assets/whisperx-probe.ogg, 11.9 s) is two macOS voices: Samantha says "Tell Kaylin
+# dinner is ready" and the fox sentence, Daniel answers. Pass = all sentences heard, the name
+# spelled "Kaelyn" (server.py HOTWORDS/SPELLINGS), AND two distinct speakers labelled.
 # The lane evicts strata/q4u while it runs (group "big"); if whisperx was not loaded before, it is
 # unloaded afterwards so the card goes straight back instead of waiting out the 120 s ttl.
 # Prints exactly one RIGWIN_WHISPERX_OK|RIGWIN_WHISPERX_BAD line.
@@ -36,6 +37,8 @@ missing = [p for p in ("quick brown fox", "lazy dog", "probe passed") if p not i
 segs = d.get("segments") or []
 if missing:
     sys.exit("missing %s in %r" % (missing, t[:160]))
+if "Kaelyn" not in d.get("text", ""):
+    sys.exit("name not spelled Kaelyn in %r" % d.get("text", "")[:160])
 if len(d.get("speakers") or []) != 2 or segs[0].get("speaker") == segs[-1].get("speaker"):
     sys.exit("diarization speakers=%s first=%s last=%s" % (d.get("speakers"), segs[0].get("speaker"), segs[-1].get("speaker")))
 ' 2>/tmp/whisperx-e2e.err || bad "secs=$dt $(tail -c 300 /tmp/whisperx-e2e.err) resp=$(echo "$resp" | tr -d '\n' | tail -c 160)"
