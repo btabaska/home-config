@@ -42,10 +42,10 @@ The full home `*arr` acquisition stack, running as the `media-automation` Compos
 | `radarr` | `${DOCKER_ROOT:-/volume1/docker}/radarr/config:/config` |
 | `radarr` | `${MOVIES_LIBRARY:-/volume2/movies}:/movies` |
 | `radarr` | `{'type': 'bind', 'source': '${SEEDBOX_MOUNT:-/volume1/mounts/seedbox-files}', 'target': '/seedbox'}` |
-| `sonarr-livetv` | `/volume3/fast/docker/sonarr-livetv/config:/config` |
+| `sonarr-livetv` | `${DOCKER_ROOT:-/volume1/docker}/sonarr-livetv/config:/config` |
 | `sonarr-livetv` | `${LIVETV_SOURCES:-/volume1/LiveTV/sources}/tv:/tv` |
 | `sonarr-livetv` | `{'type': 'bind', 'source': '${SEEDBOX_MOUNT:-/volume1/mounts/seedbox-files}', 'target': '/seedbox'}` |
-| `radarr-livetv` | `/volume3/fast/docker/radarr-livetv/config:/config` |
+| `radarr-livetv` | `${DOCKER_ROOT:-/volume1/docker}/radarr-livetv/config:/config` |
 | `radarr-livetv` | `${LIVETV_SOURCES:-/volume1/LiveTV/sources}/movies:/movies` |
 | `radarr-livetv` | `{'type': 'bind', 'source': '${SEEDBOX_MOUNT:-/volume1/mounts/seedbox-files}', 'target': '/seedbox'}` |
 | `lidarr` | `${DOCKER_ROOT:-/volume1/docker}/lidarr/config:/config` |
