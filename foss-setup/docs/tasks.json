@@ -15738,6 +15738,30 @@
   "verify": "rig-win-stream-serverinfo + rig-win-moondeck-buddy green; MoonDeck launch on the Deck starts the game on the host and Exit game closes it; AI-lane checks skipped (not failed) while a stream runs"
  },
  {
+  "id": "rig-win-11",
+  "title": "InvokeAI 7 on the rig (Windows mode) at invoke.tabaska.us: beginner image gen + prompt editing, GPU handed back via a llama-swap lifecycle lane",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-07"
+  ],
+  "estimate": "5 hr",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "operator go on the open decisions in docs/invokeai-plan.md",
+  "summary": "Operator request 2026-12-18; scoped in docs/invokeai-plan.md. InvokeAI 7 native Windows (C:\\llm\\invokeai, task \\rig\\rig-invokeai on demand, :9090 firewalled to the mini). MEASURED with llama-swap v280: an open websocket through /upstream pins the lane past its ttl AND blocks every other lane in the exclusive group until it closes, so Caddy proxies the UI directly and llama-swap owns only the lifecycle (lane invokeai in group big, invoke-shim.ps1 load/unload, ttl 0, unload waits <=180 s for an in-progress image then kills the process tree); a 502 wake page calls /upstream/invokeai to start it. Models (24 GB): Qwen-Image-2512 + Edit-2511 Q6_K, fp8 Qwen2.5-VL encoder, Lightning 8-step LoRAs; uncensored = Z-Image Turbo NSFW v2 GGUF + MCNL NSFW edit LoRA. LoRA training (ai-toolkit) is a separate later task.",
+  "steps": [
+   "Install InvokeAI 7 + invokeai.yaml + NVIDIA sysmem-fallback policy; admin to vault",
+   "Install models; measure VRAM + s/image",
+   "invoke-shim.ps1 + task + llama-swap lane; test eviction mid-generation",
+   "Firewall, Caddy vhost + wake page, Homepage tile, catalog row; gaming-mode.ps1",
+   "Checks (rig_mode windows, skip_while_streaming) + runbook + coverage + wiki"
+  ],
+  "verify": "invoke.tabaska.us wakes InvokeAI and generates + edits an image; a q4u request hands the card back (InvokeAI stopped, VRAM free); streaming stops InvokeAI"
+ },
+ {
   "id": "rig-win-06",
   "title": "Rig dual-boot follow-ups (operator decisions)",
   "host": "rig",
