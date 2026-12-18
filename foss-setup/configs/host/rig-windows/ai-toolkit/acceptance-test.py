@@ -21,9 +21,11 @@ import yaml
 
 OUT = pathlib.Path(sys.argv[1]); OUT.mkdir(parents=True, exist_ok=True)
 STEPS = int(sys.argv[sys.argv.index("--steps") + 1]) if "--steps" in sys.argv else 300
+LONG = STEPS >= 1000  # a real run: UI-default rank 32, checkpoint + in-trainer sample every 1000 steps
+RANK, EVERY = (32, 1000) if LONG else (16, STEPS)
 V = yaml.safe_load(open(pathlib.Path(__file__).resolve().parents[4] / ".handoff-secrets.yaml"))
 INV, AITK, SWAP = "invoke.tabaska.us", "lora.tabaska.us", "http://192.168.10.12:9292"
-JOB = "tbskowl_acceptance_v1"
+JOB = "tbskowl_acceptance_v1" if "--steps" not in sys.argv else f"tbskowl_{int(sys.argv[sys.argv.index('--steps') + 1])}"
 DATASET = "tbskowl_acceptance"
 T0 = time.time()
 
@@ -118,7 +120,9 @@ tok, models = invoke_session()
 ds = OUT / "dataset"; ds.mkdir(exist_ok=True)
 for i, scene in enumerate(SCENES):
     (ds / f"owl_{i:02d}.png").write_bytes(zimage(tok, models, f"photo of {SUBJECT}, {scene}", 9100 + i, 768))
-    (ds / f"owl_{i:02d}.txt").write_text(f"photo of tbskowl, a teal ceramic owl figurine, {scene}")
+    # Trigger + scene ONLY. Describing the look in the caption ("a teal ceramic owl") lets the
+    # descriptive words take credit and the trigger learns ~nothing (3000-step run, step 1000).
+    (ds / f"owl_{i:02d}.txt").write_text(f"photo of tbskowl, {scene}")
 log(f"dataset: {len(SCENES)} images")
 # baseline BEFORE training: the trigger word alone means nothing to the base model
 (OUT / "before_lora.png").write_bytes(zimage(tok, models, "photo of tbskowl on a red velvet cushion", 4242, 768))
@@ -138,19 +142,19 @@ if c != 200:
 cfg = {"job": "extension", "config": {"name": JOB, "process": [{
     "type": "diffusion_trainer", "training_folder": r"C:\llm\ai-toolkit\output", "device": "cuda",
     "trigger_word": "tbskowl", "performance_log_every": 10,
-    "network": {"type": "lora", "linear": 16, "linear_alpha": 16},
-    "save": {"dtype": "bf16", "save_every": STEPS, "max_step_saves_to_keep": 1, "save_format": "diffusers", "push_to_hub": False},
+    "network": {"type": "lora", "linear": RANK, "linear_alpha": RANK},
+    "save": {"dtype": "bf16", "save_every": EVERY, "max_step_saves_to_keep": 3, "save_format": "diffusers", "push_to_hub": False},
     "datasets": [{"folder_path": rf"C:\llm\ai-toolkit\datasets\{DATASET}", "caption_ext": "txt", "caption_dropout_rate": 0.05,
                   "resolution": [512], "cache_latents_to_disk": False, "num_repeats": 1}],
     "train": {"batch_size": 1, "steps": STEPS, "gradient_accumulation": 1, "train_unet": True, "train_text_encoder": False,
               "gradient_checkpointing": True, "noise_scheduler": "flowmatch", "optimizer": "adamw8bit", "lr": 0.0001,
-              "timestep_type": "weighted", "dtype": "bf16", "disable_sampling": True, "skip_first_sample": True,
+              "timestep_type": "weighted", "dtype": "bf16", "disable_sampling": not LONG, "skip_first_sample": True,
               "cache_text_embeddings": False, "unload_text_encoder": False},
     "logging": {"log_every": 1, "use_ui_logger": True},
     "model": {"name_or_path": "Tongyi-MAI/Z-Image-Turbo", "arch": "zimage:turbo", "quantize": True, "qtype": "qfloat8",
               "quantize_te": True, "qtype_te": "qfloat8", "low_vram": True,
               "assistant_lora_path": "ostris/zimage_turbo_training_adapter/zimage_turbo_training_adapter_v2.safetensors"},
-    "sample": {"sampler": "flowmatch", "sample_every": STEPS, "width": 512, "height": 512, "samples": [{"prompt": "tbskowl"}],
+    "sample": {"sampler": "flowmatch", "sample_every": EVERY, "width": 512, "height": 512, "samples": [{"prompt": "photo of tbskowl on a red velvet cushion", "seed": 4242}],
                "guidance_scale": 1, "sample_steps": 9}}]}, "meta": {"name": JOB, "version": "1.0"}}
 c, job = curl(f"https://{AITK}/api/jobs", "POST", {"name": JOB, "gpu_ids": "0", "job_config": cfg}, pw)
 if c != 200:

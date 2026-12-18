@@ -10,7 +10,12 @@
    `ai_toolkit.ui_password`.
 2. **Datasets → New dataset.** Upload 15–40 images of your subject or style.
    - Give each image a caption: a `.txt` file with the same name, or type it in the UI.
-   - Put a made-up trigger word in each caption, e.g. `photo of tbskowl, a teal ceramic owl…`.
+   - **Caption with a made-up trigger word plus the scene only**, e.g. `photo of tbskowl, on a
+     wooden desk by a window`. **Do not describe the subject itself** ("a teal ceramic owl…").
+     Training then credits those words for the look, and the trigger learns almost nothing.
+     Measured 2026-12-18: with descriptive captions, step 1000 was still the base model's brown
+     owl. With trigger + scene captions, step 1000 was already the teal ceramic owl.
+   - Describe only what should stay changeable (background, lighting, pose).
 3. **New Job → Model: "Z-Image Turbo (w/ Training Adapter)".** Its preset fills in fp8
    quantization, low-VRAM mode and ostris's training adapter.
    - Pick your dataset and set your trigger word.
@@ -29,6 +34,10 @@ Hermes and InvokeAI can't reach a model until the job ends, the same as during a
 - **Model load:** about 1 min once cached, about 2 min cold.
 - **Speed:** 1.4 s per step.
 - **Total for 300 steps:** 7.6 min of training mode.
+
+**3000 steps, end to end (2026-12-18):** 10 images, trigger + scene captions, rank 32, 512 px, 1.4 s/step,
+about 73 min of training mode. In InvokeAI at weight 1.0, the same prompt and seed went from a realistic
+brown owl (no LoRA) to the trained teal ceramic owl (with the LoRA).
 
 **300 steps is a smoke test, not a LoRA.** The test LoRA was clearly applied (at weight 4 it reshaped the
 image) but had not learned the subject yet.
