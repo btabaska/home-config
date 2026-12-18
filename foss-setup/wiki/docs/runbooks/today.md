@@ -52,3 +52,26 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 - **A rule hides too much.** Remove it in "What I've learned" on the page (it stays in the DB, inactive).
 - **Restart the site.** `ssh mini 'cd /opt/stacks/today && docker compose restart today'`. Feedback lives in
   `/opt/stacks/today/data/feedback/feedback.db` (dir owned 65534; `.env` must stay owned by btabaska).
+
+## Paperboy (editor bot, 2026-12-18)
+
+Hermes profile `paperboy` (passive, reply-only, no cron; same hardening as the 2026-12-17 roster plus denies on
+`rules.yaml`, `ran.json`, the inbox, `--apply`, the site's `/api/*` write routes and printing). The morning scripts
+still build and print; Paperboy owns the rules and explains the paper in chat.
+
+- **Rules:** `~/newsbriefs/paperboy/rules.yaml` via `~/.hermes/scripts/paper_rules.py` (defaults = behavior before
+  Paperboy; bad values fall back to the default; every save keeps the old file in `rules-history/` for undo).
+  Keys: `max_pages`, `color`, `repeat_days`, `more_headlines`, `comics`, `movie_details` (first_time/always/never),
+  `skip_sections`, `desks`. Read by `today-build.py` (repeat window, desks) and `today-paper.py`.
+- **Tool:** `profiles/paperboy/skills/paperboy-editor/scripts/paperboy.py` — reads: `today`, `why`, `week`,
+  `rules`, `desks`, `schema`; writes (dry run unless `--apply`): `set`, `undo`, `desk`, `note`, `rule-off`.
+  Writes run only through `confirm_gate.py` verbs `paper-rule`, `paper-undo`, `desk-setting`, `site-note`,
+  `site-rule-off` after his yes in Paperboy's chat.
+- **Site API (bearer `today.api_token`):** `POST /api/note {"text"}` (same as the page's note box; the 20-min learn
+  job turns it into a rule) and `POST /api/ruleoff {"rule": N}`.
+- **Reporter desks:** any overnight bot writes `~/newsbriefs/inbox/<desk>/YYYY-MM-DD.json`
+  (`{"desk", "built_at", "items": [{"title", "summary", "url", "score" 1-10, "when"?, "kind"?}]}`, schema in
+  `paper_rules.py`). `today-build.py merge_desks` makes each desk its own topic on the site (after the news topics,
+  late reports re-merge) and the paper prints its best `desks.<name>.max` (default 5) items in its own section.
+  Desk stories carry `no_top` and stay out of the top 5 unless rules set `top: true`.
+- **Evals:** cases B1-B5 in `~/.hermes/scripts/bot-evals/run_evals.py`.

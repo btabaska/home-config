@@ -12,6 +12,7 @@ because he has NVLD: linear text, no grids, same shape every day. No scripts: pl
 
 Routes: GET / /d/DATE /archive /healthz /api/feedback /api/edition/DATE /comics/DATE/FILE
         POST /act (browser forms; same-origin only)   POST /api/rules (Mac; bearer token)
+        POST /api/note {"text"} and /api/ruleoff {"rule"} (the Paperboy bot, after his yes in chat; bearer token)
 Everything from the feeds and from feedback is escaped. Form posts from other sites are refused
 (free text here ends up in the bot's prompt).
 """
@@ -193,7 +194,7 @@ def view(day, con):
     order += sorted([s for s in live if s not in order], key=lambda s: (-s.get('score', 5), s['id']))
     top, per = [], {}
     for s in order:
-        if s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or per.get(s.get('topic'), 0) >= 2:  # ran = already ran this week
+        if s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or s.get('no_top') or per.get(s.get('topic'), 0) >= 2:  # ran = already ran this week; no_top = a reporter desk
             continue
         top.append(s)
         per[s.get('topic')] = per.get(s.get('topic'), 0) + 1
@@ -648,11 +649,16 @@ class H(BaseHTTPRequestHandler):
                 with opendb() as con:
                     back = act(con, f)
                 return self.send(303, '', location=back)
-            if path == '/api/rules':
+            if path in ('/api/rules', '/api/note', '/api/ruleoff'):
                 if not TOKEN or self.headers.get('Authorization') != 'Bearer ' + TOKEN:
                     return self.send(401, '{"ok": false}', 'application/json')
+                body = json.loads(self.body())
                 with opendb() as con:
-                    apply_rules(con, json.loads(self.body()))
+                    if path == '/api/rules':
+                        apply_rules(con, body)
+                    else:  # the same as the page's note box and "Stop using this rule" button
+                        act(con, {'action': 'note', 'text': str(body.get('text', ''))} if path == '/api/note'
+                            else {'action': 'ruleoff', 'rule': int(body['rule'])})
                 return self.send(200, '{"ok": true}', 'application/json')
             return self.send(404, page('Not found', '<p>Nothing here.</p>'))
         except (KeyError, ValueError) as e:
