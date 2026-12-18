@@ -15,7 +15,7 @@ Windows-only extras (2026-12-08):
 - **`q4u`** — Qwen4-35B-A3B Uncensored (tanarchy's edit of ISTA's GSQ-RCO IQ3_XXS) on llama.cpp,
   262144 context, MTP (~125 tok/s), vision. Its own model name in LiteLLM and llama-swap; asking
   for `q4u` unloads Strata and vice versa (~14 s swap). `rig-win-07`.
-- **[otaku](https://otaku.tabaska.us)** — roleplay/story frontend with long-term memory, writing
+- **otaku** (RETIRED 2026-12-18 — container stopped, data kept) — roleplay/story frontend with long-term memory, writing
   with `q4u` through its Generic provider pointed at llama-swap (`generic/q4u`). Its own password
   (vault `otaku.web_password`) gates it. `rig-win-08`.
 - **Game streaming to the Steam Deck** — Vibepollo + MoonDeck, headless (virtual display, desk monitor
@@ -31,7 +31,7 @@ rebuild steps and every file: `foss-setup/configs/host/rig-windows/README.md`.
 ## How it fits together
 
 ```
-LAN / mini Caddy (llm.tabaska.us, otaku.tabaska.us) / Hermes / journaling / station manager
+LAN / mini Caddy (llm.tabaska.us) / Hermes / journaling / station manager
    │
    ▼  192.168.10.12  (WSL2 mirrored networking: WSL listeners are on the Windows IP)
  ┌─ WSL2 Ubuntu 24.04 (docker-ce, systemd) ─────────────────────────────────┐
@@ -114,7 +114,7 @@ Windows-mode checks (`checks.d/rig-windows.yaml`):
   stream runs (`skip_while_streaming`, see [Game streaming](rig-windows-streaming.md#monitoring)).
 - `rig-win-q4u-e2e` (daily) — a real text and image completion on `q4u` with otaku's key
   (`bin/rig-win-q4u-e2e.sh`); unloads afterwards if it was cold.
-- `otaku-e2e` — signs in through otaku.tabaska.us and asks otaku what it sees: its Generic
+- `otaku-e2e` (disabled — otaku retired 2026-12-18) — signed in through otaku.tabaska.us and asks otaku what it sees: its Generic
   provider lists `q4u`, the writing model is `generic/q4u`, and the window is 262144
   (`bin/otaku-e2e.sh`, read-only).
 - `rig-win-whisperx-e2e` (daily) — a two-voice sample through llama-swap's `whisperx` lane comes back

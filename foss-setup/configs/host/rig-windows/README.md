@@ -13,7 +13,7 @@ from the rig:
 | llama-swap `:9292` | **native Windows** (task `\rig\rig-llama-swap`), lanes `strata` + `q4u`, one at a time | `llama-swap` container |
 | **q4u** — Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS (rig-win-07) | llama.cpp b13083 `llama-server.exe`, 262144 ctx, MTP, vision | — (Windows only) |
 | retro-cable transcoding | WSL2 docker, same `ops/rig/compose.yml`, NVENC via CDI | same compose on the host |
-| **otaku** RP/story frontend (rig-win-08) | WSL2 docker (`/opt/otaku`), :9600, otaku.tabaska.us, writes with `q4u` via llama-swap | — (Windows only) |
+| **otaku** RP/story frontend (rig-win-08) — RETIRED 2026-12-18, stopped | WSL2 docker (`/opt/otaku`), :9600, writes with `q4u` via llama-swap | — (Windows only) |
 | **whisperx** speech-to-text (rig-win-09) | llama-swap lane → WSL2 docker `whisperx-lane` (`/opt/whisperx`), Whisper large-v3 + pyannote, for Hermes' audio-tools skill — runbook `runbooks/whisperx-transcription.md` | — (Windows only) |
 | **game streaming** to the Steam Deck (rig-win-10) | Vibepollo 2.18.9 (service `ApolloService`) + MoonDeck Buddy (task `\rig\rig-moondeck-buddy`); headless virtual display, handheld 1280×800@90 / TV 4K60, AI lanes stopped while a stream runs — runbook `runbooks/rig-windows-streaming.md` | Apollo (AUR) + dummy plug |
 

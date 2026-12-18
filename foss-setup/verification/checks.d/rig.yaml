@@ -133,7 +133,7 @@ checks:
     severity: warn
     task_id: ai-01
     runbook: wiki/docs/runbooks/rig-host-stability.md
-    enabled: true
+    enabled: false   # RETIRED 2026-12-18
 
   # Consumer-path guard: marinara.tabaska.us MUST stay auth-gated at Caddy. A
   # Caddyfile regression that dropped basic_auth would leave the LLM-wired chat
@@ -147,7 +147,7 @@ checks:
     severity: warn
     task_id: ai-01
     runbook: wiki/docs/runbooks/rig-host-stability.md
-    enabled: true
+    enabled: false   # RETIRED 2026-12-18
 
   # ai-01 consumer-end (2026-07-18): marinara's connections are rows in its
   # encrypted SQLite volume — every liveness probe stays green with all of them
@@ -162,7 +162,7 @@ checks:
     severity: warn
     task_id: ai-01
     runbook: wiki/docs/runbooks/rig-host-stability.md
-    enabled: true
+    enabled: false   # RETIRED 2026-12-18
 
   # Same class for lumiverse, but its API needs a BetterAuth session (and sign-in
   # is rate-limited 8/5min + lockout — unfit for an hourly probe), so this reads

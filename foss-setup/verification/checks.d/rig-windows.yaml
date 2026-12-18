@@ -137,6 +137,7 @@ checks:
     severity: warn
     task_id: rig-win-08
     runbook: wiki/docs/runbooks/rig-windows-mode.md
+    enabled: false   # RETIRED 2026-12-18
 
   - id: containers-manifest-rig-windows
     name: "rig Windows mode: WSL containers match coverage manifest"

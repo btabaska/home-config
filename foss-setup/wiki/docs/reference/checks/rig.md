@@ -94,7 +94,7 @@ curl -s -o /dev/null -m 8 -w '%{http_code}' http://cachyos.tailb31641.ts.net:300
 
 marinara-engine creative/RP frontend answers on rig:3002
 
-- **host:** `url` · **severity:** `warn` · **guards task:** `ai-01` · **enabled:** True
+- **host:** `url` · **severity:** `warn` · **guards task:** `ai-01` · **enabled:** False
 - **expects:** `^200$`
 
 ```bash
@@ -105,7 +105,7 @@ curl -s -o /dev/null -m 8 -w '%{http_code}' http://cachyos.tailb31641.ts.net:300
 
 marinara.tabaska.us is auth-gated at Caddy (401 without credentials)
 
-- **host:** `url` · **severity:** `warn` · **guards task:** `ai-01` · **enabled:** True
+- **host:** `url` · **severity:** `warn` · **guards task:** `ai-01` · **enabled:** False
 - **expects:** `^401$`
 
 ```bash
@@ -116,7 +116,7 @@ curl -s -o /dev/null -m 8 -w '%{http_code}' --resolve marinara.tabaska.us:443:12
 
 marinara in-app connections present (LiteLLM Creative + 3 ComfyUI image conns)
 
-- **host:** `url` · **severity:** `warn` · **guards task:** `ai-01` · **enabled:** True
+- **host:** `url` · **severity:** `warn` · **guards task:** `ai-01` · **enabled:** False
 - **expects:** `(?s)(?=.*LiteLLM Creative)(?=.*https://llm\.tabaska\.us/v1)(?=.*Anime Image)(?=.*Z-Image Turbo)(?=.*Flux\.2 Klein)(?=.*http://comfyui-arbiter:8189)`
 
 ```bash

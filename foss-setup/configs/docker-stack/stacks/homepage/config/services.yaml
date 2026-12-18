@@ -136,6 +136,11 @@
         siteMonitor: http://192.168.10.2:8081
 
 - Life Apps:
+    - Today:
+        icon: mdi-newspaper-variant
+        href: https://today.tabaska.us
+        description: Daily front page
+        siteMonitor: http://today:8080
     - Immich:
         icon: immich.png
         href: https://immich.tabaska.us
@@ -282,21 +287,6 @@
           url: http://romm:8080
           fields: [platforms, totalRoms, saves, states]
 - AI:
-    - Principal AI Engineer Track:
-        icon: mdi-robot-account
-        href: https://principal-ai.tabaska.us
-        description: Field guide (Aug 2026)
-        target: _blank
-    - Marinara:
-        icon: mdi-pasta
-        href: https://marinara.tabaska.us
-        description: Creative/RP chat + game engine (Caddy Basic Auth)
-        siteMonitor: http://192.168.10.12:3002
-    - otaku:
-        icon: mdi-book-open-page-variant
-        href: https://otaku.tabaska.us
-        description: Roleplay/story writing with memory (q4u · rig Windows mode)
-        siteMonitor: http://192.168.10.12:9600
     - n8n:
         icon: n8n.png
         href: https://n8n.tabaska.us

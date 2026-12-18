@@ -287,26 +287,11 @@ alfred.{$DOMAIN} {
 
 # Unsloth Studio — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:8210
 
-# otaku — roleplay / creative-writing frontend with long-term memory (rig Windows mode, WSL
-# docker :9600, enclavum/otaku built from its tag; rig-win-08, 2026-12-08). Writes with q4u
-# (Qwen4-35B-A3B Uncensored) through llama-swap on the rig. otaku's own password
-# (vault otaku.web_password) gates it; LAN/tailnet posture. Down while the rig is in CachyOS.
-otaku.{$DOMAIN} {
-	import local_tls
-	reverse_proxy {$RIG_IP}:9600
-}
+# otaku — RETIRED 2026-12-18 (vhost removed; WSL container stopped, data kept at rig-win /opt/otaku/data;
+# revive: `docker compose up -d` in /opt/otaku + restore this block, the tile and otaku-e2e).
 
-# Marinara-Engine — creative/RP chat (rig, on-demand; ghcr pasta-devs/marinara-engine,
-# ALPHA). Its own Basic Auth is void behind Docker userland-proxy (the app only sees a
-# trusted private/Docker IP), so Caddy is the auth gate here (user+bcrypt hash in .env).
-# Same 3-model LiteLLM virtual-key restriction. Added 2026-07-18.
-marinara.{$DOMAIN} {
-	import local_tls
-	basic_auth {
-		{$MARINARA_BASICAUTH_USER} {$MARINARA_BASICAUTH_HASH}
-	}
-	reverse_proxy {$RIG_IP}:3002
-}
+# Marinara-Engine — RETIRED 2026-12-18 (vhost + basic_auth gate removed; container on rig CachyOS to be
+# stopped at next CachyOS boot — its own auth is void, so it must not run without this gate).
 
 # Apollo game-stream host UI (rig, 24/7 — HTTPS on :47990). Sunshine fork.
 apollo.{$DOMAIN}, sunshine.{$DOMAIN} {
@@ -530,14 +515,7 @@ retro-guide.{$DOMAIN} {
 	file_server
 }
 
-# Static: Principal AI Engineer Track — self-contained HTML field guide served from
-# /opt/stacks/caddy/site/principal-ai-engineer-track (the ./site bind mount -> /srv/static).
-# Linked from the Homepage "AI" group. No upstream; file_server only.
-principal-ai.{$DOMAIN} {
-	import local_tls
-	root * /srv/static/principal-ai-engineer-track
-	file_server
-}
+# principal-ai — RETIRED 2026-12-18 (vhost removed; files kept at /opt/stacks/caddy/site/principal-ai-engineer-track).
 
 # RomM — retro ROM library (retro-02); app on the mini, ROMs on the NAS games share
 romm.{$DOMAIN} {

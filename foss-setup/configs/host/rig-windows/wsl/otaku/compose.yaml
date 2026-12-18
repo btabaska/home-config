@@ -2,7 +2,7 @@
 # long-term memory and background agents, on the rig's WSL2 docker (Windows mode only).
 # Live: /opt/otaku/ in WSL (this file + .env 0600 + src/ = a checkout of the release tag +
 # data/ = otaku's home: configs, SQLite stories + daily backups, pictures, logs).
-# Public: https://otaku.tabaska.us (mini Caddy -> 192.168.10.12:9600, LAN/tailnet posture).
+# RETIRED 2026-12-18: container stopped, vhost removed (was https://otaku.tabaska.us -> :9600).
 # Model: `q4u` (Qwen4-35B-A3B Uncensored) through otaku's Generic provider pointed at llama-swap
 # (data/configs/providers.toml [generic] url = http://127.0.0.1:9292/v1 → writing generic/q4u).
 # Not LiteLLM: its /v1/models has no context length, so otaku fell back to an 8192-token window.

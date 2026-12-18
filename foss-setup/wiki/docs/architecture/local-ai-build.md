@@ -90,7 +90,7 @@ overridden to 0.7 here for creative/RP.
 **Two creative/RP web frontends ride LiteLLM for these models** (added
 2026-07-18): **Lumiverse** (`ghcr.io/prolix-oc/lumiverse`, pinned by digest;
 rig `:3001`, LAN-only) and **Marinara-Engine**
-(`ghcr.io/pasta-devs/marinara-engine:1.5.0`, alpha; `marinara.tabaska.us` → rig
+(`ghcr.io/pasta-devs/marinara-engine:1.5.0`, alpha; RETIRED 2026-12-18; was `marinara.tabaska.us` → rig
 `:3002`), both in the same `local-ai-tooling/docker` compose. Neither has a
 server-side model allowlist, so each is pointed (via an **in-app** Custom
 OpenAI-compatible connection — `http://litellm:4000/v1`) at a **per-app LiteLLM

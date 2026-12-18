@@ -367,9 +367,9 @@ services:
     category: AI & Gaming
     host: rig
     port: 3002
-    url: https://marinara.tabaska.us
+    url: null
     on_demand: false
-    notes: Creative/RP chat + game engine (pasta-devs/marinara-engine 1.5.0 image, ALPHA/AGPL). Rides LiteLLM via an in-app connection (same 3-model virtual key). Auth-gated at the mini Caddy (basic_auth, user `marinara`) because its own IP-based auth is void behind docker userland-proxy. Added 2026-07-18. Rig runs 24/7.
+    notes: RETIRED 2026-12-18 — Caddy vhost + basic_auth gate removed, Homepage tile removed, checks disabled; container on rig CachyOS to be stopped at next CachyOS boot (its own auth is void). Creative/RP chat + game engine (pasta-devs/marinara-engine 1.5.0 image, ALPHA/AGPL). Rides LiteLLM via an in-app connection (same 3-model virtual key). Auth-gated at the mini Caddy (basic_auth, user `marinara`) because its own IP-based auth is void behind docker userland-proxy. Added 2026-07-18. Rig runs 24/7.
   - name: llama-swap
     category: AI & Gaming
     host: rig
@@ -680,9 +680,9 @@ services:
     category: Wiki & Docs
     host: mini
     port: null
-    url: https://principal-ai.tabaska.us
+    url: null
     on_demand: false
-    notes: Static file_server site (Caddy, /opt/stacks/caddy/site/principal-ai-engineer-track) — the principal-AI-engineer track content, linked from the Homepage AI group. Catalog row added fix-97 for catalog-vhost-parity (the vhost shipped without one).
+    notes: RETIRED 2026-12-18 — vhost + Homepage tile removed; files kept on disk. Static file_server site (Caddy, /opt/stacks/caddy/site/principal-ai-engineer-track) — the principal-AI-engineer track content, linked from the Homepage AI group. Catalog row added fix-97 for catalog-vhost-parity (the vhost shipped without one).
 
   # --- Private -----------------------------------------------------------------
   - name: stash

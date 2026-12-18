@@ -94,7 +94,7 @@ bash /opt/verification/bin/rig-win-whisperx-e2e.sh
 
 otaku: signs in via otaku.tabaska.us; Generic provider (llama-swap) lists q4u; writing generic/q4u with its 262144 window
 
-- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-08` · **enabled:** True
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-08` · **enabled:** False
 - **expects:** `^OTAKU_OK `
 
 ```bash
