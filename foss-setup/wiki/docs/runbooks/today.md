@@ -75,3 +75,13 @@ still build and print; Paperboy owns the rules and explains the paper in chat.
   late reports re-merge) and the paper prints its best `desks.<name>.max` (default 5) items in its own section.
   Desk stories carry `no_top` and stay out of the top 5 unless rules set `top: true`.
 - **Evals:** cases B1-B5 in `~/.hermes/scripts/bot-evals/run_evals.py`.
+
+### Hardening from the 2026-12-18 full re-run (monitor findings)
+- Your day reads the calendar through the signed `~/.hermes/apps/eventkit-today.app` (holds the Calendar TCC grant
+  under cron), falling back to the eventkit venv python.
+- `today-build.py` takes `~/newsbriefs/.today-build.lock` (a cron build and a forced build once both pushed); the
+  build cron now runs `*/15 5-11` so a late Blog Updates still gets an edition.
+- Same-day reruns: Rochester keeps today's own neighborhood picks, comics may re-pick today's strips (`src` field),
+  comic files are named `<series>-<hash>` (a rerun never overwrites a live image), `ran.json` reprints merge.
+- Paper: desk items never double as More headlines; a film at both theaters is one entry with both; "Opening
+  soon" prints before the film details; bad `rules.yaml` content falls back to defaults.
