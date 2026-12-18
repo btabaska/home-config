@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 14 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 17 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -154,6 +154,39 @@ InvokeAI: wakes via invoke.tabaska.us, signs in, makes a 512px Z-Image image, ha
 
 ```bash
 python3 /opt/verification/bin/invokeai-e2e.py
+```
+
+## `rig-win-aitk-vhost`
+
+ai-toolkit: lora.tabaska.us serves the UI and its API refuses unauthenticated calls
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-12` · **enabled:** True
+- **expects:** `^AITK_VHOST_OK `
+
+```bash
+python3 /opt/verification/bin/aitk-check.py vhost
+```
+
+## `rig-win-aitk-api`
+
+ai-toolkit: signed in through lora.tabaska.us, the jobs API answers
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-12` · **enabled:** True
+- **expects:** `^AITK_API_OK `
+
+```bash
+python3 /opt/verification/bin/aitk-check.py api
+```
+
+## `rig-win-training-mode-consistent`
+
+training mode: llama-swap is only down while an ai-toolkit job is actually running
+
+- **host:** `mini` · **severity:** `crit` · **guards task:** `rig-win-12` · **enabled:** True
+- **expects:** `^TRAINING_MODE_OK `
+
+```bash
+python3 /opt/verification/bin/aitk-check.py consistent
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

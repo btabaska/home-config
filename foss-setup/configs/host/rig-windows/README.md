@@ -13,6 +13,7 @@ from the rig:
 | llama-swap `:9292` | **native Windows** (task `\rig\rig-llama-swap`), lanes `strata` + `q4u`, one at a time | `llama-swap` container |
 | **q4u** — Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS (rig-win-07) | llama.cpp b13083 `llama-server.exe`, 262144 ctx, MTP, vision | — (Windows only) |
 | retro-cable transcoding | WSL2 docker, same `ops/rig/compose.yml`, NVENC via CDI | same compose on the host |
+| **ai-toolkit** LoRA trainer (rig-win-12) | native, `C:\llm\ai-toolkit` @ e811eda + `C:\llm\ai-toolkit-rig` (task `\rig\rig-ai-toolkit`, :8675 → mini Caddy only), lora.tabaska.us; a training run = training mode (llama-swap off; sitecustomize gate + `\rig\rig-training-reconcile` watchdog); runbook `runbooks/lora-training.md` | — (Windows only) |
 | **InvokeAI 7** image generation + editing (rig-win-11) | native, `C:\llm\invokeai` (task `\rig\rig-invokeai`, :9090 → mini Caddy only), invoke.tabaska.us; llama-swap lane `invokeai` owns start/stop; runbook `runbooks/invokeai.md` | — (Windows only) |
 | **otaku** RP/story frontend (rig-win-08) — RETIRED 2026-12-18, stopped | WSL2 docker (`/opt/otaku`), :9600, writes with `q4u` via llama-swap | — (Windows only) |
 | **whisperx** speech-to-text (rig-win-09) | llama-swap lane → WSL2 docker `whisperx-lane` (`/opt/whisperx`), Whisper large-v3 + pyannote, for Hermes' audio-tools skill — runbook `runbooks/whisperx-transcription.md` | — (Windows only) |

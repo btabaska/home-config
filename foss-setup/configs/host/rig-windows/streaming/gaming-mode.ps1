@@ -53,13 +53,19 @@ try {
         @{ since = (Get-Date).ToString('s'); app = "$env:SUNSHINE_APP_NAME"; client = "$env:SUNSHINE_CLIENT_NAME" } |
             ConvertTo-Json | Set-Content $state
     } else {
-        Wsl "docker unpause $worker"
-        Start-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-llama-swap' -ErrorAction SilentlyContinue
-        $up = $false
-        foreach ($i in 1..30) {
-            try { Invoke-RestMethod http://127.0.0.1:9292/running -TimeoutSec 2 | Out-Null; $up = $true; break } catch { Start-Sleep 1 }
+        # rig-win-12: an ai-toolkit training run owns the card — its training-mode leave restarts
+        # llama-swap and unpauses the worker when it ends.
+        if (Test-Path 'C:\llm\ai-toolkit-rig\state\training.json') {
+            Log 'training mode active: leaving llama-swap + worker to training-mode leave'
+        } else {
+            Wsl "docker unpause $worker"
+            Start-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-llama-swap' -ErrorAction SilentlyContinue
+            $up = $false
+            foreach ($i in 1..30) {
+                try { Invoke-RestMethod http://127.0.0.1:9292/running -TimeoutSec 2 | Out-Null; $up = $true; break } catch { Start-Sleep 1 }
+            }
+            Log "llama-swap: started (answering=$up)"
         }
-        Log "llama-swap: started (answering=$up)"
         Remove-Item $state -ErrorAction SilentlyContinue
         Log 'stream ended'
     }

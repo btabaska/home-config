@@ -15762,6 +15762,30 @@
   "verify": "invoke.tabaska.us wakes InvokeAI and generates + edits an image; a q4u request hands the card back (InvokeAI stopped, VRAM free); streaming stops InvokeAI"
  },
  {
+  "id": "rig-win-12",
+  "title": "LoRA training on the rig (Windows mode): ai-toolkit at lora.tabaska.us, training mode owns the GPU, trained LoRAs auto-register in InvokeAI",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-11"
+  ],
+  "estimate": "5 hr",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "acceptance run needs ~15 min of AI-lane downtime (operator window)",
+  "summary": "Operator request 2026-12-18. ostris ai-toolkit pinned e811eda (manual install, not the auto-updating Manager): C:\\llm\\ai-toolkit (.venv uv 0.13.11 + CPython 3.12 + torch 2.13.0 cu130; UI Node v26.14.0, npm ci) + rig glue C:\\llm\\ai-toolkit-rig. UI task \\rig\\rig-ai-toolkit :8675 (firewall: mini only) at lora.tabaska.us, password AI_TOOLKIT_AUTH (vault ai_toolkit.ui_password). Training mode: a sitecustomize gate in the venv runs training-mode.ps1 enter before run.py (llama-swap lanes unloaded, llama-swap + InvokeAI stopped, worker paused, VRAM verified free; abort if not), leave at exit, watchdog \\rig\\rig-training-reconcile every 2 min; gaming mode and training mode never restart llama-swap under each other. Trained LoRAs (output\\<job>\\<job>.safetensors, step checkpoints skipped) auto-register in InvokeAI at its next start (register-models.py --wait-for-api from invokeai-serve.ps1). Z-Image Turbo base + training adapter pre-fetched (31 GB). Checks rig-win-aitk-vhost / -aitk-api / -training-mode-consistent (crit). Runbook runbooks/lora-training.md.",
+  "steps": [
+   "Pinned install (code, venv, Node UI) + tasks + firewall",
+   "sitecustomize gate + training-mode.ps1 + watchdog; gaming-mode coordination",
+   "Caddy lora vhost, Homepage tile, catalog, checks",
+   "InvokeAI auto-registration of trained LoRAs",
+   "Acceptance: acceptance-test.py (dataset -> train -> training mode -> InvokeAI uses the LoRA)"
+  ],
+  "verify": "acceptance-test.py prints ACCEPT_OK; llama-swap down only during the run; the LoRA appears in InvokeAI as '<job> (my LoRA)' and changes the image"
+ },
+ {
   "id": "rig-win-06",
   "title": "Rig dual-boot follow-ups (operator decisions)",
   "host": "rig",

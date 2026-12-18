@@ -312,6 +312,15 @@ invoke.{$DOMAIN} {
 	}
 }
 
+# ai-toolkit — LoRA trainer web UI (rig Windows mode, rig-win-12, 2026-12-18), :8675 firewalled to this
+# host. The UI itself uses no GPU; a training run puts the rig in "training mode" (llama-swap + InvokeAI
+# off until it ends — sitecustomize gate + watchdog on the rig). Its own password (AI_TOOLKIT_AUTH,
+# vault ai_toolkit.ui_password) gates it; LAN/tailnet only. Finished LoRAs auto-register in InvokeAI.
+lora.{$DOMAIN} {
+	import local_tls
+	reverse_proxy {$RIG_IP}:8675
+}
+
 # Marinara-Engine — RETIRED 2026-12-18 (vhost + basic_auth gate removed; container on rig CachyOS to be
 # stopped at next CachyOS boot — its own auth is void, so it must not run without this gate).
 

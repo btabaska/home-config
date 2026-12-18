@@ -2,7 +2,7 @@
 
 **The single todo list for this project.** Generated from `foss-setup/docs/tasks.json` (task definitions) + `foss-setup/docs/progress.json` (status) by `foss-setup/scripts/docs/gen-todo.py`. The wiki is the browsable mirror + the reference source of truth: <https://wiki.tabaska.us/roadmap/>. Re-run the generator after any change.
 
-**337/441 done** · **70 open** · **19 deferred** · 15 retired.
+**337/442 done** · **71 open** · **19 deferred** · 15 retired.
 
 ---
 
@@ -64,6 +64,7 @@
 - [ ] **`fix-83`** rig btrfs data-checksum corruption incrementing on single-device root NVMe (leading edge of the fix-20 RO-cascade) _(est 1-3 hrs)_ — ⛔ gate: disruptive — 4-7AM window + operator approval
 - [ ] **`fix-91`** NAS Saturday backup-window IO contention cascade (fix-55 regression) _(est 1-3 hrs)_ — ⛔ gate: disruptive — 4-7AM window + operator approval
 - [ ] **`rig-win-06`** Rig dual-boot follow-ups (operator decisions) _(est varies)_
+- [ ] **`rig-win-12`** LoRA training on the rig (Windows mode): ai-toolkit at lora.tabaska.us, training mode owns the GPU, trained LoRAs auto-register in InvokeAI _(est 5 hr)_ — ⛔ gate: acceptance run needs ~15 min of AI-lane downtime (operator window)
 
 ### photos
 - [ ] **`fix-71`** Kaelyn Immich onboarding — enable phone photo backup for the 2nd household user _(est <1 hr)_

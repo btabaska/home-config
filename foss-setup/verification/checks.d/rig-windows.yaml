@@ -209,3 +209,37 @@ checks:
     severity: warn
     task_id: rig-win-11
     runbook: wiki/docs/runbooks/invokeai.md
+
+  # rig-win-12: ai-toolkit LoRA trainer at lora.tabaska.us (runbooks/lora-training.md). A training run
+  # puts the rig in training mode (llama-swap stopped on purpose); the consistency check is the
+  # tripwire for training mode stuck ON with no job running — that would be a silent AI outage.
+  - id: rig-win-aitk-vhost
+    name: "ai-toolkit: lora.tabaska.us serves the UI and its API refuses unauthenticated calls"
+    host: mini
+    rig_mode: windows
+    cmd: python3 /opt/verification/bin/aitk-check.py vhost
+    expect: '^AITK_VHOST_OK '
+    severity: warn
+    task_id: rig-win-12
+    runbook: wiki/docs/runbooks/lora-training.md
+
+  - id: rig-win-aitk-api
+    name: "ai-toolkit: signed in through lora.tabaska.us, the jobs API answers"
+    host: mini
+    rig_mode: windows
+    cmd: python3 /opt/verification/bin/aitk-check.py api
+    expect: '^AITK_API_OK '
+    severity: warn
+    task_id: rig-win-12
+    runbook: wiki/docs/runbooks/lora-training.md
+
+  - id: rig-win-training-mode-consistent
+    name: "training mode: llama-swap is only down while an ai-toolkit job is actually running"
+    host: mini
+    rig_mode: windows
+    skip_while_streaming: true
+    cmd: python3 /opt/verification/bin/aitk-check.py consistent
+    expect: '^TRAINING_MODE_OK '
+    severity: crit
+    task_id: rig-win-12
+    runbook: wiki/docs/runbooks/lora-training.md

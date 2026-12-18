@@ -1,11 +1,16 @@
-"""rig-win-11: register the fetch-models.ps1 files with InvokeAI, in place (no copy), and create the
-admin account on a fresh install (the first account becomes admin — do it before anyone else can).
-Idempotent. Run on the rig while InvokeAI is up:
-    C:\\llm\\invokeai\\.venv\\Scripts\\python.exe -I C:\\llm\\invokeai\\register-models.py
+"""rig-win-11/12: register model files with InvokeAI, in place (no copy), and create the admin account on
+a fresh install (the first account becomes admin — do it before anyone else can). Idempotent.
+Sources: the fetch-models.ps1 files (verified .ok only) AND every finished LoRA trained in ai-toolkit
+(C:\\llm\\ai-toolkit\\output\\<job>\\<job>.safetensors; the _000000500-style step checkpoints are
+skipped), named "<job> (my LoRA)". invokeai-serve.ps1 runs it in the background at every InvokeAI start
+(--wait-for-api), so a LoRA trained at lora.tabaska.us shows up in InvokeAI the next time it opens.
+    C:\\llm\\invokeai\\.venv\\Scripts\\python.exe -I C:\\llm\\invokeai\\register-models.py [--wait-for-api 600]
 Creds: C:\\llm\\invokeai\\secrets\\admin.json (vault invokeai.*).
 """
 import json
 import pathlib
+import re
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -13,6 +18,8 @@ import urllib.request
 
 API = "http://127.0.0.1:9090/api"
 SRC = pathlib.Path(r"C:\llm\invokeai\models-src")
+TRAINED = pathlib.Path(r"C:\llm\ai-toolkit\output")
+STEP_CKPT = re.compile(r"_\d{6,}$")
 CREDS = json.loads(pathlib.Path(r"C:\llm\invokeai\secrets\admin.json").read_text(encoding="utf-8-sig"))
 NAMES = {
     "qwen-image-2512-Q6_K.gguf": "Qwen Image 2512 (Q6_K)",
@@ -39,6 +46,25 @@ def call(method, path, body=None, token=None, query=None):
             return r.status, json.loads(r.read() or b"null")
     except urllib.error.HTTPError as e:
         return e.code, (e.read() or b"")[:400].decode(errors="replace")
+    except (urllib.error.URLError, ConnectionError, TimeoutError) as e:  # not up yet (--wait-for-api)
+        return 0, str(e)
+
+
+if "--wait-for-api" in sys.argv:
+    deadline = time.time() + float(sys.argv[sys.argv.index("--wait-for-api") + 1])
+    while time.time() < deadline and call("GET", "/v1/app/version")[0] != 200:
+        time.sleep(5)
+
+
+def candidates():
+    for f in sorted(SRC.rglob("*")):
+        if f.is_file() and f.suffix != ".ok" and f.with_name(f.name + ".ok").exists():
+            yield f, NAMES.get(f.name, f.stem)
+    if TRAINED.is_dir():
+        for job in sorted(p for p in TRAINED.iterdir() if p.is_dir()):
+            for f in sorted(job.glob("*.safetensors")):
+                if not STEP_CKPT.search(f.stem):
+                    yield f, f"{f.stem} (my LoRA)"
 
 
 _, status = call("GET", "/v1/auth/status")
@@ -52,13 +78,11 @@ tok = r["token"]
 _, have = call("GET", "/v2/models/", token=tok)
 paths = {pathlib.Path(m["path"]).name for m in have["models"]}
 jobs = []
-for f in sorted(SRC.rglob("*")):
-    if not f.is_file() or f.suffix == ".ok" or not f.with_name(f.name + ".ok").exists():
-        continue
+for f, name in candidates():
     if f.name in paths:
         print(f"skip  {f.name} (registered)")
         continue
-    code, job = call("POST", "/v2/models/install", {"name": NAMES.get(f.name, f.stem)}, tok,
+    code, job = call("POST", "/v2/models/install", {"name": name}, tok,
                      {"source": str(f), "inplace": "true"})
     print(f"install {f.name}: {code}" + ("" if code == 201 else f" {job}"))
     if code == 201:

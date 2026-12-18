@@ -275,6 +275,11 @@
         icon: invoke-ai.png
         href: https://invoke.tabaska.us
         description: Make + edit images (rig, Windows mode; pauses chat models while open)
+    - LoRA Trainer:
+        icon: mdi-school
+        href: https://lora.tabaska.us
+        description: Train your own LoRAs for InvokeAI (rig, Windows mode; pauses AI models while training)
+        siteMonitor: http://192.168.10.12:8675
     - n8n:
         icon: n8n.png
         href: https://n8n.tabaska.us

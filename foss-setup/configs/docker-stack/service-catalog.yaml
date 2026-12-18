@@ -488,6 +488,13 @@ services:
     url: https://invoke.tabaska.us
     on_demand: true
     notes: "InvokeAI 7 image generation + prompt editing (rig-win-11, 2026-12-18) — rig WINDOWS mode only, native (C:\\llm\\invokeai, task \\rig\\rig-invokeai). llama-swap lane 'invokeai' in group big owns the lifecycle (woken by the vhost's wake page, evicted by any LLM request); Caddy proxies the UI direct to :9090 because an open websocket through llama-swap pins the lane (docs/invokeai-plan.md). Models: Qwen-Image 2512 + Edit 2511 Q6_K, Lightning 8-step LoRAs, Z-Image Turbo NSFW v2, MCNL NSFW edit LoRA. Multi-user login (admin = vault invokeai.*)."
+  - name: ai-toolkit
+    category: AI & Gaming
+    host: rig
+    port: 8675
+    url: https://lora.tabaska.us
+    on_demand: false
+    notes: "ostris ai-toolkit LoRA trainer + web UI (rig-win-12, 2026-12-18) — rig WINDOWS mode only, native (C:\\llm\\ai-toolkit @ e811eda, task \\rig\\rig-ai-toolkit). A training run enters training mode (sitecustomize gate before run.py: llama-swap lanes unloaded + llama-swap stopped + worker paused; watchdog \\rig\\rig-training-reconcile restores). Finished LoRAs auto-register in InvokeAI at its next start. UI password = vault ai_toolkit.ui_password."
   - name: apollo
     category: AI & Gaming
     host: rig
