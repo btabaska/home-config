@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 11 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 14 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -121,6 +121,39 @@ retro-cable rig worker: progress.json at the LiveTV root updated within 8 h
 
 ```bash
 f=/mnt/nas-livetv/progress.json; m=$(stat -c %Y "$f" 2>/dev/null || echo 0); age=$(( $(date +%s) - m )); [ "$age" -lt 28800 ] && echo "WORKER_PROGRESS_OK age=${age}s" || echo "WORKER_PROGRESS_STALE age=${age}s"
+```
+
+## `rig-win-invokeai-vhost`
+
+InvokeAI: invoke.tabaska.us serves the wake page or the app (never wakes it)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-11` · **enabled:** True
+- **expects:** `^(Starting InvokeAI|<title>Invoke)`
+
+```bash
+curl -sk -m 10 --resolve invoke.tabaska.us:443:127.0.0.1 https://invoke.tabaska.us/ | grep -oE 'Starting InvokeAI|<title>Invoke[^<]*' | head -1
+```
+
+## `rig-win-invokeai-lane`
+
+InvokeAI: llama-swap on the rig defines the invokeai lane
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-11` · **enabled:** True
+- **expects:** `^LANE_OK$`
+
+```bash
+curl -s -m 10 http://192.168.10.12:9292/v1/models | python3 -c "import json,sys; print('LANE_OK' if any(m.get('id')=='invokeai' for m in json.load(sys.stdin)['data']) else 'LANE_MISSING')"
+```
+
+## `rig-win-invokeai-e2e`
+
+InvokeAI: wakes via invoke.tabaska.us, signs in, makes a 512px Z-Image image, hands the card back
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-11` · **enabled:** True
+- **expects:** `^INVOKEAI_E2E_(OK|SKIP_GPU_BUSY)`
+
+```bash
+python3 /opt/verification/bin/invokeai-e2e.py
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

@@ -290,6 +290,28 @@ alfred.{$DOMAIN} {
 # otaku — RETIRED 2026-12-18 (vhost removed; WSL container stopped, data kept at rig-win /opt/otaku/data;
 # revive: `docker compose up -d` in /opt/otaku + restore this block, the tile and otaku-e2e).
 
+# InvokeAI 7 — image generation + prompt editing (rig Windows mode, rig-win-11, 2026-12-18).
+# The UI is proxied STRAIGHT to InvokeAI (:9090, firewalled to this host); llama-swap only starts/
+# stops it, because an open websocket through llama-swap pins the lane and blocks every other lane
+# (docs/invokeai-plan.md). While it is stopped the 502 serves the wake page, whose script calls
+# /__wake -> llama-swap /upstream/invokeai (evicts the loaded LLM lane, starts InvokeAI). InvokeAI's
+# own multi-user login gates it; LAN/tailnet only. Down in CachyOS mode and during game streams.
+invoke.{$DOMAIN} {
+	import local_tls
+	handle /__wake {
+		rewrite * /upstream/invokeai/api/v1/app/version
+		reverse_proxy {$RIG_IP}:9292
+	}
+	handle {
+		reverse_proxy {$RIG_IP}:9090
+	}
+	handle_errors 502 503 504 {
+		root * /srv/static/invoke-wake
+		rewrite * /index.html
+		file_server
+	}
+}
+
 # Marinara-Engine — RETIRED 2026-12-18 (vhost + basic_auth gate removed; container on rig CachyOS to be
 # stopped at next CachyOS boot — its own auth is void, so it must not run without this gate).
 

@@ -481,6 +481,13 @@ services:
     ui: false
     on_demand: false
     notes: Headless-browser MCP tool server (lai-11, local-ai-tooling compose) — microsoft/playwright-mcp v0.0.79 tag@digest pinned, headless chromium only, --isolated (no persistent profile), Host-allowlist gated (entries are host:port; a bare hostname 403s). Streamable-HTTP at :8931/mcp. 24 tools; consumers = OWUI native MCP (8 browse/interact tools) + opencode (full set). LAN-only, no vhost, no auth — never expose (it browses as this host). Check image-browser-mcp.
+  - name: invokeai
+    category: AI & Gaming
+    host: rig
+    port: 9090
+    url: https://invoke.tabaska.us
+    on_demand: true
+    notes: "InvokeAI 7 image generation + prompt editing (rig-win-11, 2026-12-18) — rig WINDOWS mode only, native (C:\\llm\\invokeai, task \\rig\\rig-invokeai). llama-swap lane 'invokeai' in group big owns the lifecycle (woken by the vhost's wake page, evicted by any LLM request); Caddy proxies the UI direct to :9090 because an open websocket through llama-swap pins the lane (docs/invokeai-plan.md). Models: Qwen-Image 2512 + Edit 2511 Q6_K, Lightning 8-step LoRAs, Z-Image Turbo NSFW v2, MCNL NSFW edit LoRA. Multi-user login (admin = vault invokeai.*)."
   - name: apollo
     category: AI & Gaming
     host: rig

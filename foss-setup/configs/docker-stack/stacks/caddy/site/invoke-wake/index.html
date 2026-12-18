@@ -1,0 +1,80 @@
+<!doctype html>
+<!-- rig-win-11: served by the mini Caddy for invoke.tabaska.us whenever InvokeAI is not running
+     (handle_errors 502/503). Opening it starts InvokeAI through llama-swap (/__wake), which pauses
+     the chat models on the rig while it runs. Only the script below calls /__wake, so link
+     previews and monitors that just fetch this page never wake anything. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starting InvokeAI</title>
+<style>
+  :root { --bg: #f6f5f2; --fg: #1d1d1f; --muted: #6b6b70; --accent: #3b5bdb; --bad: #c92a2a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #151517; --fg: #ececf0; --muted: #9a9aa2; --accent: #7c95f2; --bad: #ff8787; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg);
+         color: var(--fg); font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 16px; }
+  main { max-width: 30rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 .5rem; }
+  p { margin: .4rem 0; }
+  .muted { color: var(--muted); font-size: .95rem; }
+  .bar { height: 4px; background: color-mix(in srgb, var(--accent) 20%, transparent); border-radius: 2px;
+         overflow: hidden; margin: 1rem 0; }
+  .bar::after { content: ""; display: block; height: 100%; width: 30%; background: var(--accent);
+                animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .bad { color: var(--bad); }
+  button { font: inherit; padding: .5rem 1rem; border-radius: 8px; border: 1px solid var(--muted);
+           background: transparent; color: var(--fg); cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Starting InvokeAI…</h1>
+  <p id="status">Waking the image generator on the rig. This usually takes under a minute.</p>
+  <div class="bar" id="bar"></div>
+  <p class="muted">While InvokeAI is running, the chat models on the rig are paused. They come back
+    automatically the next time something asks for them.</p>
+  <p class="muted" id="elapsed"></p>
+  <p><button id="retry" hidden>Try again</button></p>
+</main>
+<script>
+  const status = document.getElementById('status'), elapsed = document.getElementById('elapsed');
+  const retry = document.getElementById('retry'), bar = document.getElementById('bar');
+  const t0 = Date.now();
+  let done = false;
+
+  async function up() {
+    try {
+      const r = await fetch('/api/v1/app/version', { cache: 'no-store' });
+      return r.ok && (r.headers.get('content-type') || '').includes('json');
+    } catch { return false; }
+  }
+
+  function fail(msg) {
+    done = true; bar.hidden = true; retry.hidden = false;
+    document.getElementById('title').textContent = 'InvokeAI did not start';
+    status.innerHTML = '<span class="bad">' + msg + '</span>';
+  }
+
+  async function wake() {
+    if (await up()) { location.reload(); return; }
+    // Long call: llama-swap hands the card over (waits for any in-flight chat reply), then starts InvokeAI.
+    fetch('/__wake', { cache: 'no-store' }).then(r => {
+      if (!r.ok && !done) fail('The rig answered ' + r.status + '. If a game stream is running, the image generator is off until it ends.');
+    }).catch(() => {});
+    while (!done) {
+      await new Promise(r => setTimeout(r, 3000));
+      const s = Math.round((Date.now() - t0) / 1000);
+      elapsed.textContent = s + ' s';
+      if (await up()) { done = true; status.textContent = 'Ready. Opening…'; location.reload(); return; }
+      if (s > 300) fail('Still not up after 5 minutes. The rig may be in Linux mode or asleep.');
+    }
+  }
+  retry.onclick = () => location.reload();
+  wake();
+</script>
+</body>
+</html>

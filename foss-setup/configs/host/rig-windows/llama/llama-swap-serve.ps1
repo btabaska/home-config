@@ -7,7 +7,12 @@ Get-CimInstance Win32_Process -Filter "Name = 'llama-server.exe'" |
     Where-Object { $_.ExecutablePath -like 'C:\llm\llama\*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
-    Where-Object { $_.CommandLine -like '*strata-shim.ps1 load*' } |
+    Where-Object { $_.CommandLine -like '*strata-shim.ps1 load*' -or $_.CommandLine -like '*invoke-shim.ps1 load*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+# ...and InvokeAI (rig-win-11), which runs from its own task \rig\rig-invokeai.
+Stop-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-invokeai' -ErrorAction SilentlyContinue
+Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'invokeai-web.exe'" |
+    Where-Object { $_.ExecutablePath -like 'C:\llm\invokeai\*' } |
     ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 # ...and the whisperx lane's WSL container, which outlives its wsl.exe parent.
 wsl.exe -d Ubuntu -u root -- /opt/whisperx/lane.sh stop

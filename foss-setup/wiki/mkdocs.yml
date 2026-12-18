@@ -177,6 +177,7 @@ nav:
       - Transcription & audio clips (WhisperX lane / Hermes audio-tools / Pocket + podcasts): runbooks/whisperx-transcription.md
       - Pocket recorder inbox (local-only BLE/USB import / rig transcription / Pocket Inbox bot): runbooks/pocket-inbox.md
       - Game streaming to the Steam Deck (Vibepollo + MoonDeck / headless / gaming mode): runbooks/rig-windows-streaming.md
+      - InvokeAI image generation + editing (invoke.tabaska.us / llama-swap lifecycle lane / wake page): runbooks/invokeai.md
       - Alfred (personal-assistant PWA / Hermes API server / Mac launchd): runbooks/alfred.md
       - Retro Cable (tv.home LAN vhost / own-repo deploy / checks): runbooks/retro-cable.md
       - today.tabaska.us (daily front page / feedback rules / printed paper / Rochester bot): runbooks/today.md

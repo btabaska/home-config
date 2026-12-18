@@ -1,7 +1,29 @@
 # InvokeAI 7 on the rig (Windows mode) — plan (`rig-win-11`)
 
-Scoped 2026-12-18. Not built. Beginner-friendly image generation + prompt editing at
-`invoke.tabaska.us`, sharing the 3090 Ti with the LLM lanes through llama-swap.
+Scoped and **built 2026-12-18**. Operator decisions:
+
+- Opening the site may evict the loaded LLM lane.
+- The NSFW models are installed from the start.
+- Hostname is `invoke.tabaska.us`.
+- The InvokeAI 7 age risk is accepted.
+
+Beginner-friendly image generation + prompt editing at `invoke.tabaska.us`, sharing the 3090 Ti
+with the LLM lanes through llama-swap. Operating guide: `wiki/docs/runbooks/invokeai.md`.
+
+**Measured on the 3090 Ti (1024²):**
+
+| Run | Time | Notes |
+|---|---|---|
+| Cold wake | 31 s | 15 s when evicting WhisperX |
+| Z-Image NSFW v2, 8 steps | 29 s cold / 19 s warm | |
+| Qwen-Image 2512 + Lightning, 8 steps | 48 s cold / 38 s warm | Rendered sign text correctly |
+| Qwen 40 steps, CFG 4 | 152 s | |
+| Edit 2511 + Lightning ("make the sky a sunset") | 57 s | Only the sky changed |
+
+- Peak VRAM was **20.9 / 24 GiB**, with no sysmem spill.
+- A WhisperX request mid-image waited for the 40-step image to finish. The card then came back to
+  its 0.98 GiB idle baseline with no InvokeAI processes left.
+- The socket.io websocket upgrades (101) through Caddy.
 
 ## Why InvokeAI 7
 

@@ -58,7 +58,7 @@
 | `rig-win-08` | otaku RP/story frontend on the rig (Windows mode) at otaku.tabaska.us, writing with q4u | ✅ done | 1 hr |
 | `rig-win-09` | Transcription + audio clips from Hermes: WhisperX llama-swap lane on the rig (Windows mode) + Hermes audio-tools skill | ✅ done | 3 hr |
 | `rig-win-10` | Game streaming to the Steam Deck OLED from the rig (Windows mode): Vibepollo + MoonDeck, headless, handheld 1280x800@90 + docked 4K60, gaming mode frees the GPU | ✅ done | 4 hr |
-| `rig-win-11` | InvokeAI 7 on the rig (Windows mode) at invoke.tabaska.us: beginner image gen + prompt editing, GPU handed back via a llama-swap lifecycle lane | ⬜ open | 5 hr |
+| `rig-win-11` | InvokeAI 7 on the rig (Windows mode) at invoke.tabaska.us: beginner image gen + prompt editing, GPU handed back via a llama-swap lifecycle lane | ✅ done | 5 hr |
 | `sbom-01` | Deploy OWASP Dependency-Track v5 (the SBOM / vulnerability dashboard) | 🗑️ retired | 45-60 min |
 | `sbom-02` | Nightly SBOMs with Syft + Grype, uploaded to Dependency-Track | 🗑️ retired | 45-60 min/host |
 | `sbom-03` | Track /etc in Git with etckeeper (auto-commit on every package op) | ✅ done | 30-45 min/host |

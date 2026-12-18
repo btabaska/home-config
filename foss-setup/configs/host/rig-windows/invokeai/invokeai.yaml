@@ -1,0 +1,15 @@
+# rig-win-11: InvokeAI 7 config. Live copy: C:\llm\invokeai\root\invokeai.yaml.
+# Repo: configs/host/rig-windows/invokeai/. See docs/invokeai-plan.md.
+schema_version: 4.0.3
+
+# Web: all interfaces; Windows firewall rule rig-invokeai-in admits only the mini's Caddy.
+host: 0.0.0.0
+port: 9090
+multiuser: true
+
+# GPU shared with the llama-swap LLM lanes (InvokeAI is the "invokeai" lane, group big). The lane is
+# killed whole when an LLM needs the card; these keep it lean while it runs.
+device_working_mem_gb: 4          # headroom for 1024px+ decode; Q6_K (~18 GB) still fits whole
+max_cache_ram_gb: 16              # 64 GB box; Strata/q4u want RAM back the moment they reload
+model_cache_keep_alive_min: 5     # drop idle weights after 5 min (default 0 = keep forever)
+enable_partial_loading: true

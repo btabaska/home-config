@@ -170,3 +170,42 @@ checks:
     severity: warn
     task_id: rig-win-03
     runbook: wiki/docs/runbooks/rig-windows-mode.md
+
+  # rig-win-11: InvokeAI 7 at invoke.tabaska.us (docs/invokeai-plan.md, runbooks/invokeai.md). Two
+  # cheap probes that never wake it, plus a daily consumer e2e that wakes it only when no LLM lane
+  # holds the card (SKIP_GPU_BUSY otherwise) and unloads the lane again afterwards.
+  - id: rig-win-invokeai-vhost
+    name: "InvokeAI: invoke.tabaska.us serves the wake page or the app (never wakes it)"
+    host: mini
+    rig_mode: windows
+    cmd: curl -sk -m 10 --resolve invoke.tabaska.us:443:127.0.0.1 https://invoke.tabaska.us/ | grep -oE 'Starting InvokeAI|<title>Invoke[^<]*' | head -1
+    expect: '^(Starting InvokeAI|<title>Invoke)'
+    severity: warn
+    task_id: rig-win-11
+    runbook: wiki/docs/runbooks/invokeai.md
+
+  - id: rig-win-invokeai-lane
+    name: "InvokeAI: llama-swap on the rig defines the invokeai lane"
+    host: mini
+    rig_mode: windows
+    skip_while_streaming: true
+    cmd: >-
+      curl -s -m 10 http://192.168.10.12:9292/v1/models
+      | python3 -c "import json,sys; print('LANE_OK' if any(m.get('id')=='invokeai' for m in json.load(sys.stdin)['data']) else 'LANE_MISSING')"
+    expect: '^LANE_OK$'
+    severity: warn
+    task_id: rig-win-11
+    runbook: wiki/docs/runbooks/invokeai.md
+
+  - id: rig-win-invokeai-e2e
+    tier: daily
+    name: "InvokeAI: wakes via invoke.tabaska.us, signs in, makes a 512px Z-Image image, hands the card back"
+    host: mini
+    rig_mode: windows
+    skip_while_streaming: true
+    timeout: 900
+    cmd: python3 /opt/verification/bin/invokeai-e2e.py
+    expect: '^INVOKEAI_E2E_(OK|SKIP_GPU_BUSY)'
+    severity: warn
+    task_id: rig-win-11
+    runbook: wiki/docs/runbooks/invokeai.md

@@ -6,6 +6,7 @@
 #   strata — native Windows Strata on 127.0.0.1:8090 (task \rig\rig-strata, lazy) via strata-shim.ps1
 #   q4u    — tanarchy Qwen4-35B-A3B-Uncensored GSQ-RCO IQ3_XXS + MTP on llama.cpp (rig-win-07)
 #   whisperx — WhisperX large-v3 + pyannote speech-to-text, a WSL docker container (Hermes transcribe skill)
+#   invokeai — InvokeAI 7 image generation + editing (rig-win-11), lifecycle only via invoke-shim.ps1
 # The CachyOS lane ids stay aliases of strata, so direct :9292 callers (journaling's
 # dolphin-venice-24b, Hermes) keep working. Paths use forward slashes: llama-swap splits cmd
 # POSIX-style, so backslashes would be eaten.
@@ -86,6 +87,22 @@ models:
       - whisper-1
       - whisper
 
+  # InvokeAI 7 (rig-win-11, task \rig\rig-invokeai): image generation + prompt editing at
+  # invoke.tabaska.us. LIFECYCLE ONLY — the mini Caddy proxies the UI straight to :9090. Through
+  # llama-swap, the UI's open websocket would pin this lane past any ttl AND block every other lane
+  # in "big" until the tab closed (measured on v280, docs/invokeai-plan.md). The wake page loads it
+  # with one short call to /upstream/invokeai/api/v1/app/version. ttl 0 because UI traffic never
+  # reaches llama-swap (a ttl would end a session mid-use); any LLM request evicts it instead — the
+  # shim lets an in-progress image finish (<= 180 s), then ends InvokeAI so the card AND its CUDA
+  # context come back.
+  "invokeai":
+    name: "InvokeAI 7 (image generation + editing)"
+    proxy: http://127.0.0.1:9090
+    checkEndpoint: /api/v1/app/version
+    cmd: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/invoke-shim.ps1 load
+    cmdStop: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/invoke-shim.ps1 unload ${PID}
+    ttl: 0
+
 groups:
   "big":
     swap: true
@@ -94,3 +111,4 @@ groups:
       - "strata"
       - "q4u"
       - "whisperx"
+      - "invokeai"
