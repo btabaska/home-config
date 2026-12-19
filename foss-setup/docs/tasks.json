@@ -15835,6 +15835,32 @@
   "verify": "InvokeAI lists the LoRA as z-image; same-seed Z-Image images differ with it on and are identical with it off."
  },
  {
+  "id": "rig-win-15",
+  "title": "InvokeAI full model set: uncensored FLUX.2 Klein 9B edit/generate, Krea-2 Turbo, a text LLM for Expand Prompt + the phone's Improve/Fix, and upscalers",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-13",
+   "rig-win-14"
+  ],
+  "estimate": "half day",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-19: the phone app was not functional because models were missing. No uncensored EDIT model worked (in practice only Z-Image was used, which can only redraw a photo), no text model was hooked up (the app's Improve/Fix-it needed an xAI key; InvokeAI 7's own Expand Prompt needs a TextLLM model), and the app's upstream features assume FLUX.2 Klein (Edit + outfit reference) and Spandrel upscalers. Installed on C: (849 GB free; D: is FAT32, so no >4 GB files): Klein 9B Miraclein 4.5 NSFW FP8 (Civitai) + official Klein 9B int8 + Qwen3 8B int8 encoder + FLUX.2 VAE; Klein NSFW Unlocked V2 + Big Love K-Edit1 LoRAs; Krea-2 Turbo int8 + Qwen3-VL 4B fp8 encoder + the operator's Krea 2 Unlocked V4 LoRA; Huihui Qwen3.5 4B abliterated (vision TextLLM); 4xNomos8kSC + RealESRGAN_x4plus. Phone patch: Klein encoder picked by variant, Klein + Krea-2 text-to-image, Krea-2 graph, the prompt helper on /api/v1/utilities/expand-prompt (no key, nothing leaves the homelab).",
+  "steps": [
+   "fetch-models.ps1 (folder models + non-HF URLs) and fetch-civitai-loras.sh rows",
+   "register-models.py: FOLDERS, path-based skip, first-install settings (defaults, trigger words, descriptions)",
+   "Phone patch: Klein variant encoder, Klein/Krea text-to-image, krea2Graph, localChat via expand-prompt",
+   "Phone e2e (Playwright, iPhone 13): Klein edits, outfit, Krea, Improve, Fix it, upscale",
+   "Extend rig-win-invokeai-e2e (Klein edit + text LLM vision) and rig-win-invoke-mobile (schema contract)",
+   "Runbook, catalog notes"
+  ],
+  "verify": "rig-win-invokeai-e2e: Z-Image apple -> Klein 9B edit 'make it green' -> the text LLM reading the edited image answers green. Phone e2e passes every feature with no page errors."
+ },
+ {
   "id": "rig-win-06",
   "title": "Rig dual-boot follow-ups (operator decisions)",
   "host": "rig",

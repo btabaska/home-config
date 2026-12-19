@@ -2,7 +2,8 @@
 a fresh install (the first account becomes admin — do it before anyone else can). Idempotent.
 Sources: the fetch-models.ps1 files (verified .ok only) AND every finished LoRA trained in ai-toolkit
 (C:\\llm\\ai-toolkit\\output\\<job>\\<job>.safetensors; the _000000500-style step checkpoints are
-skipped), named "<job> (my LoRA)". invokeai-serve.ps1 runs it in the background at every InvokeAI start
+skipped), named "<job> (my LoRA)". Multi-file folder models (FOLDERS, rig-win-15) register as one folder once
+every file in them is verified. invokeai-serve.ps1 runs it in the background at every InvokeAI start
 (--wait-for-api), so a LoRA trained at lora.tabaska.us shows up in InvokeAI the next time it opens.
     C:\\llm\\invokeai\\.venv\\Scripts\\python.exe -I C:\\llm\\invokeai\\register-models.py [--wait-for-api 600]
 Creds: C:\\llm\\invokeai\\secrets\\admin.json (vault invokeai.*).
@@ -34,6 +35,33 @@ NAMES = {
     "qwen-image-edit-plus-nsfw-lora.safetensors": "Qwen Edit NSFW (MCNL) LoRA",
     # rig-win-14: Civitai LoRAs, fetched from the Mac by fetch-civitai-loras.sh (models-src\civitai__<version>)
     "Z_Image_NSFW_Unlocked_V1.safetensors": "Z-Image NSFW Unlocked LoRA (V1)",
+    # rig-win-15: FLUX.2 Klein 9B (uncensored edit + generate), its parts, and the phone app's upscalers
+    "Miraclein_4.5_9b_FP8.safetensors": "Klein 9B Miraclein 4.5 NSFW (FP8)",
+    "flux-2-klein-9b-int8-convrot.safetensors": "FLUX.2 Klein 9B (int8)",
+    "qwen_3_8b_int8_convrot.safetensors": "FLUX.2 Klein Qwen3 8B Encoder (int8)",
+    "FLUX2_KLEIN_UNLOCKED_V2.safetensors": "Klein NSFW Unlocked LoRA (V2)",
+    "krea2_turbo_int8_convrot.safetensors": "Krea-2 Turbo (int8)",
+    "qwen3vl_4b_fp8_scaled.safetensors": "Qwen3-VL 4B Encoder (fp8)",
+    "kera2_Unlocked_V4.safetensors": "Krea 2 NSFW Unlocked LoRA (V4)",
+    "4xNomos8kSC.pth": "4xNomos8kSC",
+    "RealESRGAN_x4plus.pth": "RealESRGAN_x4plus",
+}
+# Folder models (a transformers / diffusers folder), relative to SRC: registered whole, once every file is verified.
+FOLDERS = {
+    r"huihui-ai__Huihui-Qwen3.5-4B-abliterated": "Qwen3.5 4B Uncensored (prompt writer)",
+    r"black-forest-labs__FLUX.2-klein-4B\vae": "FLUX.2 VAE",
+    r"llava-hf__llava-onevision-qwen2-7b-ov-hf": "LLaVA Onevision Qwen2 7B (Image to Prompt)",
+}
+# Set once, when the model is first registered (later UI edits are kept). LoRA trigger words + descriptions are
+# what the phone's prompt helper reads when it picks LoRAs.
+SETTINGS = {
+    "Miraclein_4.5_9b_FP8.safetensors": {"default_settings": {"steps": 12, "cfg_scale": 1.1},
+                                          "description": "Uncensored Klein 9B finetune for photoreal images and photo edits. 12 steps, CFG 1.1."},
+    "FLUX2_KLEIN_UNLOCKED_V2.safetensors": {"trigger_phrases": ["nude", "naked"],
+                                            "description": "NSFW only: unlocks nudity on FLUX.2 Klein 9B. Leave it off unless the idea is nude or explicit. Recommended strength 0.6-1.0."},
+    "kera2_Unlocked_V4.safetensors": {"description": "NSFW only: unlocks nudity on Krea 2. Leave it off unless the idea is nude or explicit. No trigger words. Recommended strength 0.6-1.0."},
+    "Z_Image_NSFW_Unlocked_V1.safetensors": {"description": "NSFW only: unlocks nudity on Z-Image Turbo. Leave it off unless the idea is nude or explicit. No trigger words. Recommended strength 0.5-0.9."},
+    "qwen-image-edit-plus-nsfw-lora.safetensors": {"description": "NSFW only: uncensored edits on Qwen Image Edit. Leave it off unless the edit is nude or explicit. Recommended strength 0.8-1.0."},
 }
 
 
@@ -59,7 +87,14 @@ if "--wait-for-api" in sys.argv:
 
 
 def candidates():
+    folders = [SRC / d for d in FOLDERS]
+    for d in folders:
+        files = [f for f in d.rglob("*") if f.is_file() and f.suffix != ".ok"] if d.is_dir() else []
+        if files and all(f.with_name(f.name + ".ok").exists() for f in files):
+            yield d, FOLDERS[str(d.relative_to(SRC))]
     for f in sorted(SRC.rglob("*")):
+        if any(d in f.parents for d in folders):
+            continue
         if f.is_file() and f.suffix != ".ok" and f.with_name(f.name + ".ok").exists():
             yield f, NAMES.get(f.name, f.stem)
     if TRAINED.is_dir():
@@ -85,25 +120,29 @@ for m in have["models"]:
     if str(p).lower().startswith(str(TRAINED).lower()) and not p.exists():
         code, _ = call("DELETE", f"/v2/models/i/{m['key']}", token=tok)
         print(f"prune {m['name']} (file gone): {code}")
-paths = {pathlib.Path(m["path"]).name for m in have["models"]}
+paths = {str(pathlib.Path(m["path"])).lower() for m in have["models"]}
 jobs = []
 for f, name in candidates():
-    if f.name in paths:
+    if str(f).lower() in paths:
         print(f"skip  {f.name} (registered)")
         continue
     code, job = call("POST", "/v2/models/install", {"name": name}, tok,
                      {"source": str(f), "inplace": "true"})
     print(f"install {f.name}: {code}" + ("" if code == 201 else f" {job}"))
     if code == 201:
-        jobs.append(job["id"])
+        jobs.append((job["id"], f))
 
-for jid in jobs:
+for jid, f in jobs:
     for _ in range(600):
         _, j = call("GET", f"/v2/models/install/{jid}", token=tok)
         if j["status"] in ("completed", "error", "cancelled"):
             print(f"job {jid}: {j['status']} {j.get('error') or ''}")
             break
         time.sleep(2)
+    key = (j.get("config_out") or {}).get("key")
+    if j["status"] == "completed" and key and f.name in SETTINGS:
+        code, r = call("PATCH", f"/v2/models/i/{key}", SETTINGS[f.name], tok)
+        print(f"  settings {f.name}: {code}" + ("" if code == 200 else f" {r}"))
 
 _, have = call("GET", "/v2/models/", token=tok)
 for m in sorted(have["models"], key=lambda m: (m["type"], m["name"])):

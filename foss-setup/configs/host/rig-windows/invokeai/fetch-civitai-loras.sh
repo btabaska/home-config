@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# rig-win-14: Civitai LoRAs for InvokeAI. Civitai downloads need an API token (vault civitai.api_key) and the
+# rig-win-14: Civitai LoRAs (and, since rig-win-15, checkpoints) for InvokeAI. Civitai downloads need an API token (vault civitai.api_key) and the
 # token stays on the Mac, so this runs HERE: download, sha256-check against Civitai's published hash, copy to
 # the rig's models-src\civitai__<version>, and drop the .ok marker register-models.py looks for. It registers
 # them right away if InvokeAI is up, else at the next InvokeAI start (invokeai-serve.ps1).
@@ -13,6 +13,14 @@ WORK=${TMPDIR:-/tmp}/civitai-loras
 LORAS=(
   # NSFW UNLOCKED (The_Midnight_Lab, model 2063193) — Z-Image Turbo version. No trigger words; weight 0.5-0.9.
   "2628256|2515988|Z_Image_NSFW_Unlocked_V1.safetensors|4dee42a4652a02135295e102707507f52e982635b8c3911ff6cb2e7cfa17e0da"
+  # rig-win-15: uncensored FLUX.2 Klein 9B. Miraclein 4.5 (model 2453960) = a Klein 9B finetune for generating
+  # AND editing (author: 12 steps, Euler, CFG 1.1), FP8 so LoRAs patch onto it.
+  "3478743|3384743|Miraclein_4.5_9b_FP8.safetensors|c6952b863438dbaea250f4d6b07ef3e3969233461eb14371b0a1a23334f9a92d"
+  # Same NSFW UNLOCKED model as above, Klein 9B version. Trained words: nude, naked, ...
+  "3030169|2908972|FLUX2_KLEIN_UNLOCKED_V2.safetensors|9a38cb177bdd829ebfe6953916f29ed7d9db249c967b7542d8f03050c9cf7592"
+  # (Big Love K-Edit1, Civitai 897413 / 3408599, is shop-only: the API download 401s. Not used.)
+  # The operator's own pick (rig-win-14): NSFW UNLOCKED, Krea 2 version, for Krea-2 Turbo. No trigger words.
+  "3517138|3434393|kera2_Unlocked_V4.safetensors|a797c3e1dfdcf411a63a3867d50b43c672e96492b4cae21ef2fddb8e41137e83"
 )
 
 key=$(python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["civitai"]["api_key"])' "$VAULT")

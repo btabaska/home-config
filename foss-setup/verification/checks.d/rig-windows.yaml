@@ -194,7 +194,7 @@ checks:
   # Never wakes InvokeAI: always proves the patched bundle is served; while InvokeAI is already up it also
   # proves every node type/field the patch's graphs send still exists in InvokeAI's schema (upgrade drift).
   - id: rig-win-invoke-mobile
-    name: "InvokeAI Mobile: /mobile/ serves the patched phone app; its Qwen/Z-Image graph nodes exist in InvokeAI"
+    name: "InvokeAI Mobile: /mobile/ serves the patched phone app; its Qwen/Z-Image/Klein/Krea-2 graph nodes and the expand-prompt route exist in InvokeAI"
     host: mini
     rig_mode: windows
     cmd: bash /opt/verification/bin/invoke-mobile-probe.sh
@@ -218,7 +218,7 @@ checks:
 
   - id: rig-win-invokeai-e2e
     tier: daily
-    name: "InvokeAI: wakes via invoke.tabaska.us, signs in, makes a 512px Z-Image image, hands the card back"
+    name: "InvokeAI: wakes via invoke.tabaska.us, makes a 512px Z-Image image, edits it with uncensored Klein 9B, the text LLM confirms the edit, hands the card back"
     host: mini
     rig_mode: windows
     skip_while_streaming: true

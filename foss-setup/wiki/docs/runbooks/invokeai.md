@@ -20,6 +20,18 @@ Plan and measurements: `foss-setup/docs/invokeai-plan.md`.
    describe the change ("make the sky a sunset"). Add **Qwen Image Edit Lightning (8-step)** for
    speed, plus **Qwen Edit NSFW (MCNL) LoRA** for uncensored edits. Add "keep everything else
    unchanged" to stop Qwen over-editing.
+6. **Uncensored edit (rig-win-15):** pick **Klein 9B Miraclein 4.5 NSFW (FP8)**, add your photo as a
+   reference image and describe the change. It is a FLUX.2 Klein 9B finetune that both makes and edits
+   images without the base model's filtering (12 steps, CFG 1). The other Klein option is
+   **FLUX.2 Klein 9B (int8)** (the official weights) with **Klein Big Love K-Edit1 LoRA (edit)** at 1.0
+   for edits, and **Klein NSFW Unlocked LoRA (V2)** (trigger words *nude*, *naked*) on either.
+7. **Krea 2:** pick **Krea-2 Turbo (int8)** (8 steps, CFG 1) and add **Krea 2 NSFW Unlocked LoRA (V4)**
+   at 0.6–1.0 for uncensored results. It makes images from a prompt; it does not edit.
+8. **Expand Prompt / Image to Prompt:** in the prompt box, **Expand Prompt** rewrites a short idea into
+   a full prompt with **Qwen3.5 4B Uncensored (prompt writer)**, a text model that runs inside InvokeAI
+   and can also read an image. **Image to Prompt** describes an image as a prompt with **LLaVA Onevision
+   Qwen2 7B**. Both run on the rig; nothing leaves it. Each takes 5–20 s.
+9. **Upscale:** **4xNomos8kSC** (sharpest on photos) and **RealESRGAN_x4plus** are installed.
 
 It is unavailable when the rig is in CachyOS mode or while a game is streaming to the Deck.
 
@@ -31,11 +43,13 @@ It is unavailable when the rig is in CachyOS mode or while a game is streaming t
 3. If InvokeAI is asleep you see the same **"Starting InvokeAI…"** page. When it is ready, the
    phone app opens by itself.
 4. Sign in with your InvokeAI email and password. The phone remembers the sign-in.
-5. **Edit a photo:** pick **Qwen Image Edit 2511**, tap the camera box, choose a photo, keep
-   **Edit photo** selected, and type the change ("make the scarf blue"). About 1 minute.
-6. **Make an image without a photo:** pick **Z-Image Turbo** (about 15 s) or **Qwen Image 2512**
-   (slower, better text and detail). Leave the photo box empty and pick a shape. If a photo is
-   already there, tap **✕ No photo**.
+5. **Edit a photo:** pick **Klein 9B Miraclein 4.5 NSFW** (uncensored, about 40 s) or **Qwen Image
+   Edit 2511** (about 1 minute), tap the camera box, choose a photo, keep **Edit photo** selected, and
+   type the change ("make the scarf blue"). With a Klein model in Edit mode an **Outfit reference**
+   slot appears: add a photo of an outfit and the person in your photo is shown wearing it.
+6. **Make an image without a photo:** pick **Z-Image Turbo** (about 15 s), **Klein 9B Miraclein**
+   (about 25 s), **Krea-2 Turbo** (about 25 s) or **Qwen Image 2512** (slower, better text and detail).
+   Leave the photo box empty and pick a shape. If a photo is already there, tap **✕ No photo**.
 7. **Restyle:** with a photo and **Restyle** (or Z-Image / Qwen Image 2512), the whole photo is
    redrawn. **Advanced → Strength** sets how far it moves from the original.
 
@@ -43,6 +57,12 @@ The Lightning LoRA switches on by itself the first time you pick each Qwen model
 Turning it off sets 30 steps at CFG 4, which is about 3 minutes per image. Images land in the 🕘
 history and in the desktop app's gallery. **Keep face & hair** (on by default) adds a likeness clause
 to the prompt when there is a photo. Turn it off for scenes without a person.
+
+**✨ Improve prompt** (under the prompt) turns a rough idea into a full prompt and suggests LoRAs. It
+runs on the text model inside InvokeAI (Qwen3.5 4B Uncensored), sees your photo, and needs no key.
+**🛠 Fix it** on a result does the same for "what went wrong". Both wait while an image is being made,
+because they share the GPU. **⬆︎ 2×** upscales with 4xNomos8kSC (⚙ Settings → Upscaler to change).
+The NSFW LoRAs say "NSFW only" in their descriptions, so Improve leaves them off for other ideas.
 
 If a message says **"InvokeAI is asleep"**, a chat model took the GPU back. Reload the page to wake it.
 
@@ -67,6 +87,10 @@ reloads back into the app. Upstream only knows SD/SDXL/FLUX and needs a photo fo
 patch adds Qwen Image (Edit) and Z-Image graphs that copy Invoke 7's own `buildQwenImageGraph`
 (the photo goes to the VL encoder plus ~1 MP `reference_latents`). It also adds text-to-image with
 no photo, and splits Edit and Generate LoRAs by name, because these LoRA records have no variant.
+rig-win-15 added a Krea-2 graph, text-to-image for Klein, the Klein Qwen3 encoder picked by the model's
+variant (Klein 9B needs the 8B encoder, Klein 4B the 4B one), and moved ✨ Improve / 🛠 Fix it from xAI
+Grok to InvokeAI's own `POST /api/v1/utilities/expand-prompt` (one image at most; an xAI key in
+Settings is only a fallback when no text LLM is installed).
 Upstream has **no license**: only `build.sh` and the patch are in git, never the built files.
 **Upgrade:** bump `PIN` in `build.sh` and run it on the mini. If `git apply` fails, re-apply
 the edits on the new upstream and regenerate the patch with `git diff -U2`.
@@ -82,6 +106,13 @@ the Mac. To add one, put its version id, file id, name and SHA256 (from
 in `register-models.py`, then run the script from `foss-setup/`. It downloads, checks the hash on the
 Mac and on the rig, copies to `models-src\civitai__<version>` with the `.ok` marker, and registers it.
 A Civitai LoRA only loads on its own base model. A Krea 2 or FLUX file will not run on Qwen or Z-Image.
+Whole checkpoints work the same way (Miraclein, rig-win-15). Some Civitai files are shop-only and the API
+download returns 401 (Big Love K-Edit1): those cannot be fetched this way.
+
+**Folder models** (rig-win-15): a transformers or diffusers folder (the text LLM, LLaVA, the FLUX.2 VAE) is
+fetched file by file with `keep = $true` in `fetch-models.ps1` and listed in `FOLDERS` in
+`register-models.py`, which registers the folder once every file in it has its `.ok`. `SETTINGS` there
+sets default steps, trigger words and descriptions the first time a model is registered.
 
 Repo files: `configs/host/rig-windows/invokeai/` (install, task, serve, fetch-models,
 fetch-civitai-loras, register-models, `invokeai.yaml`), `configs/host/rig-windows/llama/invoke-shim.ps1` +
@@ -92,12 +123,16 @@ fetch-civitai-loras, register-models, `invokeai.yaml`), `configs/host/rig-window
 - `rig-win-invokeai-vhost`: the site answers with the wake page or the app. Never wakes it.
 - `rig-win-invokeai-lane`: llama-swap defines the `invokeai` lane.
 - `rig-win-invokeai-e2e` (daily): wakes InvokeAI through Caddy, signs in, makes a 512² Z-Image
-  image, fetches the PNG, then unloads the lane. **Skips** (`SKIP_GPU_BUSY`) when an LLM lane
+  image of a red apple, edits it with Klein 9B Miraclein ("make the apple bright green", the phone's
+  Edit graph), then asks the text LLM what colour the edited apple is and needs "green". One answer
+  proves the edit model, the text model and its vision. Random seed each run (a fixed seed hits
+  InvokeAI's result cache). Then unloads the lane. **Skips** (`SKIP_GPU_BUSY`) when an LLM lane
   holds the card, so it never interrupts a bot.
 
 - `rig-win-invoke-mobile`: `/mobile/` serves the patched phone app (never wakes it). While
   InvokeAI is already up, it also checks that every node type and field the patch sends still
-  exists in InvokeAI's schema. That catches an InvokeAI upgrade that would silently break the phone.
+  exists in InvokeAI's schema, plus the expand-prompt route. That catches an InvokeAI upgrade that would
+  silently break the phone.
 
 All four are gated `rig_mode: windows`. The lane and e2e checks also pause while a game is
 streaming.
