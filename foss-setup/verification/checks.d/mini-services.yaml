@@ -324,6 +324,7 @@ checks:
   - id: mini-wiki-rag-fresh
     name: "wiki->OWUI RAG sync ran clean in the last 26h (homelab-wiki fresh)"
     host: mini
+    rig_mode: linux    # rig-win-05: the sync is skipped in Windows mode (no Open WebUI), so the state file goes stale
     cmd: >-
       st=$(systemctl show wiki-rag-sync.service -p ExecMainStatus --value);
       age=$(( $(date +%s) - $(stat -c %Y /var/lib/verification/wiki-rag-state.json 2>/dev/null || echo 0) ));

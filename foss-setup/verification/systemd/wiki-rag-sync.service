@@ -1,0 +1,14 @@
+# ai-01: keep the OWUI homelab-wiki knowledge collection synced to the wiki
+[Unit]
+Description=Sync wiki markdown into Open WebUI RAG knowledge (ai-01)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=btabaska
+EnvironmentFile=/etc/verification/env
+# rig-win-05: Open WebUI only runs on CachyOS. In Windows mode skip (not fail) the run so the
+# unit doesn't sit failed for the whole Windows stint and mask systemd-failed-mini. A down rig
+# still runs and fails, so a real outage keeps paging.
+ExecCondition=/bin/sh -c 'test "$$(/opt/verification/bin/rig-mode.sh)" != windows'
+ExecStart=/usr/bin/python3 /opt/verification/bin/wiki-rag-sync.py

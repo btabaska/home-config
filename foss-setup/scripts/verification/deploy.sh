@@ -74,7 +74,7 @@ ssh "$MINI" '
   sudo find /opt/verification -type f -exec chmod 644 {} +
   sudo chmod 755 /opt/verification/bin/*.sh /opt/verification/bin/*.py
   sudo install -d -o btabaska -g btabaska /var/lib/verification
-  for u in verification verification-quick verification-fast; do
+  for u in verification verification-quick verification-fast wiki-rag-sync; do
     sudo install -m 644 /opt/verification/systemd/$u.service /etc/systemd/system/
     sudo install -m 644 /opt/verification/systemd/$u.timer   /etc/systemd/system/
   done
@@ -84,7 +84,7 @@ ssh "$MINI" '
   sudo rm -f /etc/systemd/system/verification.service.d/healthchecks.conf
   sudo rmdir --ignore-fail-on-non-empty /etc/systemd/system/verification.service.d 2>/dev/null || true
   sudo systemctl daemon-reload
-  sudo systemctl enable --now verification.timer verification-quick.timer verification-fast.timer >/dev/null
+  sudo systemctl enable --now verification.timer verification-quick.timer verification-fast.timer wiki-rag-sync.timer >/dev/null
   rm -rf /tmp/verification-deploy
   echo "    deployed."
 '
