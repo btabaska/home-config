@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 17 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 18 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -132,6 +132,17 @@ InvokeAI: invoke.tabaska.us serves the wake page or the app (never wakes it)
 
 ```bash
 curl -sk -m 10 --resolve invoke.tabaska.us:443:127.0.0.1 https://invoke.tabaska.us/ | grep -oE 'Starting InvokeAI|<title>Invoke[^<]*' | head -1
+```
+
+## `rig-win-invoke-mobile`
+
+InvokeAI Mobile: /mobile/ serves the patched phone app; its Qwen/Z-Image graph nodes exist in InvokeAI
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-13` · **enabled:** True
+- **expects:** `^INVOKE_MOBILE_OK `
+
+```bash
+bash /opt/verification/bin/invoke-mobile-probe.sh
 ```
 
 ## `rig-win-invokeai-lane`
