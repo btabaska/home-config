@@ -14,7 +14,8 @@ Plan and measurements: `foss-setup/docs/invokeai-plan.md`.
    the admin menu.
 4. **Generate:** pick **Qwen Image 2512 (Q6_K)** (best quality) or **Z-Image Turbo NSFW v2**
    (fast, uncensored). Add the **Qwen Image Lightning (8-step)** LoRA, then set steps 8 and CFG 1
-   for roughly 10–20 s per image.
+   for roughly 10–20 s per image. For uncensored Z-Image results, add the **Z-Image NSFW Unlocked
+   LoRA (V1)** at weight 0.5–0.9. It has no trigger words.
 5. **Edit:** pick **Qwen Image Edit 2511 (Q6_K)**, add your photo as a reference image, and
    describe the change ("make the sky a sunset"). Add **Qwen Image Edit Lightning (8-step)** for
    speed, plus **Qwen Edit NSFW (MCNL) LoRA** for uncensored edits. Add "keep everything else
@@ -75,8 +76,15 @@ the edits on the new upstream and regenerate the patch with `git diff -U2`.
 until the tab closes. One forgotten InvokeAI tab would stall Hermes and every bot. So llama-swap
 only starts and stops InvokeAI.
 
+**Civitai LoRAs** (rig-win-14) need the Civitai API token (vault `civitai.api_key`), which stays on
+the Mac. To add one, put its version id, file id, name and SHA256 (from
+`https://civitai.com/api/v1/models/<id>`) in `fetch-civitai-loras.sh`, add a display name to `NAMES`
+in `register-models.py`, then run the script from `foss-setup/`. It downloads, checks the hash on the
+Mac and on the rig, copies to `models-src\civitai__<version>` with the `.ok` marker, and registers it.
+A Civitai LoRA only loads on its own base model. A Krea 2 or FLUX file will not run on Qwen or Z-Image.
+
 Repo files: `configs/host/rig-windows/invokeai/` (install, task, serve, fetch-models,
-register-models, `invokeai.yaml`), `configs/host/rig-windows/llama/invoke-shim.ps1` +
+fetch-civitai-loras, register-models, `invokeai.yaml`), `configs/host/rig-windows/llama/invoke-shim.ps1` +
 `llama-swap.yaml`, `configs/docker-stack/stacks/caddy/site/invoke-wake/`.
 
 ## Checks

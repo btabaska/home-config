@@ -32,6 +32,8 @@ NAMES = {
     "Qwen_3_4b-Q6_K.gguf": "Z-Image Qwen3 Encoder (Q6_K)",
     "ae.safetensors": "FLUX VAE (ae)",
     "qwen-image-edit-plus-nsfw-lora.safetensors": "Qwen Edit NSFW (MCNL) LoRA",
+    # rig-win-14: Civitai LoRAs, fetched from the Mac by fetch-civitai-loras.sh (models-src\civitai__<version>)
+    "Z_Image_NSFW_Unlocked_V1.safetensors": "Z-Image NSFW Unlocked LoRA (V1)",
 }
 
 

@@ -15811,6 +15811,30 @@
   "verify": "Phone-viewport browser run against invoke.tabaska.us/mobile/ signs in and makes images with all three models; rig-win-invoke-mobile passes."
  },
  {
+  "id": "rig-win-14",
+  "title": "Civitai LoRAs for InvokeAI: fetch-civitai-loras.sh (token stays on the Mac) + Z-Image NSFW Unlocked LoRA (V1)",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-11"
+  ],
+  "estimate": "30 min",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-19: use the 'NSFW UNLOCKED' LoRA (Civitai model 2063193) in InvokeAI. The copy downloaded to the Mac was the Krea 2 version (kera2_Unlocked_V4, sha matches Civitai), which needs the Krea 2 base model (not installed). Operator chose the same LoRA's Z-Image Turbo version instead (Civitai version 2628256, Z_Image_NSFW_Unlocked_V1.safetensors, sha256 4dee42a4...17e0da, no trigger words, weight 0.5-0.9). New fetch-civitai-loras.sh: Civitai downloads need vault civitai.api_key, which stays on the Mac, so it downloads there (token via curl -K stdin), checks the sha256 on the Mac and on the rig, copies to models-src\\civitai__<version> with the .ok marker, and runs register-models.py when InvokeAI is up (otherwise at its next start). register-models.py NAMES gains 'Z-Image NSFW Unlocked LoRA (V1)'.",
+  "steps": [
+   "Identify the downloaded file's version (sha + tensor layout = Krea 2)",
+   "fetch-civitai-loras.sh + NAMES entry; deploy register-models.py",
+   "Download, sha-check both ends, register",
+   "Same-seed A/B through the phone app proves the LoRA applies",
+   "Runbook"
+  ],
+  "verify": "InvokeAI lists the LoRA as z-image; same-seed Z-Image images differ with it on and are identical with it off."
+ },
+ {
   "id": "rig-win-06",
   "title": "Rig dual-boot follow-ups (operator decisions)",
   "host": "rig",
