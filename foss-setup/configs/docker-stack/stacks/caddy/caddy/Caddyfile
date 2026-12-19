@@ -302,6 +302,19 @@ invoke.{$DOMAIN} {
 		rewrite * /upstream/invokeai/api/v1/app/version
 		reverse_proxy {$RIG_IP}:9292
 	}
+	# Phone UI (rig-win-13): InvokeAI-Mobile + homelab Qwen/Z-Image patch, built by caddy/invoke-mobile/build.sh.
+	# Same origin as the API, so no CORS. The page shell is only served while InvokeAI answers (forward_auth
+	# probe, never wakes it); asleep -> 502 -> the wake page below, which reloads back into the app.
+	redir /mobile /mobile/
+	handle_path /mobile/* {
+		@shell path / /index.html
+		forward_auth @shell {$RIG_IP}:9090 {
+			uri /api/v1/app/version
+		}
+		header @shell Cache-Control no-cache
+		root * /srv/static/invoke-mobile
+		file_server
+	}
 	handle {
 		reverse_proxy {$RIG_IP}:9090
 	}

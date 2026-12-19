@@ -275,6 +275,10 @@
         icon: invoke-ai.png
         href: https://invoke.tabaska.us
         description: Make + edit images (rig, Windows mode; pauses chat models while open)
+    - InvokeAI Mobile:
+        icon: invoke-ai.png
+        href: https://invoke.tabaska.us/mobile/
+        description: Phone version of InvokeAI — edit a photo or make one from a prompt (same login)
     - LoRA Trainer:
         icon: mdi-school
         href: https://lora.tabaska.us

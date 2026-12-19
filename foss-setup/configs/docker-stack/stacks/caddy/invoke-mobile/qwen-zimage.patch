@@ -1,0 +1,330 @@
+diff --git a/app.js b/app.js
+index 3074f48..de61680 100644
+--- a/app.js
++++ b/app.js
+@@ -28,5 +28,5 @@
+     loras: [],            // all LoRAs on the server
+     activeLoras: {},      // key -> weight
+-    subModels: { t5_encoder: [], clip_embed: [], vae: [], qwen3_encoder: [] },
++    subModels: { t5_encoder: [], clip_embed: [], vae: [], qwen3_encoder: [], qwen_vl_encoder: [] },
+     upscalers: [],        // spandrel image-to-image models on the server
+     resultBlob: null,
+@@ -58,4 +58,5 @@
+       throw new Error('Signed out — please sign in again.');
+     }
++    if ([502, 503, 504].includes(res.status)) throw new Error('InvokeAI is asleep (the rig gave the GPU back to the chat models). Reload this page to wake it.');
+     if (!res.ok) {
+       let detail = res.statusText;
+@@ -384,5 +385,5 @@
+     await refreshLoras();
+     const edit = state.mode === 'edit';
+-    const family = m.base === 'flux2' ? (/dev/i.test(m.name) ? 'FLUX.2 Dev' : 'FLUX.2 Klein (distilled, ~4 steps, no CFG/negative prompt)') : m.base === 'flux' ? 'FLUX.1' : m.base === 'sdxl' ? 'Stable Diffusion XL' : 'Stable Diffusion 1.5';
++    const family = m.base === 'flux2' ? (/dev/i.test(m.name) ? 'FLUX.2 Dev' : 'FLUX.2 Klein (distilled, ~4 steps, no CFG/negative prompt)') : m.base === 'flux' ? 'FLUX.1' : m.base === 'sdxl' ? 'Stable Diffusion XL' : m.base === 'qwen-image' ? (isQwenEdit(m) ? 'Qwen Image Edit' : 'Qwen Image') : m.base === 'z-image' ? 'Z-Image Turbo (distilled, 8 steps, no CFG)' : 'Stable Diffusion 1.5';
+     const guide = edit
+       ? `MODE: reference-image EDIT. The user's photo is passed to the model as a reference and the prompt is an instruction describing the change. Write one clear instruction in plain English (1–3 sentences, under 80 words): say exactly what to change, be concrete about materials/colors/lighting, and explicitly say what must stay the same (face, identity, pose, expression, background, framing) unless the user wants those changed. No tag lists, no quality boilerplate, no negative prompt.`
+@@ -524,5 +525,5 @@ For "loras": list every LoRA from the list that should be ON for this idea, incl
+       await refreshLoras();
+       const edit = job.mode === 'edit';
+-      const family = m.base === 'flux2' ? (/dev/i.test(m.name) ? 'FLUX.2 Dev' : 'FLUX.2 Klein (distilled, ~4–8 steps, no CFG/negative prompt)') : m.base === 'flux' ? 'FLUX.1' : m.base === 'sdxl' ? 'Stable Diffusion XL' : 'Stable Diffusion 1.5';
++      const family = m.base === 'flux2' ? (/dev/i.test(m.name) ? 'FLUX.2 Dev' : 'FLUX.2 Klein (distilled, ~4–8 steps, no CFG/negative prompt)') : m.base === 'flux' ? 'FLUX.1' : m.base === 'sdxl' ? 'Stable Diffusion XL' : m.base === 'qwen-image' ? (isQwenEdit(m) ? 'Qwen Image Edit' : 'Qwen Image') : m.base === 'z-image' ? 'Z-Image Turbo (distilled, 8 steps, no CFG)' : 'Stable Diffusion 1.5';
+       const usedLoras = (job.loras || []).length ? job.loras.join(', ') : 'none';
+       const sys = `You are a prompt engineer for InvokeAI doing a revision pass. A prompt was run and the result did not satisfy the user. Rewrite the prompt so the next run fixes what they describe while keeping everything that already worked.
+@@ -575,5 +576,5 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+   async function loadModels() {
+     const j = await api('/api/v2/models/?model_type=main');
+-    state.models = (j.models || []).filter((m) => ['sd-1', 'sd-2', 'sdxl', 'flux', 'flux2'].includes(m.base));
++    state.models = (j.models || []).filter((m) => BASES.includes(m.base));
+     const sel = $('model'); sel.innerHTML = '';
+     for (const m of state.models) {
+@@ -582,5 +583,5 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+       sel.appendChild(o);
+     }
+-    if (!state.models.length) throw new Error('No SD/SDXL/FLUX main models found on the server.');
++    if (!state.models.length) throw new Error('No SD/SDXL/FLUX/Qwen Image/Z-Image main models found on the server.');
+     pickModel(LS.get('last_model_key') || CFG.defaultModel || '');
+     sel.addEventListener('change', () => { LS.set('last_model_key', sel.value); applyModelDefaults(); const m = currentModel(); if (m) toast(m.name); });
+@@ -589,4 +590,6 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     if (state.models.some((m) => m.base === 'flux')) ['t5_encoder', 'clip_embed', 'vae'].forEach((t) => need.add(t));
+     if (state.models.some((m) => m.base === 'flux2')) ['qwen3_encoder', 'vae'].forEach((t) => need.add(t));
++    if (state.models.some((m) => m.base === 'qwen-image')) ['qwen_vl_encoder', 'vae'].forEach((t) => need.add(t));
++    if (state.models.some((m) => m.base === 'z-image')) ['qwen3_encoder', 'vae'].forEach((t) => need.add(t));
+     for (const t of need) {
+       try { const r = await api(`/api/v2/models/?model_type=${t}`); state.subModels[t] = r.models || []; } catch {}
+@@ -597,4 +600,5 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     const saved = JSON.parse(LS.get('active_loras') || '{}');
+     for (const l of state.loras) if (l.key in saved) state.activeLoras[l.key] = saved[l.key];
++    state.defaultsFor = null;
+     applyModelDefaults();
+   }
+@@ -603,10 +607,31 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     const m = currentModel(); if (!m) return;
+     if (m.base === 'flux2' && Number($('steps').value) > 12) $('steps').value = 8;
+-    $('mode').hidden = m.base !== 'flux2';        // only FLUX.2 can do reference-image editing
+-    if (m.base !== 'flux2') state.mode = 'restyle';
++    $('mode').hidden = !canEdit(m);               // FLUX.2 and Qwen Image Edit can do reference-image editing
++    if (!canEdit(m)) state.mode = 'restyle';
+     else state.mode = LS.get('mode') || 'edit';
++    // Only on an actual model switch, so a refresh on focus doesn't undo hand-tuned steps/CFG.
++    if ((m.base === 'qwen-image' || m.base === 'z-image') && state.defaultsFor !== m.key) { state.defaultsFor = m.key; applyFastDefaults(m); }
+     renderMode();
+     renderLoras();
++    updateGenerate();
++  }
++  // Qwen Image (Edit) wants its Lightning LoRA (8 steps, CFG 1) on a phone; without it, 30 steps at CFG 4.
++  // Z-Image Turbo is distilled: 8 steps, no CFG. The first time a Qwen model is picked, switch the matching
++  // Lightning LoRA on so a tap takes ~15 s instead of minutes.
++  function applyFastDefaults(m) {
++    if (m.base === 'qwen-image') {
++      const fits = lorasForModel(m);
++      const seen = JSON.parse(LS.get('lightning_seen') || '{}');
++      const light = fits.find((l) => /lightning/i.test(l.name));
++      if (light && !seen[m.key]) { state.activeLoras[light.key] = 1; seen[m.key] = 1; LS.set('lightning_seen', JSON.stringify(seen)); LS.set('active_loras', JSON.stringify(state.activeLoras)); }
++      const fast = fits.some((l) => l.key in state.activeLoras && /lightning/i.test(l.name));
++      $('steps').value = fast ? 8 : 30; $('cfg').value = fast ? 1 : 4;
++    } else { $('steps').value = 8; $('cfg').value = 1; }
+   }
++  const BASES = ['sd-1', 'sd-2', 'sdxl', 'flux', 'flux2', 'qwen-image', 'z-image'];
++  const isQwenEdit = (m) => !!m && m.base === 'qwen-image' && (m.variant === 'edit' || (!m.variant && /edit/i.test(m.name)));
++  const canEdit = (m) => !!m && (m.base === 'flux2' || isQwenEdit(m));
++  // Qwen Image and Z-Image can also start from nothing (text-to-image) when no photo is chosen.
++  const canTxt2Img = (m) => !!m && (m.base === 'qwen-image' || m.base === 'z-image');
+ 
+   // ---------- LoRAs ----------
+@@ -617,4 +642,6 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     'flux': ['flux_lora_collection_loader', ['transformer', 'clip', 't5_encoder']],
+     'flux2': null, // decided per model: klein vs dev
++    'qwen-image': ['qwen_image_lora_collection_loader', ['transformer']],
++    'z-image': ['z_image_lora_collection_loader', ['transformer', 'qwen3_encoder']],
+   };
+   // A LoRA fits if its base matches and, for FLUX.2, its variant family matches too (a Klein 9B or Dev LoRA on Klein 4B
+@@ -627,4 +654,9 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+       return variantFamily(l.variant) === variantFamily(m.variant) ? 'yes' : 'no';
+     }
++    // Qwen Image LoRAs come in Edit and Generate flavours (the Lightning pair especially); keep each with its model.
++    if (m.base === 'qwen-image') {
++      const loraEdit = l.variant ? l.variant === 'edit' : /edit/i.test(l.name);
++      if (loraEdit !== isQwenEdit(m) && (l.variant || /edit|lightning/i.test(l.name))) return 'no';
++    }
+     return 'yes';
+   }
+@@ -660,5 +692,7 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+       row.querySelector('.lora-toggle').addEventListener('click', () => {
+         if (l.key in state.activeLoras) delete state.activeLoras[l.key]; else state.activeLoras[l.key] = Number(range.value) || 0.75;
+-        LS.set('active_loras', JSON.stringify(state.activeLoras)); renderLoras(); renderSaved();
++        LS.set('active_loras', JSON.stringify(state.activeLoras));
++        if (m.base === 'qwen-image' && /lightning/i.test(l.name)) applyFastDefaults(m);
++        renderLoras(); renderSaved();
+       });
+       range.addEventListener('input', () => { state.activeLoras[l.key] = Number(range.value); val.textContent = Number(range.value).toFixed(2); LS.set('active_loras', JSON.stringify(state.activeLoras)); renderSaved(); });
+@@ -704,5 +738,5 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     try {
+       const j = await api('/api/v2/models/?model_type=main');
+-      const next = (j.models || []).filter((m) => ['sd-1', 'sd-2', 'sdxl', 'flux', 'flux2'].includes(m.base));
++      const next = (j.models || []).filter((m) => BASES.includes(m.base));
+       if (!next.length) return;
+       const prev = $('model').value;
+@@ -740,8 +774,33 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     $('drop').classList.add('has-image'); $('btn-change-photo').hidden = false;
+     img.onload = () => { $('photo-meta').textContent = `${img.naturalWidth}×${img.naturalHeight}`; };
+-    updateGenerate();
++    renderOutfitCard(); updateGenerate();
++  }
++  function clearFile() {
++    state.file = null; $('file-input').value = '';
++    const img = $('preview'); img.removeAttribute('src'); img.hidden = true;
++    $('drop').classList.remove('has-image'); $('btn-change-photo').hidden = true; $('photo-meta').textContent = '';
++    renderOutfitCard(); updateGenerate();
+   }
++  $('btn-no-photo').addEventListener('click', clearFile);
+   function updateGenerate() {
+-    $('btn-generate').disabled = !(state.file && $('prompt').value.trim());
++    const t2i = !state.file && canTxt2Img(currentModel());
++    $('btn-generate').disabled = !((state.file || t2i) && $('prompt').value.trim());
++    $('t2i-row').hidden = !t2i; $('btn-no-photo').hidden = !state.file;
++  }
++  $('t2i-shape').addEventListener('click', (e) => {
++    const b = e.target.closest('button'); if (!b) return;
++    LS.set('t2i_shape', b.dataset.shape); renderShape();
++  });
++  function renderShape() {
++    const s = LS.get('t2i_shape') || 'square';
++    $('t2i-shape').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.shape === s));
++  }
++  renderShape();
++  // Text-to-image frame: the longest edge is CFG.maxSize, snapped to 16.
++  function shapeSize() {
++    const max = Number(CFG.maxSize) || 1024; const s = LS.get('t2i_shape') || 'square';
++    const r = s === 'portrait' ? [2, 3] : s === 'landscape' ? [3, 2] : [1, 1];
++    const k = max / Math.max(...r);
++    return { width: round(r[0] * k, 16), height: round(r[1] * k, 16) };
+   }
+ 
+@@ -768,5 +827,5 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+   function renderOutfitCard() {
+     const m = currentModel();
+-    $('outfit-card').hidden = !(m && m.base === 'flux2' && state.mode === 'edit');
++    $('outfit-card').hidden = !(canEdit(m) && state.mode === 'edit' && state.file);
+   }
+ 
+@@ -816,5 +875,5 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     const max = Number(CFG.maxSize) || 1024;
+     const cap = base === 'sd-1' ? Math.min(max, 768) : max;
+-    const mult = base === 'flux' || base === 'flux2' ? 16 : 8;
++    const mult = ['flux', 'flux2', 'qwen-image', 'z-image'].includes(base) ? 16 : 8;
+     const s = Math.min(1, cap / Math.max(w, h));
+     return { width: round(w * s, mult), height: round(h * s, mult) };
+@@ -822,6 +881,6 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+ 
+   async function generate() {
+-    if (!state.file || !$('prompt').value.trim()) return;
+     const model = currentModel();
++    if (!(state.file || canTxt2Img(model)) || !$('prompt').value.trim()) return;
+     const shownPrompt = $('prompt').value.trim();
+     const prompt = finalPrompt(shownPrompt);
+@@ -832,5 +891,5 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+     const seed = $('seed').value === '' ? Math.floor(Math.random() * 2 ** 31) : Number($('seed').value);
+     const file = state.file;
+-    const outfit = (model.base === 'flux2' && state.mode === 'edit') ? state.outfit : null;
++    const outfit = (canEdit(model) && state.mode === 'edit' && file) ? state.outfit : null;
+ 
+     const job = { id: uid('j'), itemId: null, prompt: shownPrompt + (keepFace() ? ' 🔒' : ''), fullPrompt: prompt, shownPrompt, negative, mode: state.mode, steps, model: model.name, status: 'uploading', t0: Date.now(), error: null, imageName: null, outputId: null, cancelled: false,
+@@ -839,7 +898,10 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+ 
+     try {
+-      const fd = new FormData(); fd.append('file', file, file.name || 'photo.jpg');
+-      const up = await api('/api/v1/images/upload?image_category=user&is_intermediate=false', { method: 'POST', body: fd });
+-      const { width, height } = targetSize(up.width, up.height, model.base);
++      let up = null;
++      if (file) {
++        const fd = new FormData(); fd.append('file', file, file.name || 'photo.jpg');
++        up = await api('/api/v1/images/upload?image_category=user&is_intermediate=false', { method: 'POST', body: fd });
++      }
++      const { width, height } = up ? targetSize(up.width, up.height, model.base) : shapeSize();
+       let refImage = null;
+       if (outfit) {
+@@ -849,6 +911,7 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+         refImage = { imageName: up2.image_name, width: round(r.width * k, 16), height: round(r.height * k, 16) };
+       }
+-      const args = { model, imageName: up.image_name, width, height, prompt, negative, strength, steps, cfg, seed, refImage };
+-      const g = model.base === 'flux2' ? flux2Graph(args) : model.base === 'flux' ? fluxGraph(args) : sdGraph(args);
++      const args = { model, imageName: up?.image_name || null, src: up, width, height, prompt, negative, strength, steps, cfg, seed, refImage };
++      const g = model.base === 'qwen-image' ? qwenGraph(args) : model.base === 'z-image' ? zImageGraph(args)
++        : model.base === 'flux2' ? flux2Graph(args) : model.base === 'flux' ? fluxGraph(args) : sdGraph(args);
+       job.outputId = g.outputId; job.detail = `${model.name} · ${steps} steps · ${width}×${height}${refImage ? ' · outfit ref' : ''}${job.loras.length ? ' · LoRA: ' + job.loras.join(', ') : ''}`;
+       const enq = await api('/api/v1/queue/default/enqueue_batch', {
+@@ -1128,4 +1191,94 @@ Reply with JSON only: {"prompt": string, "negative": string (empty if n/a), "lor
+   }
+ 
++  // Qwen Image / Qwen Image Edit (InvokeAI 7). Mirrors Invoke's own buildQwenImageGraph: standalone Qwen2.5-VL
++  // encoder + Qwen Image VAE picked explicitly. Edit = the photo goes to the VL encoder (plus an optional second
++  // reference) and, VAE-encoded at ~1 MP, into reference_latents; generation starts from noise. Restyle = img2img.
++  // No photo = text-to-image.
++  function qwenGraph({ model, imageName, src, width, height, prompt, negative, strength, steps, cfg, seed, refImage }) {
++    const id = uid('g');
++    const N = { loader: `${id}_loader`, pos: `${id}_pos`, neg: `${id}_neg`, resize: `${id}_resize`, enc: `${id}_enc`, ref: `${id}_ref`, den: `${id}_den`, dec: `${id}_dec` };
++    const vl = state.subModels.qwen_vl_encoder[0];
++    const vae = state.subModels.vae.find((v) => v.base === 'qwen-image') || state.subModels.vae.find((v) => /qwen/i.test(v.name));
++    if (!vl || !vae) throw new Error('Qwen Image needs a Qwen2.5-VL encoder and the Qwen Image VAE installed on the server.');
++    const edit = imageName && isQwenEdit(model) && state.mode === 'edit';
++    const img2img = imageName && !edit;
++    const useCfg = cfg > 1;
++    const nodes = {
++      [N.loader]: { id: N.loader, type: 'qwen_image_model_loader', model: idField(model), vae_model: idField(vae), qwen_vl_encoder_model: idField(vl), is_intermediate: true },
++      [N.pos]: { id: N.pos, type: 'qwen_image_text_encoder', prompt, quantization: 'none', is_intermediate: true },
++      [N.den]: {
++        id: N.den, type: 'qwen_image_denoise', steps, cfg_scale: cfg, width, height, seed,
++        denoising_start: img2img ? Math.max(0, Math.min(1, 1 - strength)) : 0, denoising_end: 1, is_intermediate: true,
++      },
++      [N.dec]: { id: N.dec, type: 'qwen_image_l2i', is_intermediate: false, use_cache: false },
++    };
++    const E = (s, sf, d, df) => ({ source: { node_id: s, field: sf }, destination: { node_id: d, field: df } });
++    const edges = [
++      E(N.loader, 'qwen_vl_encoder', N.pos, 'qwen_vl_encoder'),
++      E(N.loader, 'transformer', N.den, 'transformer'),
++      E(N.loader, 'vae', N.dec, 'vae'),
++      E(N.pos, 'conditioning', N.den, 'positive_conditioning'),
++      E(N.den, 'latents', N.dec, 'latents'),
++    ];
++    if (useCfg) {
++      nodes[N.neg] = { id: N.neg, type: 'qwen_image_text_encoder', prompt: negative || ' ', quantization: 'none', is_intermediate: true };
++      edges.push(E(N.loader, 'qwen_vl_encoder', N.neg, 'qwen_vl_encoder'), E(N.neg, 'conditioning', N.den, 'negative_conditioning'));
++    }
++    if (edit) {
++      nodes[N.pos].reference_images = [{ image_name: imageName }].concat(refImage ? [{ image_name: refImage.imageName }] : []);
++      // ~1024² area, sides snapped to 32 — the scale Qwen Image Edit was trained on (Invoke's calculateQwenImageEditRefDimensions).
++      const ratio = src.width / src.height; const w = Math.sqrt(1024 * 1024 * ratio);
++      nodes[N.ref] = { id: N.ref, type: 'qwen_image_i2l', image: { image_name: imageName }, width: round(w, 32), height: round(w / ratio, 32), is_intermediate: true };
++      edges.push(E(N.loader, 'vae', N.ref, 'vae'), E(N.ref, 'latents', N.den, 'reference_latents'));
++    } else if (img2img) {
++      nodes[N.resize] = { id: N.resize, type: 'img_resize', image: { image_name: imageName }, width, height, resample_mode: 'lanczos', is_intermediate: true };
++      nodes[N.enc] = { id: N.enc, type: 'qwen_image_i2l', is_intermediate: true };
++      edges.push(E(N.resize, 'image', N.enc, 'image'), E(N.loader, 'vae', N.enc, 'vae'), E(N.enc, 'latents', N.den, 'latents'));
++    }
++    const graph = { id, nodes, edges };
++    spliceLoras(graph, N.loader, ...LORA_NODE['qwen-image']);
++    return { graph, outputId: N.dec };
++  }
++
++  // Z-Image (Turbo). Standalone Qwen3 encoder + FLUX VAE (ae), as registered on the server. img2img with a photo,
++  // text-to-image without one.
++  function zImageGraph({ model, imageName, width, height, prompt, negative, strength, steps, cfg, seed }) {
++    const id = uid('g');
++    const N = { loader: `${id}_loader`, pos: `${id}_pos`, neg: `${id}_neg`, resize: `${id}_resize`, enc: `${id}_enc`, den: `${id}_den`, dec: `${id}_dec` };
++    const q = state.subModels.qwen3_encoder.find((x) => /z-?image/i.test(x.name)) || state.subModels.qwen3_encoder[0];
++    const vae = state.subModels.vae.find((v) => v.base === 'z-image') || state.subModels.vae.find((v) => v.base === 'flux');
++    if (!q || !vae) throw new Error('Z-Image needs a Qwen3 encoder and the FLUX VAE (ae) installed on the server.');
++    const useCfg = cfg > 1;
++    const nodes = {
++      [N.loader]: { id: N.loader, type: 'z_image_model_loader', model: idField(model), qwen3_encoder_model: idField(q), vae_model: idField(vae), is_intermediate: true },
++      [N.pos]: { id: N.pos, type: 'z_image_text_encoder', prompt, is_intermediate: true },
++      [N.den]: {
++        id: N.den, type: 'z_image_denoise', steps, guidance_scale: Math.max(1, cfg), width, height, seed, scheduler: 'euler',
++        denoising_start: imageName ? Math.max(0, Math.min(1, 1 - strength)) : 0, denoising_end: 1, is_intermediate: true,
++      },
++      [N.dec]: { id: N.dec, type: 'z_image_l2i', is_intermediate: false, use_cache: false },
++    };
++    const E = (s, sf, d, df) => ({ source: { node_id: s, field: sf }, destination: { node_id: d, field: df } });
++    const edges = [
++      E(N.loader, 'qwen3_encoder', N.pos, 'qwen3_encoder'),
++      E(N.loader, 'transformer', N.den, 'transformer'),
++      E(N.loader, 'vae', N.dec, 'vae'),
++      E(N.pos, 'conditioning', N.den, 'positive_conditioning'),
++      E(N.den, 'latents', N.dec, 'latents'),
++    ];
++    if (useCfg) {
++      nodes[N.neg] = { id: N.neg, type: 'z_image_text_encoder', prompt: negative || ' ', is_intermediate: true };
++      edges.push(E(N.loader, 'qwen3_encoder', N.neg, 'qwen3_encoder'), E(N.neg, 'conditioning', N.den, 'negative_conditioning'));
++    }
++    if (imageName) {
++      nodes[N.resize] = { id: N.resize, type: 'img_resize', image: { image_name: imageName }, width, height, resample_mode: 'lanczos', is_intermediate: true };
++      nodes[N.enc] = { id: N.enc, type: 'z_image_i2l', is_intermediate: true };
++      edges.push(E(N.resize, 'image', N.enc, 'image'), E(N.loader, 'vae', N.enc, 'vae'), E(N.enc, 'latents', N.den, 'latents'));
++    }
++    const graph = { id, nodes, edges };
++    spliceLoras(graph, N.loader, ...LORA_NODE['z-image']);
++    return { graph, outputId: N.dec };
++  }
++
+   // ---------- Pinch-zoom / pan ----------
+   // Pointer-events based so it works with touch (pinch), trackpad/mouse (wheel + drag). Double-tap resets.
+diff --git a/index.html b/index.html
+index 42cb6f3..4f80e9f 100644
+--- a/index.html
++++ b/index.html
+@@ -58,7 +58,16 @@
+           <button class="ghost small" id="btn-change-photo" hidden>Change photo</button>
+           <button class="ghost small" id="btn-paste-photo">📋 Paste</button>
++          <button class="ghost small" id="btn-no-photo" hidden>✕ No photo</button>
+           <span class="grow"></span>
+           <span class="meta" id="photo-meta"></span>
+         </div>
++        <div id="t2i-row" hidden>
++          <p class="meta">No photo: this model makes a new image from your prompt. Shape:</p>
++          <div class="seg" id="t2i-shape">
++            <button data-shape="square" class="active">⬜ Square</button>
++            <button data-shape="portrait">▯ Portrait</button>
++            <button data-shape="landscape">▭ Landscape</button>
++          </div>
++        </div>
+       </div>
+ 

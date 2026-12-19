@@ -22,6 +22,29 @@ Plan and measurements: `foss-setup/docs/invokeai-plan.md`.
 
 It is unavailable when the rig is in CachyOS mode or while a game is streaming to the Deck.
 
+## On your phone
+
+1. Open **invoke.tabaska.us/mobile/** (Homepage → AI → InvokeAI Mobile). The desktop app at
+   invoke.tabaska.us is unchanged.
+2. To make it an app: in Safari tap **Share → Add to Home Screen**. It opens full screen as **Invoke**.
+3. If InvokeAI is asleep you see the same **"Starting InvokeAI…"** page. When it is ready, the
+   phone app opens by itself.
+4. Sign in with your InvokeAI email and password. The phone remembers the sign-in.
+5. **Edit a photo:** pick **Qwen Image Edit 2511**, tap the camera box, choose a photo, keep
+   **Edit photo** selected, and type the change ("make the scarf blue"). About 1 minute.
+6. **Make an image without a photo:** pick **Z-Image Turbo** (about 15 s) or **Qwen Image 2512**
+   (slower, better text and detail). Leave the photo box empty and pick a shape. If a photo is
+   already there, tap **✕ No photo**.
+7. **Restyle:** with a photo and **Restyle** (or Z-Image / Qwen Image 2512), the whole photo is
+   redrawn. **Advanced → Strength** sets how far it moves from the original.
+
+The Lightning LoRA switches on by itself the first time you pick each Qwen model (8 steps, CFG 1).
+Turning it off sets 30 steps at CFG 4, which is about 3 minutes per image. Images land in the 🕘
+history and in the desktop app's gallery. **Keep face & hair** (on by default) adds a likeness clause
+to the prompt when there is a photo. Turn it off for scenes without a person.
+
+If a message says **"InvokeAI is asleep"**, a chat model took the GPU back. Reload the page to wake it.
+
 ## How it is wired
 
 | Piece | Where |
@@ -34,6 +57,18 @@ It is unavailable when the rig is in CachyOS mode or while a game is streaming t
 | Edge | mini Caddy `invoke.{$DOMAIN}` → `192.168.10.12:9090`; firewall rule `rig-invokeai-in` admits only the mini |
 | Wake page | `/opt/stacks/caddy/site/invoke-wake/` (served on 502/503/504), `/__wake` → llama-swap `/upstream/invokeai/…` |
 | Gaming mode | `gaming-mode.ps1 enter` stops the task and its processes |
+| Phone UI (rig-win-13) | [mbriney/InvokeAI-Mobile](https://github.com/mbriney/InvokeAI-Mobile) pinned `0aac561` + `qwen-zimage.patch`, built by `/opt/stacks/caddy/invoke-mobile/build.sh` into `/opt/stacks/caddy/site/invoke-mobile/` (gitignored), served at `/mobile/` by the same vhost |
+
+**Phone UI notes.** It is served from the same origin as the API, so `invokeai.yaml` needs no CORS
+entry. The page itself (`/mobile/`, `/mobile/index.html`) sits behind a Caddy `forward_auth` probe of
+`:9090/api/v1/app/version`. If InvokeAI is down, the probe 502s, the wake page is served, and it
+reloads back into the app. Upstream only knows SD/SDXL/FLUX and needs a photo for every image. The
+patch adds Qwen Image (Edit) and Z-Image graphs that copy Invoke 7's own `buildQwenImageGraph`
+(the photo goes to the VL encoder plus ~1 MP `reference_latents`). It also adds text-to-image with
+no photo, and splits Edit and Generate LoRAs by name, because these LoRA records have no variant.
+Upstream has **no license**: only `build.sh` and the patch are in git, never the built files.
+**Upgrade:** bump `PIN` in `build.sh` and run it on the mini. If `git apply` fails, re-apply
+the edits on the new upstream and regenerate the patch with `git diff -U2`.
 
 **Why the UI does not go through llama-swap:** with llama-swap v280, an open websocket through
 `/upstream/<lane>` keeps that lane loaded forever and **blocks every other lane** in the group
@@ -52,7 +87,11 @@ register-models, `invokeai.yaml`), `configs/host/rig-windows/llama/invoke-shim.p
   image, fetches the PNG, then unloads the lane. **Skips** (`SKIP_GPU_BUSY`) when an LLM lane
   holds the card, so it never interrupts a bot.
 
-All three are gated `rig_mode: windows`. The lane and e2e checks also pause while a game is
+- `rig-win-invoke-mobile`: `/mobile/` serves the patched phone app (never wakes it). While
+  InvokeAI is already up, it also checks that every node type and field the patch sends still
+  exists in InvokeAI's schema. That catches an InvokeAI upgrade that would silently break the phone.
+
+All four are gated `rig_mode: windows`. The lane and e2e checks also pause while a game is
 streaming.
 
 ## Troubleshooting
@@ -72,6 +111,12 @@ streaming.
   - Undo: delete that profile in Profile Inspector.
   - A pre-change backup of every custom profile is in
     `C:\llm\tools\nvidiaProfileInspector\3.0.2.1\CustomProfiles_2026-12-18_13-39-12.nip`.
+- **Phone app shows no models, or "not the patched build":** re-run
+  `/opt/stacks/caddy/invoke-mobile/build.sh` on the mini. On an iPhone, delete and re-add the
+  Home Screen icon if it keeps showing an old version.
+- **`rig-win-invoke-mobile` reports schema drift after an InvokeAI upgrade:** the listed node or
+  field was renamed. Update `qwenGraph`/`zImageGraph` in the patch to Invoke's new
+  `buildQwenImageGraph.ts` / `buildZImageGraph.ts` (`frontend/webv1/.../graph/generation/`) and rebuild.
 - **Card not handed back:** `POST http://192.168.10.12:9292/api/models/unload/invokeai`, or
   `Stop-ScheduledTask \rig\rig-invokeai` and kill python processes under `C:\llm\invokeai`.
 - **Upgrade:** back up `root\databases` first. InvokeAI's database migrations are one-way.

@@ -48,3 +48,24 @@ ntfy/.phone-password
 
 # host-side rollback backups
 *.bak-*
+libreseerr/__pycache__/
+
+# fix-37: navidrome nightly DB dumps (16MB+, restic covers the live dir)
+navidrome/backup/
+
+# journaling stack runtime state (bind mounts) — never version (n8n/config holds the encryption key)
+journaling/memos/
+journaling/n8n/*
+!journaling/n8n/*.workflow.json
+journaling/whisper-cache/
+
+# glue-12: host-side backup blobs (nightly DB dumps + retirement archives incl. a
+# vaultwarden.sqlite secret) — never version.
+backups/
+# glue-12: syncthing (foss-03 mini node) runtime — device key.pem/cert.pem, config.xml
+# (device ID + GUI creds), index-v2 db, Sync/ markers — never version. Ship compose.yaml only.
+syncthing/home/
+
+# rig-win-13: InvokeAI-Mobile build output (upstream is unlicensed; only build.sh + the patch are versioned)
+caddy/site/invoke-mobile/
+caddy/site/invoke-mobile.*/

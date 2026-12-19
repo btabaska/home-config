@@ -190,6 +190,19 @@ checks:
     task_id: rig-win-11
     runbook: wiki/docs/runbooks/invokeai.md
 
+  # rig-win-13: the phone UI at invoke.tabaska.us/mobile/ (InvokeAI-Mobile + homelab Qwen/Z-Image patch).
+  # Never wakes InvokeAI: always proves the patched bundle is served; while InvokeAI is already up it also
+  # proves every node type/field the patch's graphs send still exists in InvokeAI's schema (upgrade drift).
+  - id: rig-win-invoke-mobile
+    name: "InvokeAI Mobile: /mobile/ serves the patched phone app; its Qwen/Z-Image graph nodes exist in InvokeAI"
+    host: mini
+    rig_mode: windows
+    cmd: bash /opt/verification/bin/invoke-mobile-probe.sh
+    expect: '^INVOKE_MOBILE_OK '
+    severity: warn
+    task_id: rig-win-13
+    runbook: wiki/docs/runbooks/invokeai.md
+
   - id: rig-win-invokeai-lane
     name: "InvokeAI: llama-swap on the rig defines the invokeai lane"
     host: mini

@@ -15786,6 +15786,31 @@
   "verify": "acceptance-test.py prints ACCEPT_OK; llama-swap down only during the run; the LoRA appears in InvokeAI as '<job> (my LoRA)' and changes the image"
  },
  {
+  "id": "rig-win-13",
+  "title": "InvokeAI on the phone: InvokeAI-Mobile (patched for Qwen Image/Edit + Z-Image) at invoke.tabaska.us/mobile/, Homepage tile",
+  "host": "mini",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-11"
+  ],
+  "estimate": "2 hr",
+  "required": false,
+  "track": "ops",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-18: use InvokeAI from the phone, in addition to the desktop UI. mbriney/InvokeAI-Mobile (static, unlicensed) pinned 0aac561; upstream only builds SD/SDXL/FLUX graphs and needs a photo for every image, so none of the installed models showed. Operator chose to patch it (over adding FLUX.2 Klein, whose 'uncensored' variants only swap the text encoder): caddy/invoke-mobile/qwen-zimage.patch adds Qwen Image 2512 / Edit 2511 and Z-Image Turbo graphs mirroring Invoke 7's buildQwenImageGraph/buildZImageGraph, text-to-image without a photo (square/portrait/landscape), Lightning LoRA auto-on per Qwen model, Edit/Generate LoRA split by name, and a 'reload to wake' message on Caddy's 502. build.sh clones the pin, applies the patch, writes a same-origin config.js into caddy/site/invoke-mobile (gitignored; only the patch is in git). Served by the invoke vhost at /mobile/ (same origin, no CORS change); the page shell sits behind a forward_auth probe of InvokeAI's version endpoint so asleep -> wake page -> reloads into the app. Check rig-win-invoke-mobile.",
+  "steps": [
+   "Patch upstream for Qwen Image/Edit + Z-Image + text-to-image; build.sh + gitignore",
+   "Caddy /mobile/ route (same origin, forward_auth-gated shell, wake page on 502)",
+   "Homepage tile + catalog row",
+   "Check rig-win-invoke-mobile (bundle + InvokeAI schema contract); negative-tested",
+   "Live phone-viewport e2e: Z-Image txt2img, Qwen Edit photo edit, Qwen 2512 txt2img, Z-Image restyle",
+   "Runbook section in runbooks/invokeai.md"
+  ],
+  "verify": "Phone-viewport browser run against invoke.tabaska.us/mobile/ signs in and makes images with all three models; rig-win-invoke-mobile passes."
+ },
+ {
   "id": "rig-win-06",
   "title": "Rig dual-boot follow-ups (operator decisions)",
   "host": "rig",
