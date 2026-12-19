@@ -1,6 +1,6 @@
 # Roadmap — ops
 
-62 task(s). Status mirrors `docs/progress.json` (the source of truth).
+63 task(s). Status mirrors `docs/progress.json` (the source of truth).
 
 | Task | Title | Status | Effort |
 |---|---|---|---|
@@ -61,6 +61,7 @@
 | `rig-win-11` | InvokeAI 7 on the rig (Windows mode) at invoke.tabaska.us: beginner image gen + prompt editing, GPU handed back via a llama-swap lifecycle lane | ✅ done | 5 hr |
 | `rig-win-12` | LoRA training on the rig (Windows mode): ai-toolkit at lora.tabaska.us, training mode owns the GPU, trained LoRAs auto-register in InvokeAI | ✅ done | 5 hr |
 | `rig-win-13` | InvokeAI on the phone: InvokeAI-Mobile (patched for Qwen Image/Edit + Z-Image) at invoke.tabaska.us/mobile/, Homepage tile | ✅ done | 2 hr |
+| `rig-win-14` | Civitai LoRAs for InvokeAI: fetch-civitai-loras.sh (token stays on the Mac) + Z-Image NSFW Unlocked LoRA (V1) | ✅ done | 30 min |
 | `sbom-01` | Deploy OWASP Dependency-Track v5 (the SBOM / vulnerability dashboard) | 🗑️ retired | 45-60 min |
 | `sbom-02` | Nightly SBOMs with Syft + Grype, uploaded to Dependency-Track | 🗑️ retired | 45-60 min/host |
 | `sbom-03` | Track /etc in Git with etckeeper (auto-commit on every package op) | ✅ done | 30-45 min/host |
