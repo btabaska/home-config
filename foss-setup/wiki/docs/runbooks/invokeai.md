@@ -23,15 +23,25 @@ Plan and measurements: `foss-setup/docs/invokeai-plan.md`.
 6. **Uncensored edit (rig-win-15):** pick **Klein 9B Miraclein 4.5 NSFW (FP8)**, add your photo as a
    reference image and describe the change. It is a FLUX.2 Klein 9B finetune that both makes and edits
    images without the base model's filtering (12 steps, CFG 1). The other Klein option is
-   **FLUX.2 Klein 9B (int8)** (the official weights) with **Klein Big Love K-Edit1 LoRA (edit)** at 1.0
-   for edits, and **Klein NSFW Unlocked LoRA (V2)** (trigger words *nude*, *naked*) on either.
+   **FLUX.2 Klein 9B (int8)** (the official weights, which also edit). **Klein NSFW Unlocked LoRA (V2)**
+   (trigger words *nude*, *naked*) works on either.
 7. **Krea 2:** pick **Krea-2 Turbo (int8)** (8 steps, CFG 1) and add **Krea 2 NSFW Unlocked LoRA (V4)**
    at 0.6–1.0 for uncensored results. It makes images from a prompt; it does not edit.
 8. **Expand Prompt / Image to Prompt:** in the prompt box, **Expand Prompt** rewrites a short idea into
    a full prompt with **Qwen3.5 4B Uncensored (prompt writer)**, a text model that runs inside InvokeAI
    and can also read an image. **Image to Prompt** describes an image as a prompt with **LLaVA Onevision
-   Qwen2 7B**. Both run on the rig; nothing leaves it. Each takes 5–20 s.
-9. **Upscale:** **4xNomos8kSC** (sharpest on photos) and **RealESRGAN_x4plus** are installed.
+   Qwen2 7B**. Both run on the rig; nothing leaves it. Each takes 5–20 s. In Expand Prompt, pick the
+   **Uncensored image prompt** system prompt once (the browser remembers it): the built-in *Default* makes
+   the 4B model write a markdown story with a title. The model-specific presets (Krea 2, Z-Image, FLUX.2,
+   Qwen-Image Edit) also work.
+9. **Upscale:** **4xNomos8kSC** (sharpest on photos) and **RealESRGAN_x4plus** are installed. In the
+   desktop **Upscale** tab, *Model only* runs just the upscaler (1024² → 4096² in about 2 min); *Refine*
+   adds a detail pass (about 3 min).
+
+Every image model comes with its text encoder and VAE pre-selected (Components section), set as model
+defaults by `register-models.py` (`PARTS`). Without them the desktop shows **"Invoke · 2 issues"** and
+will not run. A choice you save in the UI is kept. Switching models does not change steps or CFG (under
+**Render**): Miraclein suggests 12 steps / CFG 1.1 and Krea-2 8 steps, though 4 steps already looks good on both.
 
 It is unavailable when the rig is in CachyOS mode or while a game is streaming to the Deck.
 
@@ -127,7 +137,8 @@ fetch-civitai-loras, register-models, `invokeai.yaml`), `configs/host/rig-window
   Edit graph), then asks the text LLM what colour the edited apple is and needs "green". One answer
   proves the edit model, the text model and its vision. Random seed each run (a fixed seed hits
   InvokeAI's result cache). Then unloads the lane. **Skips** (`SKIP_GPU_BUSY`) when an LLM lane
-  holds the card, so it never interrupts a bot.
+  holds the card, so it never interrupts a bot. It also fails (`desktop parts unset`) when a main model
+  has no default encoder + VAE, which would block the desktop UI.
 
 - `rig-win-invoke-mobile`: `/mobile/` serves the patched phone app (never wakes it). While
   InvokeAI is already up, it also checks that every node type and field the patch sends still

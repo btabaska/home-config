@@ -9,6 +9,7 @@ model, the text model and its vision all work. Never evicts an LLM: if
 another lane holds the card it prints INVOKEAI_E2E_SKIP_GPU_BUSY (the ldr-research-e2e convention).
 If this run woke InvokeAI it hands the card back afterwards (llama-swap unload of that lane), so a test never
 leaves the lane resident. Env: INVOKEAI_ADMIN_EMAIL / INVOKEAI_ADMIN_PASSWORD (vault invokeai.*).
+Also fails when a main model has no default encoder + VAE (the desktop UI would show "Invoke - 2 issues").
 Output: INVOKEAI_E2E_OK gen=<s> edit=<s> llm=<s> bytes=<n> | INVOKEAI_E2E_SKIP_GPU_BUSY [lanes] | INVOKEAI_E2E_FAIL <why>
 """
 import json
@@ -71,6 +72,11 @@ def main():
         missing = [n for n in (MODEL, ENCODER, VAE, KLEIN, KLEIN_ENC, KLEIN_VAE, TEXT_LLM) if n not in by]
         if missing:
             fail(f"models missing {missing}")
+        # The desktop UI blocks Invoke ("2 issues") on a main model with no default encoder + VAE (register-models.py PARTS)
+        bare = [m["name"] for m in models["models"] if m["type"] == "main"
+                and not ((m.get("default_settings") or {}).get("vae") and (m.get("default_settings") or {}).get("components"))]
+        if bare:
+            fail(f"desktop parts unset {bare}")
         ident = lambda m: {k: m[k] for k in ("key", "hash", "name", "base", "type")}
         seed = random.randrange(2**31)  # a fixed seed hits InvokeAI's result cache (~2 s) and tests nothing
 

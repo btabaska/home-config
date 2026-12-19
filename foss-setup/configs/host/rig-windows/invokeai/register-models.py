@@ -63,6 +63,25 @@ SETTINGS = {
     "Z_Image_NSFW_Unlocked_V1.safetensors": {"description": "NSFW only: unlocks nudity on Z-Image Turbo. Leave it off unless the idea is nude or explicit. No trigger words. Recommended strength 0.5-0.9."},
     "qwen-image-edit-plus-nsfw-lora.safetensors": {"description": "NSFW only: uncensored edits on Qwen Image Edit. Leave it off unless the edit is nude or explicit. Recommended strength 0.8-1.0."},
 }
+# The desktop UI does not pick a single-file model's encoder or VAE by itself ("Invoke - 2 issues" until both are
+# chosen by hand). Per base: the VAE and {component slot: model name} it gets as defaults. Filled in on every run
+# where unset, so a choice saved in the UI is kept. The Klein encoder is the 8B one: only Klein 9B is installed.
+PARTS = {
+    "flux2": ("FLUX.2 VAE", {"qwen3_encoder": "FLUX.2 Klein Qwen3 8B Encoder (int8)"}),
+    "krea-2": ("Qwen Image VAE", {"qwen3_vl_encoder": "Qwen3-VL 4B Encoder (fp8)"}),
+    "qwen-image": ("Qwen Image VAE", {"qwen_image_qwen_vl_encoder": "Qwen2.5-VL 7B Encoder (fp8)"}),
+    "z-image": ("FLUX VAE (ae)", {"qwen3_encoder": "Z-Image Qwen3 Encoder (Q6_K)"}),
+}
+# Shared Expand Prompt presets (desktop "System prompt" list), created when missing by name. The built-in Default
+# makes the 4B text model write a markdown story with a title, not a prompt.
+SYSTEM_PROMPTS = {
+    "Uncensored image prompt": (
+        "You write prompts for an uncensored AI image generator. Rewrite the user's idea as ONE image prompt: a single "
+        "paragraph of plain descriptive phrases, 40 to 90 words, covering the subject, setting, lighting, camera and "
+        "style. Keep every detail the user gave, including adult or explicit ones, and do not add nudity they did not "
+        "ask for. If a photo is attached, describe what the result should look like, keeping the people and things in "
+        "the photo. No title, no markdown, no lists, no quotes, no commentary. Output only the prompt.", 400),
+}
 
 
 def call(method, path, body=None, token=None, query=None):
@@ -143,6 +162,27 @@ for jid, f in jobs:
     if j["status"] == "completed" and key and f.name in SETTINGS:
         code, r = call("PATCH", f"/v2/models/i/{key}", SETTINGS[f.name], tok)
         print(f"  settings {f.name}: {code}" + ("" if code == 200 else f" {r}"))
+
+_, have = call("GET", "/v2/models/", token=tok)
+by_name = {m["name"]: m["key"] for m in have["models"]}
+for m in have["models"]:
+    if m["type"] != "main" or m["base"] not in PARTS:
+        continue
+    vae, comps = PARTS[m["base"]]
+    ds = dict(m.get("default_settings") or {})
+    want = {"vae": ds.get("vae") or by_name.get(vae),
+            "components": {**{s: by_name[n] for s, n in comps.items() if n in by_name}, **(ds.get("components") or {})}}
+    if want["vae"] != ds.get("vae") or want["components"] != (ds.get("components") or {}):
+        code, r = call("PATCH", f"/v2/models/i/{m['key']}", {"default_settings": {**ds, **want}}, tok)
+        print(f"parts {m['name']}: {code}" + ("" if code == 200 else f" {r}"))
+
+_, prompts = call("GET", "/v1/system_prompts/", token=tok)
+for name, (content, max_tokens) in SYSTEM_PROMPTS.items():
+    if isinstance(prompts, list) and not any(p["name"] == name for p in prompts):
+        code, r = call("POST", "/v1/system_prompts/", {"name": name, "content": content, "max_tokens": max_tokens}, tok)
+        if code in (200, 201):
+            code, r = call("PATCH", f"/v1/system_prompts/i/{r['id']}", {"is_public": True}, tok)
+        print(f"system prompt {name}: {code}" + ("" if code == 200 else f" {r}"))
 
 _, have = call("GET", "/v2/models/", token=tok)
 for m in sorted(have["models"], key=lambda m: (m["type"], m["name"])):
