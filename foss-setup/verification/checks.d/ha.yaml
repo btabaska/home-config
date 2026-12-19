@@ -266,6 +266,7 @@ checks:
   - id: ha-assist-conversation-e2e
     name: "HA Assist LLM agent answers /api/conversation/process end-to-end (rig Ollama path)"
     host: mini
+    rig_mode: linux    # rig-win-05: the rig_ollama_assist agent is Ollama on CachyOS; the rig is only reached via HA, so RIG_REF can't see it
     timeout: 60
     cmd: >-
       curl -s -m 45 -X POST http://192.168.10.50:8123/api/conversation/process

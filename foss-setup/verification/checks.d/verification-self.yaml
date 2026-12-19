@@ -12,6 +12,7 @@ checks:
   - id: llm-triage-completion-e2e
     name: "verify-04 LLM triage: real completion succeeds (not just /models 200)"
     host: mini
+    rig_mode: linux    # rig-win-05: triage defaults to CachyOS llama-swap (cachyos.tailb31641:9292); the rig hostname is in the script, so RIG_REF can't see it
     cmd: /opt/verification/bin/llm-triage-probe.sh
     expect: TRIAGE_LLM_OK
     severity: warn
