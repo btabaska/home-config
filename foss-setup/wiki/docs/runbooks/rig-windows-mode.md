@@ -78,6 +78,13 @@ EOF
   `Start-ScheduledTask -TaskPath \rig\ -TaskName rig-strata`.
 - **Restart WSL services:** `wsl --shutdown`, then `Start-ScheduledTask -TaskPath \rig\ -TaskName rig-wsl`.
   The containers come back through `restart: unless-stopped`.
+  **Hung WSL VM** (2026-12-18 23:26): every new `wsl.exe` fails `Wsl/Service/0x8007274c`, `vmmemWSL`
+  burns ~20 cores, LiteLLM :4000 times out (`rig-win-gateway` → `litellm=000`), and a whisperx
+  request sits in flight with the GPU at 0 %. llama-swap won't swap while that request is open, so
+  every Hermes strata call queues behind it (one waited 54 min). Kill the client holding the
+  request (`pgrep -f audio/transcriptions` on the Mac), then do the restart above; it took 31 s.
+  It began with a whisperx lane stop and restart during a lane swap (q4u probe vs the nightly Chapo
+  queue). The VM was gone before the cause inside it could be read.
 - **Change the gateway:** edit `configs/host/rig-windows/wsl/ai-gateway/` in the repo,
   copy to `C:\llm\wsl\ai-gateway\`, then in WSL `install` the files into `/opt/ai-gateway`
   and `docker compose up -d --force-recreate litellm` (a replaced bind-mounted file is not seen
