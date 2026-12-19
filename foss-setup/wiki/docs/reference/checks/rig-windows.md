@@ -136,7 +136,7 @@ curl -sk -m 10 --resolve invoke.tabaska.us:443:127.0.0.1 https://invoke.tabaska.
 
 ## `rig-win-invoke-mobile`
 
-InvokeAI Mobile: /mobile/ serves the patched phone app; its Qwen/Z-Image graph nodes exist in InvokeAI
+InvokeAI Mobile: /mobile/ serves the patched phone app; its Qwen/Z-Image/Klein/Krea-2 graph nodes and the expand-prompt route exist in InvokeAI
 
 - **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-13` · **enabled:** True
 - **expects:** `^INVOKE_MOBILE_OK `
@@ -158,7 +158,7 @@ curl -s -m 10 http://192.168.10.12:9292/v1/models | python3 -c "import json,sys;
 
 ## `rig-win-invokeai-e2e`
 
-InvokeAI: wakes via invoke.tabaska.us, signs in, makes a 512px Z-Image image, hands the card back
+InvokeAI: wakes via invoke.tabaska.us, makes a 512px Z-Image image, edits it with uncensored Klein 9B, the text LLM confirms the edit, hands the card back
 
 - **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-11` · **enabled:** True
 - **expects:** `^INVOKEAI_E2E_(OK|SKIP_GPU_BUSY)`
