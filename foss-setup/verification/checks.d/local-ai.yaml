@@ -754,6 +754,7 @@ checks:
     tier: daily
     name: "Unsloth Studio API-key chat rides llama-swap qwen3.8-27b + config drift gate"
     host: mini
+    rig_mode: linux    # Unsloth Studio is CachyOS-only; rig :8210 is hidden in the .py so RIG_REF can't see it
     timeout: 360
     cmd: python3 /opt/verification/bin/unsloth-studio-e2e.py
     expect: '^UNSLOTH_E2E_OK '
