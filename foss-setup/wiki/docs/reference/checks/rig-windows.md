@@ -114,13 +114,13 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 rig-win containers | tr -d '\r' | grep
 
 ## `retro-cable-worker-progress`
 
-retro-cable rig worker: progress.json at the LiveTV root updated within 8 h
+retro-cable rig worker: progress.json at the LiveTV root updated within 8 h (7 d when idle with an empty queue)
 
 - **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-03` · **enabled:** True
 - **expects:** `^WORKER_PROGRESS_OK `
 
 ```bash
-f=/mnt/nas-livetv/progress.json; m=$(stat -c %Y "$f" 2>/dev/null || echo 0); age=$(( $(date +%s) - m )); [ "$age" -lt 28800 ] && echo "WORKER_PROGRESS_OK age=${age}s" || echo "WORKER_PROGRESS_STALE age=${age}s"
+f=/mnt/nas-livetv/progress.json; m=$(stat -c %Y "$f" 2>/dev/null || echo 0); age=$(( $(date +%s) - m )); idle=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(int(d.get("state")=="idle" and sum(g["total"]-g["done"] for g in d.get("groups",[]))==0))' "$f" 2>/dev/null || echo 0); if [ "$age" -lt 28800 ]; then echo "WORKER_PROGRESS_OK age=${age}s"; elif [ "$idle" = 1 ] && [ "$age" -lt 604800 ]; then echo "WORKER_PROGRESS_OK idle_drained age=${age}s"; else echo "WORKER_PROGRESS_STALE age=${age}s idle_drained=${idle}"; fi
 ```
 
 ## `rig-win-invokeai-vhost`

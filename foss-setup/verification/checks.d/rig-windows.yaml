@@ -160,13 +160,18 @@ checks:
   # ends and as `idle` at the end of every pass (worker interval 6 h), so >8 h stale means
   # the worker is stopped, wedged, or the rig is down — whichever OS it is in.
   - id: retro-cable-worker-progress
-    name: "retro-cable rig worker: progress.json at the LiveTV root updated within 8 h"
+    name: "retro-cable rig worker: progress.json at the LiveTV root updated within 8 h (7 d when idle with an empty queue)"
     host: mini
     rig_mode: any
+    # An idle worker stops rewriting progress.json, so a drained queue (state idle, 0 remaining)
+    # gets the 7 d allowance instead of falsely paging STALE 8 h after the last encode.
     cmd: >-
       f=/mnt/nas-livetv/progress.json; m=$(stat -c %Y "$f" 2>/dev/null || echo 0);
-      age=$(( $(date +%s) - m )); [ "$age" -lt 28800 ]
-      && echo "WORKER_PROGRESS_OK age=${age}s" || echo "WORKER_PROGRESS_STALE age=${age}s"
+      age=$(( $(date +%s) - m ));
+      idle=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(int(d.get("state")=="idle" and sum(g["total"]-g["done"] for g in d.get("groups",[]))==0))' "$f" 2>/dev/null || echo 0);
+      if [ "$age" -lt 28800 ]; then echo "WORKER_PROGRESS_OK age=${age}s";
+      elif [ "$idle" = 1 ] && [ "$age" -lt 604800 ]; then echo "WORKER_PROGRESS_OK idle_drained age=${age}s";
+      else echo "WORKER_PROGRESS_STALE age=${age}s idle_drained=${idle}"; fi
     expect: '^WORKER_PROGRESS_OK '
     severity: warn
     task_id: rig-win-03
