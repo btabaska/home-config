@@ -1,6 +1,6 @@
 # Checks — today
 
-`foss-setup/verification/checks.d/today.yaml` — 5 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/today.yaml` — 6 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `today-edition-fresh`
 
@@ -55,6 +55,17 @@ today.tabaska.us edition carries the Naturalist's 'world around you' note (read-
 
 ```bash
 python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); e=json.load(u.urlopen('https://today.tabaska.us/api/edition/'+d,timeout=20)) if n.hour>=10 else None; t=((e or {}).get('nature') or '').strip(); ok=e is None or (40<=len(t)<=900); print(('NATURE_OK' if ok else 'NATURE_BAD')+(' before-10' if e is None else ' chars=%d'%len(t)))"
+```
+
+## `today-admin-settings`
+
+today.tabaska.us/admin: settings + guidance the build reads are valid, and today's paper reported in (read-29)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-29` · **enabled:** True
+- **expects:** `^ADMIN_OK `
+
+```bash
+python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); s=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)); a=u.urlopen('https://today.tabaska.us/admin',timeout=20).read().decode(); m=json.load(u.urlopen('https://today.tabaska.us/api/metrics?days=1',timeout=30)); keys=set(s.get('defaults',{})); day=[x for x in m.get('per_day',[]) if x['date']==d]; printed=bool(day and day[0].get('paper')); ok=keys and keys<=set(s.get('settings',{})) and 'long-term guidance' in s.get('taste','') and all(h in a for h in ('id=\"guidance\"','id=\"blocked\"','id=\"paper\"','id=\"metrics\"','id=\"log\"')) and (printed or n.hour<9); print(('ADMIN_OK' if ok else 'ADMIN_BAD')+' keys=%d guidance=%d open_suggestions=%d paper_today=%s'%(len(keys),len([g for g in s.get('guidance',[]) if g.get('live')]),len(s.get('suggestions',[])),printed))"
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

@@ -6,38 +6,89 @@ Step 1: serves editions built on the Mac by ~/.hermes/scripts/today-build.py and
 "Less like this" and "Block" (with an optional "what didn't you like?"); free-text notes become
 plain rules on the Mac (today-build.py --learn) and come back through /api/rules. Hide rules apply
 to the page at once; votes and rules shape tomorrow's ranking.
+Step 5 (2026-12-19): /admin, the paper's one settings store. Printed-paper settings, front-page
+tuning (topic weights, keyword boosts, per-topic limits), long-term guidance (the taste notes the
+morning ranking reads), blocks, suggestions, metrics and a change log with undo. The Mac scripts read
+it through GET /api/settings (~/.hermes/scripts/paper_rules.py keeps a copy for when the site is down);
+the Paperboy bot writes it through POST /api/admin after his yes in chat. Topic weights and boosts
+apply when a page is shown, so a change here moves the site's (and the printed paper's) top 5 at once.
 
 Stdlib only. One reading column in a fixed order (top 5, topics, folded "more", what I've learned),
 because he has NVLD: linear text, no grids, same shape every day. No scripts: plain HTML forms.
 
-Routes: GET / /d/DATE /archive /healthz /api/feedback /api/edition/DATE /comics/DATE/FILE
-        POST /act (browser forms; same-origin only)   POST /api/rules (Mac; bearer token)
+Routes: GET / /d/DATE /archive /admin /healthz /api/feedback /api/edition/DATE /api/settings /api/metrics
+        GET /comics/DATE/FILE /paper/DATE.pdf
+        POST /act and /admin/act (browser forms; same-origin only)   POST /api/rules (Mac; bearer token)
         POST /api/note {"text"} and /api/ruleoff {"rule"} (the Paperboy bot, after his yes in chat; bearer token)
+        POST /api/admin {"op", ...} (Paperboy and the paper script; bearer token): the same ops as the admin forms
 Everything from the feeds and from feedback is escaped. Form posts from other sites are refused
-(free text here ends up in the bot's prompt).
+(free text here ends up in the bot's prompt). /admin has no login on purpose: the site is LAN/tailnet only.
 """
+import hashlib
 import html
 import json
 import os
 import re
 import sqlite3
 import time
+from collections import Counter
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 DATA = Path(os.environ.get('TODAY_DATA', '/data'))
 EDITIONS = DATA / 'editions'
 DB = DATA / 'feedback' / 'feedback.db'
 TOKEN = os.environ.get('TODAY_API_TOKEN', '')
 ORIGIN = os.environ.get('TODAY_ORIGIN', 'https://today.tabaska.us')
-SHOWN_PER_TOPIC = 6
-SHOWN_MIN_SCORE = 5
 MAX_TEXT = 400
 NOT_NEWS = ('Rochester', 'Comics')  # sections of their own, never in the top 5 or the topic list
 IMG_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'gif': 'image/gif', 'webp': 'image/webp'}
+
+# ------------------------------------------------------------------ settings (one store: this site)
+# The printed paper's keys are the ones paper_rules.py used to keep in ~/newsbriefs/paperboy/rules.yaml.
+# A missing or bad value means the default, which is how the paper worked before.
+NEWS_TOPICS = ['Games', 'Nintendo', 'Apple', 'Tech & AI', 'World & Politics', 'Science & Health', 'Culture', 'Satire']
+SECTIONS = ['more_headlines', 'neighborhood', 'events', 'movies', 'desks', 'comics']
+SECTION_NAMES = {'more_headlines': 'More headlines', 'neighborhood': 'Your neighborhood',
+                 'events': 'Around Rochester events', 'movies': 'At the movies', 'desks': 'Reporter desks',
+                 'comics': 'Comics'}
+DEFAULTS = {
+    'max_pages': 10,         # the paper shrinks its type only past this
+    'color': True,           # the Brother is a color laser
+    'repeat_days': 7,        # nothing prints twice in this many days unless it is real news
+    'more_headlines': 8,     # stories after the top 5, each with its summary
+    'comics': 3,             # besides Calvin and Hobbes, on one page
+    'movie_details': 'first_time',  # first_time: full details once a week, then one line | always | never
+    'skip_sections': [],     # any of SECTIONS to leave off the paper (the site still has them)
+    'desks': {},             # desk name -> {max: items on paper (default 5), top: may reach the top 5 (default false)}
+    'top_per_topic': 2,      # the top 5 takes at most this many stories from one topic
+    'shown_per_topic': 6,    # a topic section shows this many before "N more"
+    'shown_min_score': 5,    # stories below this score start folded under "N more"
+    'topic_weights': {},     # topic -> -3..+3, added to every story score in that topic
+}
+LIMITS = {'max_pages': (1, 20), 'repeat_days': (0, 30), 'more_headlines': (0, 30), 'comics': (0, 4),
+          'top_per_topic': (1, 5), 'shown_per_topic': (1, 30), 'shown_min_score': (1, 10)}
+CHOICES = {'movie_details': ('first_time', 'always', 'never')}
+SAY = {'max_pages': 'Most pages before the type shrinks',
+       'color': 'Print in color',
+       'repeat_days': 'Days a story stays off the paper after it ran (unless there is real news)',
+       'more_headlines': 'More headlines stories after the top 5',
+       'comics': 'Comics besides Calvin and Hobbes',
+       'movie_details': 'When a film gets its full details',
+       'skip_sections': 'Sections left off the paper (the site still has them)',
+       'desks': 'Reporter desk settings',
+       'top_per_topic': 'Most top 5 stories from one topic',
+       'shown_per_topic': 'Stories shown per topic before "more"',
+       'shown_min_score': 'Lowest score shown before "more"',
+       'topic_weights': 'Topic weights (added to each story score)'}
+MOVIE_SAY = {'first_time': 'Full details the first time in a week, then one line', 'always': 'Full details every time',
+             'never': 'One line every time'}
+PRIORITIES = ('high', 'normal', 'low', 'avoid')  # long-term guidance, as the ranking prompt reads it
+PRIORITY_SAY = {'high': 'Top interest', 'normal': 'Interest', 'low': 'Low interest', 'avoid': 'Avoid'}
+WEIGHT_SAY = {-3: 'much less', -2: 'less', -1: 'a little less', 0: 'normal', 1: 'a little more', 2: 'more', 3: 'much more'}
 
 CSS = """
 :root{--bg:#fbfaf7;--fg:#1d1c1a;--muted:#6a665e;--rule:#e3dfd6;--accent:#8a3b12;--card:#fffefb;--note:#f3efe6;
@@ -81,8 +132,9 @@ border-radius:6px;padding:4px 10px;list-style:none}
 .acts details summary::-webkit-details-marker{display:none}
 .acts details[open]{flex-basis:100%}
 .acts details[open] summary{display:inline-block;margin-bottom:6px}
-textarea,input[type=text]{width:100%;font:inherit;font-size:.95rem;color:var(--fg);background:var(--card);
-border:1px solid var(--rule);border-radius:6px;padding:8px}
+textarea,input[type=text],input[type=number],input[type=date],select{width:100%;font:inherit;font-size:.95rem;color:var(--fg);
+background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:8px}
+input[type=number],select.short{width:auto;min-width:6rem}
 label{display:block;font-size:.9rem;margin-bottom:4px}
 .row{display:flex;gap:8px;margin-top:6px}
 details{margin:10px 0 0}
@@ -104,6 +156,15 @@ h3.sub{font:700 1.1rem Georgia,serif;margin:20px 0 4px}
 .comic{padding:14px 0;border-bottom:1px solid var(--rule)}
 .comic img{display:block;max-width:100%;height:auto;margin:8px auto;background:#fff;border-radius:2px}
 .comic .alt{color:var(--muted);font-size:.9rem;font-style:italic;margin:4px 0 0}
+.field{margin:12px 0}
+.field .hint{margin:2px 0 4px}
+.check{display:flex;gap:8px;align-items:baseline;font-size:.95rem;margin:4px 0}
+.check input{margin:0}
+.box{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:4px 14px 12px;margin:12px 0}
+.stat{padding:4px 0}
+.stat b{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:.75rem;color:var(--muted);border:1px solid var(--rule);border-radius:4px;padding:0 5px;margin-left:4px}
+p.say{margin:6px 0}
 """
 
 
@@ -121,7 +182,18 @@ def db():
         ts REAL, status TEXT DEFAULT 'pending', rule_id INT);
     CREATE TABLE IF NOT EXISTS rules(id INTEGER PRIMARY KEY, text TEXT, kind TEXT, keywords TEXT, sources TEXT,
         topics TEXT, origin TEXT, created REAL, active INT DEFAULT 1);
+    CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT, updated REAL, by TEXT);
+    CREATE TABLE IF NOT EXISTS guidance(id INTEGER PRIMARY KEY, text TEXT, priority TEXT, until TEXT, by TEXT,
+        created REAL, updated REAL, active INT DEFAULT 1);
+    CREATE TABLE IF NOT EXISTS suggestions(id INTEGER PRIMARY KEY, key TEXT UNIQUE, text TEXT, why TEXT,
+        action TEXT, by TEXT, created REAL, status TEXT DEFAULT 'open', decided REAL);
+    CREATE TABLE IF NOT EXISTS changes(id INTEGER PRIMARY KEY, ts REAL, by TEXT, what TEXT, kind TEXT, key TEXT,
+        before TEXT, after TEXT, undone INT DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS paper_runs(date TEXT PRIMARY KEY, ts REAL, pages INT, scale REAL, printed INT,
+        counts TEXT, source TEXT);
     """)
+    if 'amount' not in [r[1] for r in con.execute("PRAGMA table_info(rules)")]:
+        con.execute("ALTER TABLE rules ADD COLUMN amount INT DEFAULT 0")  # boost rules: points added to the score
     return con
 
 
@@ -139,24 +211,177 @@ def opendb():
 def rule_dict(r):
     return {'id': r['id'], 'text': r['text'], 'kind': r['kind'], 'keywords': json.loads(r['keywords'] or '[]'),
             'sources': json.loads(r['sources'] or '[]'), 'topics': json.loads(r['topics'] or '[]'),
-            'origin': r['origin'], 'created': r['created']}
+            'origin': r['origin'], 'created': r['created'], 'amount': r['amount'] or 0}
 
 
 def active_rules(con):
     return [rule_dict(r) for r in con.execute("SELECT * FROM rules WHERE active=1 ORDER BY id")]
 
 
-def rule_hits(rule, st):
-    """A hide rule matches on whole-word keywords (headline+summary), exact source, or exact topic."""
-    if rule['kind'] != 'hide':
-        return False
+def rule_matches(rule, st):
+    """Whole-word keywords (headline+summary), exact source, or exact topic."""
     text = '%s %s' % (st.get('headline', ''), st.get('summary', ''))
     for k in rule['keywords']:
         if k and re.search(r'(?<!\w)%s(?!\w)' % re.escape(k), text, re.I):
             return True
-    if st.get('source') in rule['sources'] or st.get('topic') in rule['topics']:
-        return True
-    return False
+    return st.get('source') in rule['sources'] or st.get('topic') in rule['topics']
+
+
+def rule_hits(rule, st):
+    """A hide rule removes the story from the page and the paper."""
+    return rule['kind'] == 'hide' and rule_matches(rule, st)
+
+
+def log(con, by, what, kind='', key='', before=None, after=None):
+    con.execute("INSERT INTO changes(ts, by, what, kind, key, before, after) VALUES(?,?,?,?,?,?,?)",
+                (time.time(), by, what[:500], kind, key, json.dumps(before), json.dumps(after)))
+
+
+def check_setting(key, value):
+    """The value, typed and validated, or ValueError with a plain reason (same rules as paper_rules.check)."""
+    if key not in DEFAULTS:
+        raise ValueError('unknown setting %r' % key)
+    if key in LIMITS:
+        lo, hi = LIMITS[key]
+        try:
+            v = int(value)
+        except (TypeError, ValueError):
+            raise ValueError('%s must be a whole number' % SAY[key])
+        if not lo <= v <= hi:
+            raise ValueError('%s must be between %d and %d' % (SAY[key], lo, hi))
+        return v
+    if key == 'color':
+        if isinstance(value, bool):
+            return value
+        if str(value).lower() in ('true', 'yes', 'on', '1'):
+            return True
+        if str(value).lower() in ('false', 'no', 'off', '0'):
+            return False
+        raise ValueError('color must be yes or no')
+    if key in CHOICES:
+        if value not in CHOICES[key]:
+            raise ValueError('%s must be one of: %s' % (key, ', '.join(CHOICES[key])))
+        return value
+    if key == 'skip_sections':
+        vals = value if isinstance(value, list) else [x for x in re.split(r'[,\s]+', str(value or '')) if x]
+        bad = [x for x in vals if x not in SECTIONS]
+        if bad:
+            raise ValueError('unknown section %s. Sections: %s' % (', '.join(bad), ', '.join(SECTIONS)))
+        return sorted(set(vals), key=SECTIONS.index)
+    if key == 'desks':
+        if not isinstance(value, dict):
+            raise ValueError('desks must be a mapping of desk name to settings')
+        out = {}
+        for name, d in value.items():
+            d = d if isinstance(d, dict) else {}
+            try:
+                mx = int(d.get('max', 5))
+            except (TypeError, ValueError):
+                raise ValueError('desk %s: max must be a whole number' % name)
+            out[str(name)[:40]] = {'max': max(0, min(mx, 20)), 'top': bool(d.get('top', False))}
+        return out
+    if key == 'topic_weights':
+        if not isinstance(value, dict):
+            raise ValueError('topic weights must be a mapping of topic to a number')
+        out = {}
+        for t, w in value.items():
+            try:
+                w = int(w)
+            except (TypeError, ValueError):
+                raise ValueError('the weight for %s must be a whole number' % t)
+            if not -3 <= w <= 3:
+                raise ValueError('the weight for %s must be between -3 and 3' % t)
+            if w:
+                out[str(t)[:40]] = w
+        return out
+    return value
+
+
+def get_settings(con):
+    out = json.loads(json.dumps(DEFAULTS))
+    for r in con.execute("SELECT key, value FROM settings"):
+        if r['key'] in DEFAULTS:
+            try:
+                out[r['key']] = check_setting(r['key'], json.loads(r['value']))
+            except (ValueError, TypeError, AttributeError):
+                pass  # a bad stored value never breaks the morning: the default stands
+    return out
+
+
+def show(key, v):
+    """A setting's value in words."""
+    if key == 'color':
+        return 'yes' if v else 'no'
+    if key == 'movie_details':
+        return MOVIE_SAY.get(v, v)
+    if key == 'skip_sections':
+        return ', '.join(SECTION_NAMES[s] for s in v) or 'none'
+    if key == 'topic_weights':
+        return ', '.join('%s %+d' % (t, w) for t, w in v.items()) or 'all normal'
+    if key == 'desks':
+        return '; '.join('%s: up to %d on paper%s' % (n, d['max'], ', may reach the top 5' if d['top'] else '')
+                         for n, d in v.items()) or 'defaults'
+    return str(v)
+
+
+def set_settings(con, values, by, why='', kind='setting'):
+    """Validate every value first (all or nothing), then save the ones that changed. Returns the change lines."""
+    cur = get_settings(con)
+    new = {k: check_setting(k, v) for k, v in values.items()}
+    lines = []
+    for k, v in new.items():
+        if v == cur[k]:
+            continue
+        con.execute("INSERT OR REPLACE INTO settings VALUES(?,?,?,?)", (k, json.dumps(v), time.time(), by))
+        line = '%s: %s → %s' % (SAY[k], show(k, cur[k]), show(k, v)) + (' (%s)' % why if why else '')
+        log(con, by, line, kind, k, cur[k], v)
+        lines.append(line)
+    return lines
+
+
+def undo_change(con, cid, by):
+    """Put one setting back to what it was before change #cid. cid None = the newest setting change not undone
+    (Paperboy's "undo"); an undo is not itself undone by the next "undo", so repeated undos walk back in time."""
+    q = "SELECT * FROM changes WHERE kind='setting' AND undone=0 " + ("AND id=?" if cid else "ORDER BY id DESC LIMIT 1")
+    row = con.execute(q, (int(cid),) if cid else ()).fetchone()
+    if not row:
+        raise KeyError('nothing to undo')
+    set_settings(con, {row['key']: json.loads(row['before'])}, by, 'undo of change #%d' % row['id'], kind='setting-undo')
+    con.execute("UPDATE changes SET undone=1 WHERE id=?", (row['id'],))
+    return row
+
+
+# ------------------------------------------------------------------ long-term guidance (the ranking prompt's taste notes)
+def guidance_rows(con, active_only=True):
+    rows = [dict(r) for r in con.execute("SELECT * FROM guidance ORDER BY active DESC, "
+                                         "CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 WHEN 'low' THEN 2 ELSE 3 END, id")]
+    today = date.today().isoformat()
+    for g in rows:
+        g['expired'] = bool(g['until'] and g['until'] < today)
+        g['live'] = bool(g['active']) and not g['expired']
+    return [g for g in rows if g['live']] if active_only else rows
+
+
+def taste_text(con):
+    """What the morning ranking reads (today-build.py classify), instead of the old today-taste.md."""
+    rows = guidance_rows(con)
+    if not rows:
+        return ''
+    out = ["Brandon's long-term guidance for his paper, set by him and his editor (follow it):"]
+    for g in rows:
+        out.append('- %s: %s%s' % (PRIORITY_SAY[g['priority']], g['text'],
+                                   ' (until %s)' % g['until'] if g['until'] else ''))
+    return '\n'.join(out)
+
+
+def clean_date(s):
+    s = (s or '').strip()
+    if not s:
+        return None
+    try:
+        return date.fromisoformat(s).isoformat()
+    except ValueError:
+        raise ValueError('the date must look like 2027-01-31')
 
 
 # ------------------------------------------------------------------ editions
@@ -168,13 +393,18 @@ def load(day):
     return json.loads((EDITIONS / ('%s.json' % day)).read_text())
 
 
-def view(day, con):
-    """The edition with feedback applied: what the page (and later the printer) shows."""
+def view(day, con, settings=None):
+    """The edition with feedback and settings applied: what the page (and the printer) shows.
+    Each story's score becomes the model's score plus its topic weight and any boost rules (model_score
+    keeps the original; adjust says why), so a change on /admin moves the top 5 at once."""
+    settings = settings or get_settings(con)
     ed = load(day)
     stories = [s for s in ed['stories'] if not s.get('dup_of')]
     votes = {r['sid']: r['value'] for r in con.execute("SELECT sid, value FROM votes WHERE date=?", (day,))}
     blocks = {r['sid']: r['reason'] for r in con.execute("SELECT sid, reason FROM blocks WHERE date=?", (day,))}
     rules = active_rules(con)
+    boosts = [r for r in rules if r['kind'] == 'boost']
+    weights = settings['topic_weights']
     live, blocked, hidden = [], [], []
     for s in stories:
         s['vote'] = votes.get(s['id'], 0)
@@ -187,14 +417,22 @@ def view(day, con):
             s['rule'] = hit['text']
             hidden.append(s)
             continue
+        base = s.get('score', 5)
+        adj = []
+        if weights.get(s.get('topic')):
+            adj.append(('%s topic weight' % s['topic'], weights[s['topic']]))
+        adj += [('boost: %s' % r['text'], r['amount'] or 3) for r in boosts if rule_matches(r, s)]
+        if adj:
+            s['model_score'] = base
+            s['score'] = base + sum(n for _, n in adj)
+            s['adjust'] = ['%s %+d' % (why, n) for why, n in adj]
         live.append(s)
-    # top 5: the build's picks first (still live), then fill by score; at most 2 per topic, no satire
-    byid = {s['id']: s for s in live}
-    order = [byid[i] for i in ed.get('top', []) if i in byid]
-    order += sorted([s for s in live if s not in order], key=lambda s: (-s.get('score', 5), s['id']))
+    # top 5 by (adjusted) score, the build's order breaking ties; at most top_per_topic per topic, no satire
+    build = {i: n for n, i in enumerate(ed.get('top', []))}
+    order = sorted(live, key=lambda s: (-s.get('score', 5), build.get(s['id'], 99), s['id']))
     top, per = [], {}
     for s in order:
-        if s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or s.get('no_top') or per.get(s.get('topic'), 0) >= 2:  # ran = already ran this week; no_top = a reporter desk
+        if s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or s.get('no_top') or per.get(s.get('topic'), 0) >= settings['top_per_topic']:  # ran = already ran this week; no_top = a reporter desk
             continue
         top.append(s)
         per[s.get('topic')] = per.get(s.get('topic'), 0) + 1
@@ -206,7 +444,7 @@ def view(day, con):
     comics = [s for s in live if s.get('topic') == 'Comics']
     return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden,
             'rochester': roc, 'hood': hood, 'comics': comics, 'calvin': ed.get('calvin'), 'movies': ed.get('movies') or {},
-            'nature': ed.get('nature')}
+            'nature': ed.get('nature'), 'settings': settings}
 
 
 # ------------------------------------------------------------------ rendering
@@ -217,6 +455,16 @@ def esc(s):
 def nice_day(day):
     d = date.fromisoformat(day)
     return d.strftime('%A, %B ') + str(d.day) + d.strftime(', %Y')
+
+
+def short_day(day):
+    d = date.fromisoformat(day)
+    return '%s %s %d' % (d.strftime('%a'), d.strftime('%b'), d.day)
+
+
+def when_ts(ts):
+    d = datetime.fromtimestamp(ts)
+    return '%s %s %d, %s' % (d.strftime('%a'), d.strftime('%b'), d.day, d.strftime('%-I:%M %p'))
 
 
 def short_when(when, day):
@@ -302,7 +550,7 @@ def film_details(f, repeat=False):
     if f.get('cast'):
         bits.append('With ' + ', '.join(f['cast']))
     if f.get('rt') is not None:
-        bits.append('Rotten\u00a0Tomatoes\u00a0%d%%' % f['rt'])
+        bits.append('Rotten Tomatoes %d%%' % f['rt'])
     out = '<div class="det">%s</div>' % esc(' · '.join(bits)) if bits else ''
     if f.get('overview'):
         out += '<div class="desc">%s</div>' % esc(f['overview'])
@@ -360,7 +608,8 @@ def learned_section(con):
     pending = con.execute("SELECT * FROM notes WHERE status='pending' ORDER BY id").fetchall()
     out = ['<h2 id="learned">What I\'ve learned <span class="n">%d</span></h2>' % len(rules),
            '<p class="hint">Rules from what you told me. "Hide" rules apply right away. '
-           'Your votes and the other rules shape tomorrow\'s ranking.</p>']
+           'Your votes and the other rules shape tomorrow\'s ranking. '
+           'To edit rules, long-term guidance or the printed paper, use the <a href="/admin">admin page</a>.</p>']
     if not rules:
         out.append('<p class="notes">No rules yet.</p>')
     for r in rules:
@@ -382,7 +631,7 @@ def learned_section(con):
 
 def render(day, con, latest_note=''):
     v = view(day, con)
-    ed, live, top = v['edition'], v['live'], v['top']
+    ed, live, top, cfg = v['edition'], v['live'], v['top'], v['settings']
     news = [s for s in live if s.get('topic') not in NOT_NEWS]
     sources = sorted({s['source'] for s in ed['stories'] if s.get('topic') not in NOT_NEWS})
     out = ['<header class="mast"><h1>Today</h1><div class="date">%s</div>' % esc(nice_day(day)),
@@ -429,7 +678,7 @@ def render(day, con, latest_note=''):
                        key=lambda s: (-s.get('score', 5), s['id']))
         if not items:
             continue
-        shown = items if topic == 'Satire' else [s for s in items if s.get('score', 5) >= SHOWN_MIN_SCORE][:SHOWN_PER_TOPIC]
+        shown = items if topic == 'Satire' else [s for s in items if s.get('score', 5) >= cfg['shown_min_score']][:cfg['shown_per_topic']]
         rest = [s for s in items if s not in shown]
         out.append('<section><h2>%s <span class="n">%d</span></h2>' % (esc(topic), len(items)))
         out.extend(story(s, day) for s in shown)
@@ -470,13 +719,14 @@ def render(day, con, latest_note=''):
     nxt = '<a href="/d/%s">%s &rarr;</a>' % (days[i + 1], esc(nice_day(days[i + 1]))) if i + 1 < len(days) else '<a href="/archive">Archive</a>'
     out.append('<nav class="days">%s%s</nav>' % (prev, nxt))
     out.append('<footer>Built %s from the 05:00 news brief.</footer>' % esc(ed.get('built_at', '')))
+    out.append('<footer><a href="/admin">Admin: settings, long-term guidance, blocks and metrics</a></footer>')
     return page('Today · ' + nice_day(day), ''.join(out))
 
 
 def render_archive():
     items = ''.join('<li><a href="/d/%s">%s</a></li>' % (d, esc(nice_day(d))) for d in reversed(editions()))
     return page('Today · Archive', '<header class="mast"><h1>Today</h1><div class="date">Archive</div></header>'
-                '<ul class="arch">%s</ul><nav class="days"><a href="/">Latest edition</a></nav>' % items)
+                '<ul class="arch">%s</ul><nav class="days"><a href="/">Latest edition</a><a href="/admin">Admin</a></nav>' % items)
 
 
 # ------------------------------------------------------------------ feedback writes
@@ -487,17 +737,22 @@ def snapshot(day, sid):
     raise KeyError('no story %s in %s' % (sid, day))
 
 
-def act(con, f):
+def act(con, f, by='today page'):
     """Apply one browser action. Returns the URL to send him back to."""
     a = f.get('action', '')
     now = time.time()
     if a in ('ruleoff',):
+        r = con.execute("SELECT text FROM rules WHERE id=? AND active=1", (int(f['rule']),)).fetchone()
         con.execute("UPDATE rules SET active=0 WHERE id=?", (int(f['rule']),))
+        if r:
+            log(con, by, 'Turned off rule #%s: %s' % (f['rule'], r['text']), 'rule', str(f['rule']))
         return '/#learned'
     if a == 'note':
         text = (f.get('text') or '').strip()[:MAX_TEXT]
         if text:
             con.execute("INSERT INTO notes(text, ts) VALUES(?, ?)", (text, now))
+            if by != 'today page':  # his own notes show under "Notes"; log the ones a bot sent
+                log(con, by, 'Sent a note to the learning loop: "%s"' % text, 'note')
         return '/#learned'
     day, sid = f['date'], int(f['sid'])
     if day not in editions():
@@ -546,15 +801,631 @@ def apply_rules(con, body):
         cur = con.execute("INSERT INTO rules(text, kind, keywords, sources, topics, origin, created) VALUES(?,?,?,?,?,?,?)",
                           (str(r.get('text', ''))[:200], kind, clean(r.get('keywords')), clean(r.get('sources')),
                            clean(r.get('topics')), origin, now))
+        log(con, 'learn job', 'Learned rule #%d: %s' % (cur.lastrowid, str(r.get('text', ''))[:200]), 'rule', str(cur.lastrowid))
         if note:
             con.execute("UPDATE notes SET status='learned', rule_id=? WHERE id=?", (cur.lastrowid, note['id']))
     for nid in body.get('ignored', []):
         con.execute("UPDATE notes SET status='ignored' WHERE id=?", (nid,))
 
 
+# ------------------------------------------------------------------ admin writes (forms and POST /api/admin)
+def words_list(s):
+    """'Sonic, Mega Man' or ['Sonic', 'Mega Man'] -> ['Sonic', 'Mega Man'] (trimmed, at most 12, 60 chars each)."""
+    xs = s if isinstance(s, list) else re.split(r'\s*,\s*', str(s or ''))
+    return [str(x).strip()[:60] for x in xs if str(x).strip()][:12]
+
+
+def add_rule(con, kind, keywords, sources, topics, text, by, amount=0):
+    if not (keywords or sources or topics):
+        raise ValueError('say what to match: words, a source or a topic')
+    if not text:
+        what = ', '.join(keywords + sources + topics)
+        text = {'hide': 'Hide stories about %s.', 'boost': 'Lead with stories about %s.'}[kind] % what
+        if kind == 'hide' and sources and not keywords and not topics:
+            text = 'Hide everything from %s.' % ', '.join(sources)
+        if kind == 'hide' and topics and not keywords and not sources:
+            text = 'Hide the %s topic.' % ', '.join(topics)
+    cur = con.execute("INSERT INTO rules(text, kind, keywords, sources, topics, origin, created, amount) VALUES(?,?,?,?,?,?,?,?)",
+                      (text[:200], kind, json.dumps(keywords), json.dumps(sources), json.dumps(topics),
+                       'Added by %s on %s' % (by, short_day(date.today().isoformat())), time.time(), amount))
+    log(con, by, 'Added rule #%d: %s' % (cur.lastrowid, text[:200]), 'rule', str(cur.lastrowid))
+    return cur.lastrowid
+
+
+SUGGESTION_OPS = ('block_add', 'boost_add', 'weight', 'guide_add', 'guide_renew', 'set', 'note_retry')
+
+
+def admin_act(con, f, by):
+    """One admin change, from the page's forms (strings) or POST /api/admin (JSON). Returns a short 'done' line."""
+    op = f.get('op', '')
+    num = lambda k: int(f[k])
+    if op == 'set':  # {"values": {key: value}} (API) or one form with every setting as a field
+        vals = f['values'] if isinstance(f.get('values'), dict) else form_settings(con, f)
+        lines = set_settings(con, vals, by, str(f.get('why') or '')[:120])
+        return ('Saved: ' + '; '.join(lines)) if lines else 'Nothing changed.'
+    if op == 'weight':  # one topic (API, suggestion) or the whole weights form
+        cur = dict(get_settings(con)['topic_weights'])
+        if f.get('topic'):
+            cur[str(f['topic'])] = int(f.get('value', 0))
+        else:
+            for k, v in f.items():
+                if k.startswith('w_'):
+                    cur[k[2:]] = int(v)
+        lines = set_settings(con, {'topic_weights': cur}, by)
+        return 'Saved: ' + '; '.join(lines) if lines else 'Nothing changed.'
+    if op == 'undo':
+        row = undo_change(con, f.get('id'), by)
+        return 'Undid change #%d: %s' % (row['id'], row['what'])
+    if op == 'guide_add':
+        text = str(f.get('text') or '').strip()[:300]
+        if not text:
+            raise ValueError('write the guidance first')
+        pr = f.get('priority') if f.get('priority') in PRIORITIES else 'normal'
+        until = clean_date(f.get('until'))
+        cur = con.execute("INSERT INTO guidance(text, priority, until, by, created, updated) VALUES(?,?,?,?,?,?)",
+                          (text, pr, until, by, time.time(), time.time()))
+        log(con, by, 'Added guidance #%d (%s): %s' % (cur.lastrowid, PRIORITY_SAY[pr], text), 'guidance', str(cur.lastrowid))
+        return 'Added. The next morning build ranks with it.'
+    if op == 'guide_edit':
+        g = con.execute("SELECT * FROM guidance WHERE id=?", (num('id'),)).fetchone()
+        if not g:
+            raise KeyError('no such guidance')
+        text = str(f.get('text') or g['text']).strip()[:300]
+        pr = f.get('priority') if f.get('priority') in PRIORITIES else g['priority']
+        until = clean_date(f.get('until')) if 'until' in f else g['until']
+        con.execute("UPDATE guidance SET text=?, priority=?, until=?, updated=? WHERE id=?", (text, pr, until, time.time(), g['id']))
+        log(con, by, 'Edited guidance #%d: %s' % (g['id'], text), 'guidance', str(g['id']),
+            {'text': g['text'], 'priority': g['priority'], 'until': g['until']}, {'text': text, 'priority': pr, 'until': until})
+        return 'Saved.'
+    if op == 'guide_renew':
+        until = clean_date(f.get('until')) or (date.today() + timedelta(days=30)).isoformat()
+        con.execute("UPDATE guidance SET until=?, active=1, updated=? WHERE id=?", (until, time.time(), num('id')))
+        log(con, by, 'Renewed guidance #%d until %s' % (num('id'), until), 'guidance', str(num('id')))
+        return 'Renewed until %s.' % until
+    if op in ('guide_off', 'guide_on'):
+        g = con.execute("SELECT * FROM guidance WHERE id=?", (num('id'),)).fetchone()
+        if not g:
+            raise KeyError('no such guidance')
+        con.execute("UPDATE guidance SET active=?, updated=? WHERE id=?", (1 if op == 'guide_on' else 0, time.time(), g['id']))
+        log(con, by, '%s guidance #%d: %s' % ('Turned back on' if op == 'guide_on' else 'Turned off', g['id'], g['text']),
+            'guidance', str(g['id']))
+        return 'Done.'
+    if op == 'block_add':
+        rid = add_rule(con, 'hide', words_list(f.get('words')), words_list(f.get('source')), words_list(f.get('topic')),
+                       str(f.get('text') or '').strip(), by)
+        return 'Blocked (rule #%d). It applies to the site and the paper right away.' % rid
+    if op == 'boost_add':
+        amount = max(1, min(int(f.get('amount') or 3), 5))
+        rid = add_rule(con, 'boost', words_list(f.get('words')), words_list(f.get('source')), [],
+                       str(f.get('text') or '').strip(), by, amount)
+        return 'Boost added (rule #%d, +%d). The top 5 changes right away.' % (rid, amount)
+    if op == 'rule_edit':
+        r = con.execute("SELECT * FROM rules WHERE id=?", (num('id'),)).fetchone()
+        if not r:
+            raise KeyError('no such rule')
+        old = rule_dict(r)
+        new = {'text': str(f.get('text') or r['text']).strip()[:200], 'keywords': words_list(f.get('keywords', old['keywords'])),
+               'sources': words_list(f.get('sources', old['sources'])), 'topics': words_list(f.get('topics', old['topics'])),
+               'amount': max(0, min(int(f.get('amount') or old['amount'] or 0), 5))}
+        if r['kind'] in ('hide', 'boost') and not (new['keywords'] or new['sources'] or new['topics']):
+            raise ValueError('a %s rule needs words, a source or a topic' % r['kind'])
+        con.execute("UPDATE rules SET text=?, keywords=?, sources=?, topics=?, amount=? WHERE id=?",
+                    (new['text'], json.dumps(new['keywords']), json.dumps(new['sources']), json.dumps(new['topics']),
+                     new['amount'], r['id']))
+        log(con, by, 'Edited rule #%d: %s' % (r['id'], new['text']), 'rule', str(r['id']),
+            {k: old[k] for k in new}, new)
+        return 'Saved rule #%d.' % r['id']
+    if op in ('rule_off', 'rule_on'):
+        r = con.execute("SELECT * FROM rules WHERE id=?", (num('id'),)).fetchone()
+        if not r:
+            raise KeyError('no such rule')
+        con.execute("UPDATE rules SET active=? WHERE id=?", (1 if op == 'rule_on' else 0, r['id']))
+        log(con, by, '%s rule #%d: %s' % ('Turned back on' if op == 'rule_on' else 'Turned off', r['id'], r['text']),
+            'rule', str(r['id']))
+        return 'Done.'
+    if op == 'note_retry':
+        n = con.execute("SELECT * FROM notes WHERE id=?", (num('id'),)).fetchone()
+        if not n:
+            raise KeyError('no such note')
+        con.execute("UPDATE notes SET status='pending', rule_id=NULL WHERE id=?", (n['id'],))
+        log(con, by, 'Sent note #%d back to the learning loop: "%s"' % (n['id'], n['text']), 'note', str(n['id']))
+        return 'Sent back. The learn job looks again within about 20 minutes.'
+    if op == 'suggest':  # Paperboy: a suggestion only appears here; nothing changes until he accepts it
+        text = str(f.get('text') or '').strip()[:300]
+        if not text:
+            raise ValueError('a suggestion needs text')
+        action = f.get('action') or None
+        if action and (not isinstance(action, dict) or action.get('op') not in SUGGESTION_OPS):
+            raise ValueError('a suggestion action must be one of: %s' % ', '.join(SUGGESTION_OPS))
+        key = '%s:%s' % (by.lower(), hashlib.sha1(text.lower().encode()).hexdigest()[:12])
+        con.execute("INSERT OR IGNORE INTO suggestions(key, text, why, action, by, created) VALUES(?,?,?,?,?,?)",
+                    (key, text, str(f.get('why') or '')[:500], json.dumps(action) if action else None, by, time.time()))
+        return 'Suggestion saved on the admin page.'
+    if op in ('accept', 'dismiss'):
+        s = con.execute("SELECT * FROM suggestions WHERE id=? AND status='open'", (num('id'),)).fetchone()
+        if not s:
+            raise KeyError('no open suggestion with that number')
+        done = ''
+        if op == 'accept' and s['action']:
+            action = json.loads(s['action'])
+            if action.get('op') not in SUGGESTION_OPS:
+                raise ValueError('that suggestion has no action this page can run')
+            done = admin_act(con, action, by)
+        con.execute("UPDATE suggestions SET status=?, decided=? WHERE id=?",
+                    ('accepted' if op == 'accept' else 'dismissed', time.time(), s['id']))
+        log(con, by, '%s suggestion #%d: %s' % ('Accepted' if op == 'accept' else 'Dismissed', s['id'], s['text']), 'suggestion', str(s['id']))
+        return done or ('Accepted.' if op == 'accept' else 'Dismissed. It will not come back.')
+    if op == 'paper_run':  # today-paper.py after it prints: pages and what the paper carried
+        day = str(f['date'])
+        date.fromisoformat(day)
+        counts = {str(k)[:30]: int(v) for k, v in (f.get('counts') or {}).items()}
+        con.execute("INSERT OR REPLACE INTO paper_runs VALUES(?,?,?,?,?,?,?)",
+                    (day, time.time(), int(f.get('pages') or 0), float(f.get('scale') or 1), 1 if f.get('printed') else 0,
+                     json.dumps(counts), str(f.get('source') or '')[:40]))
+        return 'Recorded.'
+    raise KeyError('unknown op %r' % op)
+
+
+def form_settings(con, f):
+    """The printed-paper and front-page forms post every field; turn them back into setting values."""
+    cur = get_settings(con)
+    vals = {}
+    for k in ('max_pages', 'repeat_days', 'more_headlines', 'comics', 'top_per_topic', 'shown_per_topic', 'shown_min_score'):
+        if k in f:
+            vals[k] = f[k]
+    if 'color' in f:
+        vals['color'] = f['color']
+    if 'movie_details' in f:
+        vals['movie_details'] = f['movie_details']
+    if f.get('form') == 'paper':  # checkboxes only send the ticked ones
+        vals['skip_sections'] = [s for s in SECTIONS if f.get('skip_' + s)]
+        desks = dict(cur['desks'])
+        for k, v in f.items():
+            m = re.fullmatch(r'deskmax_(\d+)', k)
+            if m and f.get('deskname_' + m.group(1)):
+                desks[f['deskname_' + m.group(1)]] = {'max': v, 'top': bool(f.get('desktop_' + m.group(1)))}
+        vals['desks'] = desks
+    return vals
+
+
+# ------------------------------------------------------------------ suggestions the site works out by itself
+STOPCAPS = {'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'at', 'with', 'is', 'are', 'its', 'new',
+            'how', 'why', 'what', 'who', 'this', 'that', 'after', 'over', 'from', 'into', 'will', 'can', 'now', 'first',
+            'game', 'games', 'update', 'news', 'review', 'report', 'says', 'year', 'week', 'today', 'day', 'more'}
+
+
+def names_in(headline):
+    """Capitalized words past the first one: a rough list of the names a headline is about."""
+    ws = re.findall(r"[A-Za-z][A-Za-z0-9'&.-]+", headline or '')
+    return {w.strip("'.-") for w in ws[1:] if w[0].isupper() and len(w) >= 3 and w.lower() not in STOPCAPS}
+
+
+def auto_suggest(con):
+    """Look at the last 30 days of feedback and leave suggestions on the admin page. Each one has a fixed key, so a
+    dismissed suggestion never comes back and an accepted one is not offered twice."""
+    since = time.time() - 30 * 86400
+    month = date.today().strftime('%Y-%m')
+    downs = [dict(r) for r in con.execute("SELECT headline, source, topic FROM votes WHERE value<0 AND ts>?", (since,))]
+    downs += [dict(r) for r in con.execute("SELECT headline, source, topic FROM blocks WHERE ts>?", (since,))]
+    ups = [dict(r) for r in con.execute("SELECT headline, source, topic FROM votes WHERE value>0 AND ts>?", (since,))]
+    rules = active_rules(con)
+    muted = {s for r in rules if r['kind'] == 'hide' for s in r['sources']}
+    hidden_words = {k.lower() for r in rules if r['kind'] == 'hide' for k in r['keywords']}
+    liked = ' '.join([u['headline'] or '' for u in ups] + [g['text'] for g in guidance_rows(con)]).lower()
+    out = []
+    for src, n in Counter(d['source'] for d in downs).items():
+        if n >= 3 and src not in muted and not any(u['source'] == src for u in ups):
+            out.append(('mute:%s' % src, 'Hide everything from %s?' % src,
+                        'In the last 30 days you marked %d of its stories "less like this" or blocked them, and none '
+                        '"more like this".' % n, {'op': 'block_add', 'source': src}))
+    names = Counter(w for d in downs for w in names_in(d['headline']))
+    for w, n in names.most_common(5):
+        if n >= 2 and w.lower() not in hidden_words and w.lower() not in liked:
+            out.append(('hide:%s' % w.lower(), 'Hide stories about %s?' % w,
+                        '"%s" was in %d stories you marked "less like this" or blocked in the last 30 days.' % (w, n),
+                        {'op': 'block_add', 'words': w}))
+    weights = get_settings(con)['topic_weights']
+    net = Counter()
+    for u in ups:
+        net[u['topic']] += 1
+    for d in downs:
+        net[d['topic']] -= 1
+    for topic, n in net.items():
+        if topic not in NEWS_TOPICS:
+            continue
+        w = weights.get(topic, 0)
+        if n >= 4 and w < 3:
+            out.append(('weight:%s:up:%s' % (topic, month), 'Give %s a little more weight (%+d)?' % (topic, w + 1),
+                        'Your votes on %s stories this month add up to %+d.' % (topic, n), {'op': 'weight', 'topic': topic, 'value': w + 1}))
+        if n <= -4 and w > -3:
+            out.append(('weight:%s:down:%s' % (topic, month), 'Give %s a little less weight (%+d)?' % (topic, w - 1),
+                        'Your votes on %s stories this month add up to %+d.' % (topic, n), {'op': 'weight', 'topic': topic, 'value': w - 1}))
+    for n in con.execute("SELECT * FROM notes WHERE status='ignored' AND ts>?", (since,)):
+        out.append(('note:%d' % n['id'], 'Keep your note "%s" as long-term guidance?' % n['text'][:120],
+                    'The learning loop did not turn it into a rule, so nothing uses it yet.',
+                    {'op': 'guide_add', 'text': n['text'][:300], 'priority': 'normal'}))
+    soon = (date.today() - timedelta(days=14)).isoformat()
+    for g in guidance_rows(con, active_only=False):
+        if g['active'] and g['expired'] and g['until'] >= soon:
+            out.append(('renew:%d:%s' % (g['id'], g['until']), 'Keep "%s" for another 30 days?' % g['text'][:120],
+                        'This guidance ended on %s.' % short_day(g['until']), {'op': 'guide_renew', 'id': g['id']}))
+    for key, text, why, action in out:
+        con.execute("INSERT OR IGNORE INTO suggestions(key, text, why, action, by, created) VALUES(?,?,?,?,?,?)",
+                    (key, text, why, json.dumps(action), 'the site', time.time()))
+
+
+def open_suggestions(con):
+    return [dict(r, action=json.loads(r['action']) if r['action'] else None)
+            for r in con.execute("SELECT * FROM suggestions WHERE status='open' ORDER BY id")]
+
+
+# ------------------------------------------------------------------ metrics
+def metrics(con, days=14):
+    """Plain numbers for the admin page and Paperboy (`paperboy.py metrics`)."""
+    cfg = get_settings(con)
+    start = (date.today() - timedelta(days=days - 1)).isoformat()
+    since = datetime.fromisoformat(start).timestamp()
+    runs = {r['date']: dict(r, counts=json.loads(r['counts'] or '{}')) for r in con.execute("SELECT * FROM paper_runs WHERE date>=?", (start,))}
+    per_day, top_topics, src = [], Counter(), {}
+    for d in [d for d in editions() if d >= start]:
+        try:
+            v = view(d, con, cfg)
+        except Exception:
+            continue
+        ed = v['edition']
+        news = [s for s in ed['stories'] if s.get('topic') not in NOT_NEWS and s.get('local') != 'desk']
+        top_topics.update(s.get('topic') for s in v['top'])
+        for s in news:
+            if s.get('dup_of'):
+                continue
+            x = src.setdefault(s['source'], {'stories': 0, 'score': 0, 'top': 0, 'up': 0, 'down': 0, 'blocked': 0})
+            x['stories'] += 1
+            x['score'] += s.get('model_score', s.get('score', 5))
+        for s in v['top']:
+            if s['source'] in src:
+                src[s['source']]['top'] += 1
+        run = runs.get(d)
+        per_day.append({'date': d, 'stories': len(news), 'sources': len({s['source'] for s in news}),
+                        'model_ok': ed.get('model_ok', True), 'built_at': ed.get('built_at', ''), 'build_secs': ed.get('build_secs'),
+                        'dupes': sum(1 for s in news if s.get('dup_of')), 'repeats': sum(1 for s in news if s.get('ran')),
+                        'hidden': len(v['hidden']), 'blocked': len(v['blocked']),
+                        'desks': sorted(ed.get('desks') or []), 'comics': len(v['comics']) + (1 if v['calvin'] else 0),
+                        'paper': run})
+    q = lambda sql: con.execute(sql, (since,)).fetchall()
+    for r in q("SELECT source, value FROM votes WHERE ts>?"):
+        x = src.get(r['source'])
+        if x:
+            x['up' if r['value'] > 0 else 'down'] += 1
+    for r in q("SELECT source FROM blocks WHERE ts>?"):
+        if r['source'] in src:
+            src[r['source']]['blocked'] += 1
+    for x in src.values():
+        x['avg_score'] = round(x.pop('score') / x['stories'], 1) if x['stories'] else 0
+    comics = {}
+    for r in q("SELECT source, value FROM votes WHERE topic='Comics' AND ts>?"):
+        c = comics.setdefault(r['source'], {'up': 0, 'down': 0})
+        c['up' if r['value'] > 0 else 'down'] += 1
+    notes = Counter(r['status'] for r in q("SELECT status FROM notes WHERE ts>?"))
+    sugg = Counter(r['status'] for r in con.execute("SELECT status FROM suggestions"))
+    return {'days': days, 'since': start, 'per_day': per_day,
+            'votes_up': sum(1 for _ in q("SELECT 1 FROM votes WHERE value>0 AND ts>?")),
+            'votes_down': sum(1 for _ in q("SELECT 1 FROM votes WHERE value<0 AND ts>?")),
+            'blocks': len(q("SELECT 1 FROM blocks WHERE ts>?")),
+            'notes': dict(notes), 'rules_active': len(active_rules(con)), 'guidance_active': len(guidance_rows(con)),
+            'suggestions': dict(sugg), 'top_topics': dict(top_topics.most_common()),
+            'sources': dict(sorted(src.items(), key=lambda kv: -kv[1]['stories'])), 'comics': comics,
+            'changes': len(q("SELECT 1 FROM changes WHERE ts>?"))}
+
+
+def settings_json(con):
+    """GET /api/settings: everything the Mac scripts and Paperboy read."""
+    auto_suggest(con)
+    cfg = get_settings(con)
+    return {'settings': cfg, 'defaults': DEFAULTS, 'limits': LIMITS, 'choices': CHOICES, 'sections': SECTIONS,
+            'news_topics': NEWS_TOPICS, 'say': SAY, 'taste': taste_text(con),
+            'guidance': guidance_rows(con, active_only=False), 'rules': active_rules(con),
+            'suggestions': open_suggestions(con),
+            'changes': [dict(r) for r in con.execute("SELECT id, ts, by, what, kind, undone FROM changes ORDER BY id DESC LIMIT 30")]}
+
+
+# ------------------------------------------------------------------ the admin page
+def opt(value, label, cur):
+    return '<option value="%s"%s>%s</option>' % (esc(str(value)), ' selected' if str(value) == str(cur) else '', esc(label))
+
+
+def admin_form(op, inner, button, cls='', anchor=''):
+    return ('<form method="post" action="/admin/act"><input type="hidden" name="op" value="%s">%s%s'
+            '<div class="row"><button%s>%s</button></div></form>') % (
+        op, '<input type="hidden" name="back" value="%s">' % anchor if anchor else '', inner,
+        ' class="%s"' % cls if cls else '', esc(button))
+
+
+def small_form(op, hidden, button, anchor, cls=''):
+    fields = ''.join('<input type="hidden" name="%s" value="%s">' % (k, esc(str(v))) for k, v in hidden.items())
+    return ('<form method="post" action="/admin/act"><input type="hidden" name="op" value="%s">'
+            '<input type="hidden" name="back" value="%s">%s<button%s>%s</button></form>') % (
+        op, anchor, fields, ' class="%s"' % cls if cls else '', esc(button))
+
+
+def num_field(key, cur):
+    lo, hi = LIMITS[key]
+    return ('<div class="field"><label for="f_%s">%s</label><div class="hint">From %d to %d. Default %d.</div>'
+            '<input type="number" id="f_%s" name="%s" min="%d" max="%d" value="%d"></div>') % (
+        key, esc(SAY[key]), lo, hi, DEFAULTS[key], key, key, lo, hi, cur[key])
+
+
+def recent_sources(days=14):
+    start = (date.today() - timedelta(days=days)).isoformat()
+    out = set()
+    for d in [d for d in editions() if d >= start]:
+        try:
+            out |= {s['source'] for s in load(d)['stories'] if s.get('topic') != 'Rochester'}
+        except Exception:
+            pass
+    return sorted(out, key=str.lower)
+
+
+def render_admin(con, done='', err=''):
+    auto_suggest(con)
+    cfg = get_settings(con)
+    days = editions()
+    today = date.today().isoformat()
+    out = ['<header class="mast"><h1>Today</h1><div class="date">Admin</div>'
+           '<p class="lede">The paper\'s settings in one place. Changes here apply to the site right away and to the '
+           'next printed paper. Paperboy reads and changes these same settings when you ask it in chat.</p></header>']
+    if done:
+        out.append('<div class="notice">%s</div>' % esc(done))
+    if err:
+        out.append('<div class="notice">Not saved: %s</div>' % esc(err))
+    out.append('<p class="hint">On this page, in order: right now, suggestions, long-term guidance, blocked, boosts and '
+               'topic weights, the printed paper, the front page, metrics, your notes, the change log, and the links '
+               'scripts use. <a href="/">Back to today\'s paper</a>.</p>')
+
+    # 1. right now
+    out.append('<h2 id="now">Right now</h2>')
+    lines = []
+    if days:
+        ed = load(days[-1])
+        built = ed.get('built_at', '')
+        lines.append('The newest edition is for %s%s. It was built at %s%s.' % (
+            nice_day(days[-1]), '' if days[-1] == today else ' (today\'s is not in yet)',
+            esc(datetime.fromisoformat(built).strftime('%-I:%M %p')) if built else 'an unknown time',
+            '' if ed.get('model_ok', True) else ', but the ranking step failed, so stories are unranked'))
+        lines.append('It has %d stories.' % len([s for s in ed['stories'] if s.get('topic') not in NOT_NEWS]))
+    else:
+        lines.append('There are no editions yet.')
+    run = con.execute("SELECT * FROM paper_runs WHERE date=?", (today,)).fetchone()
+    pdf = EDITIONS / 'paper' / ('%s.pdf' % today)
+    if run:
+        lines.append('Today\'s paper printed at %s: %d pages%s.' % (
+            datetime.fromtimestamp(run['ts']).strftime('%-I:%M %p'), run['pages'],
+            '' if run['scale'] >= 1 else ', with the type shrunk to %d%%' % (run['scale'] * 100)))
+    else:
+        lines.append('Today\'s paper has not reported in yet. It prints at 7:40 AM.')
+    pend = con.execute("SELECT COUNT(*) FROM notes WHERE status='pending'").fetchone()[0]
+    lines.append('%d of your notes are waiting to be learned.' % pend if pend else 'No notes are waiting to be learned.')
+    out.extend('<p class="say">%s</p>' % esc(x) for x in lines)
+    if pdf.is_file():
+        out.append('<p class="say"><a href="/paper/%s.pdf">Open today\'s printed paper (PDF)</a></p>' % today)
+
+    # 2. suggestions
+    sugg = open_suggestions(con)
+    out.append('<h2 id="suggestions">Suggestions <span class="n">%d</span></h2>' % len(sugg))
+    out.append('<p class="hint">Ideas from your votes and blocks, and from Paperboy. Nothing changes until you press '
+               'Accept. A dismissed suggestion does not come back.</p>')
+    if not sugg:
+        out.append('<p class="notes">No suggestions right now.</p>')
+    for s in sugg:
+        out.append('<div class="rule"><div>%s</div><div class="from">%s · from %s</div><div class="acts">%s%s</div></div>' % (
+            esc(s['text']), esc(s['why']), esc(s['by']),
+            small_form('accept', {'id': s['id']}, 'Accept' if s['action'] else 'Mark done', 'suggestions', 'on'),
+            small_form('dismiss', {'id': s['id']}, 'Dismiss', 'suggestions')))
+
+    # 3. long-term guidance
+    gl = guidance_rows(con, active_only=False)
+    live = [g for g in gl if g['live']]
+    out.append('<h2 id="guidance">Long-term guidance <span class="n">%d</span></h2>' % len(live))
+    out.append('<p class="hint">What you want from the paper over months, not days. The morning ranking reads every '
+               'line here before it scores stories. A line with an end date stops on its own.</p>')
+    for g in gl:
+        if not g['active']:
+            continue
+        state = ' · ended %s' % short_day(g['until']) if g['expired'] else (' · until %s' % short_day(g['until']) if g['until'] else '')
+        out.append('<div class="rule"><div><b>%s:</b> %s</div><div class="from">Added by %s%s</div><div class="acts">'
+                   '<details><summary>Edit</summary>%s</details>%s</div></div>' % (
+                       esc(PRIORITY_SAY[g['priority']]), esc(g['text']), esc(g['by']), esc(state),
+                       admin_form('guide_edit', '<input type="hidden" name="id" value="%d">'
+                                  '<label>Text</label><input type="text" name="text" maxlength="300" value="%s">'
+                                  '<label style="margin-top:8px">Priority</label><select name="priority" class="short">%s</select>'
+                                  '<label style="margin-top:8px">End date (leave empty to keep it)</label>'
+                                  '<input type="date" name="until" value="%s">' % (
+                                      g['id'], esc(g['text']), ''.join(opt(p, PRIORITY_SAY[p], g['priority']) for p in PRIORITIES),
+                                      esc(g['until'] or '')), 'Save', anchor='guidance'),
+                       small_form('guide_off', {'id': g['id']}, 'Turn off', 'guidance')))
+    out.append('<div class="box">' + admin_form('guide_add',
+               '<div class="field"><label for="g_text">Add guidance</label>'
+               '<input type="text" id="g_text" name="text" maxlength="300" placeholder="For example: I am playing Xenoblade X, so lead with news about it"></div>'
+               '<label for="g_pr">Priority</label><select id="g_pr" name="priority" class="short">%s</select>'
+               '<div class="field"><label for="g_until">End date (optional)</label><input type="date" id="g_until" name="until"></div>'
+               % ''.join(opt(p, PRIORITY_SAY[p], 'normal') for p in PRIORITIES), 'Add guidance', anchor='guidance') + '</div>')
+    off = [g for g in gl if not g['active']]
+    if off:
+        out.append('<details><summary>Turned off: %d</summary>%s</details>' % (len(off), ''.join(
+            '<div class="rule"><div><b>%s:</b> %s</div><div class="acts">%s</div></div>' % (
+                esc(PRIORITY_SAY[g['priority']]), esc(g['text']), small_form('guide_on', {'id': g['id']}, 'Turn back on', 'guidance'))
+            for g in off)))
+
+    # 4. blocked
+    all_rules = [rule_dict(r) for r in con.execute("SELECT * FROM rules ORDER BY id")]
+    act_on = {r['id'] for r in active_rules(con)}
+    hides = [r for r in all_rules if r['kind'] == 'hide' and r['id'] in act_on]
+    out.append('<h2 id="blocked">Blocked <span class="n">%d</span></h2>' % len(hides))
+    out.append('<p class="hint">Stories that match a block never show on the site or the paper. A block matches whole '
+               'words in the headline or summary, a whole source, or a whole topic.</p>')
+    sources = recent_sources()
+
+    def rule_row(r):
+        fields = ('<input type="hidden" name="id" value="%d"><label>Rule text</label>'
+                  '<input type="text" name="text" maxlength="200" value="%s">'
+                  '<label style="margin-top:8px">Words or names, separated by commas</label>'
+                  '<input type="text" name="keywords" value="%s">'
+                  '<label style="margin-top:8px">Sources, separated by commas</label><input type="text" name="sources" value="%s">'
+                  '<label style="margin-top:8px">Topics, separated by commas</label><input type="text" name="topics" value="%s">') % (
+            r['id'], esc(r['text']), esc(', '.join(r['keywords'])), esc(', '.join(r['sources'])), esc(', '.join(r['topics'])))
+        if r['kind'] == 'boost':
+            fields += '<label style="margin-top:8px">Points added</label><select name="amount" class="short">%s</select>' % ''.join(
+                opt(n, '+%d' % n, r['amount'] or 3) for n in range(1, 6))
+        match = ', '.join(['words: ' + ', '.join(r['keywords'])] * bool(r['keywords']) + ['sources: ' + ', '.join(r['sources'])] * bool(r['sources'])
+                          + ['topics: ' + ', '.join(r['topics'])] * bool(r['topics']))
+        return ('<div class="rule"><div>%s <span class="tag">#%d</span></div><div class="from">%s%s</div><div class="acts">'
+                '<details><summary>Edit</summary>%s</details>%s</div></div>') % (
+            esc(r['text']), r['id'], esc(match + ' · ' if match else ''), esc(r['origin']),
+            admin_form('rule_edit', fields, 'Save', anchor='blocked' if r['kind'] == 'hide' else 'boosts'),
+            small_form('rule_off', {'id': r['id']}, 'Remove', 'blocked' if r['kind'] == 'hide' else 'boosts'))
+    out.extend(rule_row(r) for r in hides)
+    if not hides:
+        out.append('<p class="notes">Nothing is blocked.</p>')
+    out.append('<div class="box">' + admin_form('block_add',
+               '<p class="say"><b>Block something new.</b> Fill in one of the three.</p>'
+               '<div class="field"><label for="b_w">Words or names, separated by commas</label>'
+               '<input type="text" id="b_w" name="words" placeholder="For example: Sonic the Hedgehog, Sonic"></div>'
+               '<div class="field"><label for="b_s">Or a whole source</label><select id="b_s" name="source"><option value="">(none)</option>%s</select></div>'
+               '<div class="field"><label for="b_t">Or a whole topic</label><select id="b_t" name="topic"><option value="">(none)</option>%s</select></div>'
+               % (''.join(opt(s, s, '') for s in sources), ''.join(opt(t, t, '') for t in NEWS_TOPICS)),
+               'Block', 'go', anchor='blocked') + '</div>')
+    offr = [r for r in all_rules if r['id'] not in act_on]
+    if offr:
+        out.append('<details><summary>Removed rules: %d</summary>%s</details>' % (len(offr), ''.join(
+            '<div class="rule"><div>%s <span class="tag">#%d</span></div><div class="acts">%s</div></div>' % (
+                esc(r['text']), r['id'], small_form('rule_on', {'id': r['id']}, 'Turn back on', 'blocked')) for r in offr[-30:])))
+
+    # 5. boosts and topic weights
+    boosts = [r for r in all_rules if r['kind'] in ('boost', 'more', 'less') and r['id'] in act_on]
+    out.append('<h2 id="boosts">Boosts and topic weights</h2>')
+    out.append('<p class="hint">A topic weight adds to (or takes from) the score of every story in that topic. A boost '
+               'adds points to stories that mention a word or name. Both change the top 5 right away. Scores run from 1 to 10, '
+               'so +3 is a big push.</p>')
+    w = cfg['topic_weights']
+    out.append('<div class="box">' + admin_form('weight', ''.join(
+        '<div class="field"><label for="w_%d">%s</label><select id="w_%d" name="w_%s" class="short">%s</select></div>' % (
+            i, esc(t), i, esc(t), ''.join(opt(n, '%+d (%s)' % (n, WEIGHT_SAY[n]) if n else '0 (normal)', w.get(t, 0)) for n in range(-3, 4)))
+        for i, t in enumerate(NEWS_TOPICS)), 'Save topic weights', anchor='boosts') + '</div>')
+    out.append('<h3 class="sub">Boosts and "more" or "fewer" rules <span class="n">%d</span></h3>' % len(boosts))
+    out.append('<p class="hint">Boosts add points. "More" and "fewer" rules are read by the morning ranking.</p>')
+    out.extend(rule_row(r) for r in boosts)
+    out.append('<div class="box">' + admin_form('boost_add',
+               '<div class="field"><label for="x_w">Boost stories that mention (words or names, separated by commas)</label>'
+               '<input type="text" id="x_w" name="words" placeholder="For example: Xenoblade, Monolith Soft"></div>'
+               '<label for="x_a">Points added</label><select id="x_a" name="amount" class="short">%s</select>'
+               % ''.join(opt(n, '+%d' % n, 3) for n in range(1, 6)), 'Add boost', anchor='boosts') + '</div>')
+
+    # 6. printed paper
+    out.append('<h2 id="paper">The printed paper</h2>')
+    out.append('<p class="hint">These apply to the next 7:40 AM paper. The site keeps every section either way.</p>')
+    desk_names = sorted(set(cfg['desks']) | {n for d in days[-14:] for n in (load(d).get('desks') or [])})
+    deskf = ''.join(('<div class="field"><input type="hidden" name="deskname_%d" value="%s"><label for="dm_%d">%s: items on paper</label>'
+                     '<input type="number" id="dm_%d" name="deskmax_%d" min="0" max="20" value="%d">'
+                     '<label class="check"><input type="checkbox" name="desktop_%d"%s> May reach the top 5</label></div>') % (
+        i, esc(n), i, esc(n), i, i, cfg['desks'].get(n, {}).get('max', 5), i, ' checked' if cfg['desks'].get(n, {}).get('top') else '')
+        for i, n in enumerate(desk_names))
+    out.append('<div class="box">' + admin_form('set', '<input type="hidden" name="form" value="paper">' +
+        num_field('max_pages', cfg) + num_field('more_headlines', cfg) + num_field('comics', cfg) + num_field('repeat_days', cfg) +
+        '<div class="field"><label for="f_color">%s</label><select id="f_color" name="color" class="short">%s%s</select></div>' % (
+            SAY['color'], opt('yes', 'Yes', 'yes' if cfg['color'] else 'no'), opt('no', 'No, black and white', 'yes' if cfg['color'] else 'no')) +
+        '<div class="field"><label for="f_md">%s</label><select id="f_md" name="movie_details">%s</select></div>' % (
+            SAY['movie_details'], ''.join(opt(k, MOVIE_SAY[k], cfg['movie_details']) for k in CHOICES['movie_details'])) +
+        '<div class="field"><label>Leave these sections off the paper</label>%s</div>' % ''.join(
+            '<label class="check"><input type="checkbox" name="skip_%s"%s> %s</label>' % (
+                s, ' checked' if s in cfg['skip_sections'] else '', esc(SECTION_NAMES[s])) for s in SECTIONS) +
+        ('<p class="say"><b>Reporter desks</b></p>' + deskf if deskf else
+         '<p class="hint">No reporter desk has sent anything in yet. Desk settings show up here once one does.</p>'),
+        'Save paper settings', anchor='paper') + '</div>')
+
+    # 7. front page
+    out.append('<h2 id="front">The front page</h2>')
+    out.append('<p class="hint">How the site picks and folds stories. The top 5 also prints on the paper.</p>')
+    out.append('<div class="box">' + admin_form('set', '<input type="hidden" name="form" value="front">' +
+        num_field('top_per_topic', cfg) + num_field('shown_per_topic', cfg) + num_field('shown_min_score', cfg),
+        'Save front page settings', anchor='front') + '</div>')
+
+    # 8. metrics
+    m = metrics(con)
+    out.append('<h2 id="metrics">Metrics <span class="n">last %d days</span></h2>' % m['days'])
+    notes = m['notes']
+    out.append('<p class="say">You voted %d times: %d "more like this" and %d "less like this". You blocked %d stories. '
+               'You wrote %d notes: %d became rules, %d were not used and %d are waiting.</p>' % (
+                   m['votes_up'] + m['votes_down'], m['votes_up'], m['votes_down'], m['blocks'], sum(notes.values()),
+                   notes.get('learned', 0), notes.get('ignored', 0), notes.get('pending', 0)))
+    out.append('<p class="say">%d rules and %d lines of long-term guidance are in use. %d settings changes were made. '
+               'Suggestions so far: %d accepted, %d dismissed, %d open.</p>' % (
+                   m['rules_active'], m['guidance_active'], m['changes'], m['suggestions'].get('accepted', 0),
+                   m['suggestions'].get('dismissed', 0), m['suggestions'].get('open', 0)))
+    if m['top_topics']:
+        out.append('<p class="say">Top 5 stories by topic: %s.</p>' % esc(', '.join('%s %d' % kv for kv in m['top_topics'].items())))
+    out.append('<h3 class="sub">Day by day</h3>')
+    for d in reversed(m['per_day']):
+        p = d['paper']
+        bits = ['%d stories from %d sources' % (d['stories'], d['sources']),
+                'ranked' if d['model_ok'] else 'NOT ranked (model failed)']
+        if d['built_at']:
+            bits.append('built %s' % datetime.fromisoformat(d['built_at']).strftime('%-I:%M %p') +
+                        (' in %d s' % d['build_secs'] if d.get('build_secs') else ''))
+        bits.append('%d duplicates merged, %d repeats held back, %d hidden by rules, %d blocked' % (
+            d['dupes'], d['repeats'], d['hidden'], d['blocked']))
+        if p:
+            bits.append('paper %d pages%s' % (p['pages'], '' if p['printed'] else ' (not printed)'))
+        if d['desks']:
+            bits.append('desks: ' + ', '.join(d['desks']))
+        out.append('<div class="stat"><b>%s:</b> %s.</div>' % (esc(short_day(d['date'])), esc('; '.join(bits))))
+    out.append('<details><summary>By source</summary>%s</details>' % ''.join(
+        '<div class="stat"><b>%s:</b> %d stories, average score %.1f, %d in the top 5, %d more, %d less, %d blocked.</div>' % (
+            esc(n), x['stories'], x['avg_score'], x['top'], x['up'], x['down'], x['blocked']) for n, x in m['sources'].items()))
+    if m['comics']:
+        out.append('<details><summary>Comics votes</summary>%s</details>' % ''.join(
+            '<div class="stat"><b>%s:</b> %d more, %d less.</div>' % (esc(n), c['up'], c['down']) for n, c in sorted(m['comics'].items())))
+
+    # 9. notes
+    nl = con.execute("SELECT n.*, r.text AS rule_text FROM notes n LEFT JOIN rules r ON r.id=n.rule_id ORDER BY n.id DESC LIMIT 40").fetchall()
+    out.append('<h2 id="notes">Your notes <span class="n">%d</span></h2>' % len(nl))
+    out.append('<p class="hint">Everything you typed into a block reason or the note box, and what became of it.</p>')
+    for n in nl:
+        fate = {'pending': 'Waiting to be learned.', 'learned': 'Became the rule: %s' % (n['rule_text'] or 'a rule'),
+                'ignored': 'Not used: the learning loop did not see a preference in it.'}.get(n['status'], n['status'])
+        out.append('<div class="rule"><div>"%s"</div><div class="from">%s · %s%s</div>%s</div>' % (
+            esc(n['text']), esc(when_ts(n['ts'])), esc(fate), esc(' · about: ' + n['headline']) if n['headline'] else '',
+            '<div class="acts">%s</div>' % small_form('note_retry', {'id': n['id']}, 'Try again', 'notes') if n['status'] == 'ignored' else ''))
+
+    # 10. change log
+    ch = con.execute("SELECT * FROM changes ORDER BY id DESC LIMIT 80").fetchall()
+    out.append('<h2 id="log">Change log</h2>')
+    out.append('<p class="hint">Every change to settings, guidance, rules and suggestions, newest first, and who made it: '
+               'you on this page, Paperboy, or the learn job. Settings changes can be undone.</p>')
+    if not ch:
+        out.append('<p class="notes">No changes yet.</p>')
+    rows = []
+    for c in ch:
+        undo = (small_form('undo', {'id': c['id']}, 'Undo', 'log') if c['kind'] == 'setting' and not c['undone'] else
+                '<span class="tag">undone</span>' if c['undone'] else '')
+        rows.append('<div class="rule"><div>%s</div><div class="from">#%d · %s · %s</div>%s</div>' % (
+            esc(c['what']), c['id'], esc(when_ts(c['ts'])), esc(c['by']), '<div class="acts">%s</div>' % undo if undo else ''))
+    out.extend(rows[:10])
+    if rows[10:]:
+        out.append('<details><summary>%d older changes</summary>%s</details>' % (len(rows) - 10, ''.join(rows[10:])))
+
+    # 11. for scripts
+    out.append('<h2 id="api">For Paperboy and scripts</h2>')
+    out.append('<p class="hint">The same settings as JSON. The morning build and the printer read '
+               '<a href="/api/settings">/api/settings</a> (and keep a copy for when this site is down). '
+               '<a href="/api/metrics">/api/metrics</a> has the numbers above. '
+               '<a href="/api/feedback">/api/feedback</a> has your votes and rules. '
+               'Writes go to POST /api/admin with the bearer token; Paperboy only sends them after your yes in chat.</p>')
+    out.append('<nav class="days"><a href="/">Today\'s paper</a><a href="/archive">Archive</a></nav>')
+    return page('Today · Admin', ''.join(out))
+
+
 # ------------------------------------------------------------------ http
 class H(BaseHTTPRequestHandler):
-    server_version = 'today/2'
+    server_version = 'today/3'
 
     def send(self, code, body, ctype='text/html; charset=utf-8', location=None):
         data = body.encode()
@@ -571,17 +1442,17 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def send_bytes(self, data, ctype):
+    def send_bytes(self, data, ctype, cache='public, max-age=86400'):
         self.send_response(200)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(data)))
-        self.send_header('Cache-Control', 'public, max-age=86400')
+        self.send_header('Cache-Control', cache)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
         self.wfile.write(data)
 
     def do_HEAD(self):  # uptime monitors probe with HEAD
-        self.send_response(200 if urlparse(self.path).path in ('/', '/healthz', '/archive') else 404)
+        self.send_response(200 if urlparse(self.path).path in ('/', '/healthz', '/archive', '/admin') else 404)
         self.send_header('Content-Type', 'text/html; charset=utf-8')
         self.end_headers()
 
@@ -598,7 +1469,8 @@ class H(BaseHTTPRequestHandler):
         return ref.startswith(ORIGIN + '/')
 
     def do_GET(self):
-        path = urlparse(self.path).path
+        u = urlparse(self.path)
+        path = u.path
         days = editions()
         try:
             if path == '/healthz':
@@ -612,6 +1484,13 @@ class H(BaseHTTPRequestHandler):
             if path == '/api/feedback':
                 with opendb() as con:
                     return self.send(200, json.dumps(feedback_json(con)), 'application/json')
+            if path == '/api/settings':
+                with opendb() as con:
+                    return self.send(200, json.dumps(settings_json(con)), 'application/json')
+            if path == '/api/metrics':
+                q = parse_qs(u.query)
+                with opendb() as con:
+                    return self.send(200, json.dumps(metrics(con, max(1, min(int(q.get('days', ['14'])[0]), 90)))), 'application/json')
             m = re.fullmatch(r'/api/edition/(\d{4}-\d\d-\d\d)', path)
             if m and m.group(1) in days:
                 with opendb() as con:
@@ -619,6 +1498,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, json.dumps({'date': v['date'], 'top': v['top'], 'live': v['live'],
                                                   'rochester': v['rochester'], 'hood': v['hood'], 'comics': v['comics'],
                                                   'calvin': v['calvin'], 'movies': v['movies'], 'nature': v['nature'],
+                                                  'blocked': v['blocked'], 'hidden': v['hidden'],
                                                   'title': v['edition'].get('title')}), 'application/json')
             m = re.fullmatch(r'/comics/(\d{4}-\d\d-\d\d)/([a-z0-9-]{1,60})\.(png|jpg|gif|webp)', path)
             if m:
@@ -626,12 +1506,22 @@ class H(BaseHTTPRequestHandler):
                 if f.is_file():
                     return self.send_bytes(f.read_bytes(), IMG_TYPES[m.group(3)])
                 return self.send(404, page('Not found', '<p>No such comic.</p>'))
+            m = re.fullmatch(r'/paper/(\d{4}-\d\d-\d\d)\.pdf', path)
+            if m:  # today-paper.py pushes each printed paper here
+                f = EDITIONS / 'paper' / ('%s.pdf' % m.group(1))
+                if f.is_file():
+                    return self.send_bytes(f.read_bytes(), 'application/pdf', 'no-cache')
+                return self.send(404, page('Not found', '<p>No printed paper for that day.</p>'))
             if path == '/archive':
                 return self.send(200, render_archive())
             with opendb() as con:
+                if path == '/admin':
+                    q = parse_qs(u.query)
+                    return self.send(200, render_admin(con, q.get('done', [''])[0][:300], q.get('err', [''])[0][:300]))
                 if path in ('/', '/index.html'):
                     if not days:
-                        return self.send(200, page('Today', '<header class="mast"><h1>Today</h1></header><p>No editions yet.</p>'))
+                        return self.send(200, page('Today', '<header class="mast"><h1>Today</h1></header><p>No editions yet.</p>'
+                                                   '<p><a href="/admin">Admin</a></p>'))
                     note = '' if days[-1] == date.today().isoformat() else "Today's edition isn't ready yet. This is the most recent one."
                     return self.send(200, render(days[-1], con, note))
                 m = re.fullmatch(r'/d/(\d{4}-\d\d-\d\d)', path)
@@ -652,16 +1542,34 @@ class H(BaseHTTPRequestHandler):
                 with opendb() as con:
                     back = act(con, f)
                 return self.send(303, '', location=back)
-            if path in ('/api/rules', '/api/note', '/api/ruleoff'):
+            if path == '/admin/act':
+                if not self.same_origin():
+                    return self.send(403, page('Refused', '<p>That form did not come from this site.</p>'))
+                f = {k: v[0] for k, v in parse_qs(self.body(), keep_blank_values=True).items()}
+                back = '#' + f.pop('back', '') if f.get('back', '').isalnum() else ''
+                try:
+                    with opendb() as con:
+                        done = admin_act(con, f, 'you on the admin page')
+                    return self.send(303, '', location='/admin?done=%s%s' % (quote(done[:300]), back))
+                except (KeyError, ValueError, TypeError) as e:  # say why on the page; nothing was saved
+                    msg = e.args[0] if e.args and isinstance(e.args[0], str) else 'that could not be saved'
+                    return self.send(303, '', location='/admin?err=%s%s' % (quote(msg[:300]), back))
+            if path in ('/api/rules', '/api/note', '/api/ruleoff', '/api/admin'):
                 if not TOKEN or self.headers.get('Authorization') != 'Bearer ' + TOKEN:
                     return self.send(401, '{"ok": false}', 'application/json')
                 body = json.loads(self.body())
                 with opendb() as con:
                     if path == '/api/rules':
                         apply_rules(con, body)
+                    elif path == '/api/admin':
+                        try:
+                            done = admin_act(con, body, str(body.get('by') or 'a script')[:40])
+                        except (KeyError, ValueError, TypeError) as e:
+                            return self.send(400, json.dumps({'ok': False, 'error': e.args[0] if e.args else repr(e)}), 'application/json')
+                        return self.send(200, json.dumps({'ok': True, 'done': done}), 'application/json')
                     else:  # the same as the page's note box and "Stop using this rule" button
                         act(con, {'action': 'note', 'text': str(body.get('text', ''))} if path == '/api/note'
-                            else {'action': 'ruleoff', 'rule': int(body['rule'])})
+                            else {'action': 'ruleoff', 'rule': int(body['rule'])}, by='Paperboy')
                 return self.send(200, '{"ok": true}', 'application/json')
             return self.send(404, page('Not found', '<p>Nothing here.</p>'))
         except (KeyError, ValueError) as e:

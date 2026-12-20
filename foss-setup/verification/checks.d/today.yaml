@@ -6,6 +6,8 @@
 #   - edition-fresh:   today's edition is served after 10:00 with real content and a Top 5
 #   - feedback-learning: no note he typed has waited > 2 h to become a rule (Mac learn job / strata down)
 #   - rochester-section: the edition carries Rochester picks or movie listings (the bot ran and merged)
+#   - admin-settings:  /admin renders and /api/settings carries valid settings + long-term guidance the morning
+#                      ranking reads; after 09:00 the printer has reported today's paper back to the site (read-29)
 checks:
   - id: today-edition-fresh
     name: "today.tabaska.us serves today's edition with a Top 5 (read-28 consumer end)"
@@ -82,5 +84,24 @@ checks:
     expect: '^NATURE_OK'
     severity: warn
     task_id: read-28
+    runbook: wiki/docs/runbooks/today.md
+    enabled: true
+  - id: today-admin-settings
+    name: "today.tabaska.us/admin: settings + guidance the build reads are valid, and today's paper reported in (read-29)"
+    host: mini
+    cmd: >-
+      python3 -c "import json,urllib.request as u,datetime as D;
+      n=D.datetime.now(); d=D.date.today().isoformat();
+      s=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20));
+      a=u.urlopen('https://today.tabaska.us/admin',timeout=20).read().decode();
+      m=json.load(u.urlopen('https://today.tabaska.us/api/metrics?days=1',timeout=30));
+      keys=set(s.get('defaults',{}));
+      day=[x for x in m.get('per_day',[]) if x['date']==d];
+      printed=bool(day and day[0].get('paper'));
+      ok=keys and keys<=set(s.get('settings',{})) and 'long-term guidance' in s.get('taste','') and all(h in a for h in ('id=\"guidance\"','id=\"blocked\"','id=\"paper\"','id=\"metrics\"','id=\"log\"')) and (printed or n.hour<9);
+      print(('ADMIN_OK' if ok else 'ADMIN_BAD')+' keys=%d guidance=%d open_suggestions=%d paper_today=%s'%(len(keys),len([g for g in s.get('guidance',[]) if g.get('live')]),len(s.get('suggestions',[])),printed))"
+    expect: '^ADMIN_OK '
+    severity: warn
+    task_id: read-29
     runbook: wiki/docs/runbooks/today.md
     enabled: true

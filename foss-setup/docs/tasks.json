@@ -15895,5 +15895,23 @@
   "files": "configs/docker-stack/stacks/today/{app.py,compose.yaml}; Caddyfile today vhost; verification/checks.d/today.yaml; wiki/docs/runbooks/today.md; Mac ~/.hermes/scripts/today-{build,learn,paper}.py + today-taste.md; ~/.hermes/profiles/rochester/",
   "verify": "checks today-edition-fresh, today-feedback-learning, today-rochester-section; Healthchecks tag today (rochester-research, edition-built, paper-printed); ~/.hermes/scripts/bot-evals/run_evals.py --only rochester",
   "pitfalls": "Hermes cron ignores shebangs (paper job uses --interpreter ~/.hermes/venvs/today/bin/python). Eventbrite 'Rochester' reaches Buffalo/Finger Lakes (35 mi geo filter). Cinemark page needs JavaScript (headless Chrome) and its slug changed once. Mini .env must stay owned by btabaska (compose reads it)."
+ },
+ {
+  "id": "read-29",
+  "track": "reading",
+  "title": "today.tabaska.us/admin: one settings store for the site, the printed paper and the Paperboy bot (long-term guidance, blocks, topic weights + boosts, suggestions, metrics, change log with undo)",
+  "summary": "Operator request 2026-12-19: an /admin page linked at the bottom of every daily paper (site + printed) that stores the long-term recommendations and admin tuning, readable and writable by Paperboy so its suggestions reach the papers. Built: settings/guidance/suggestions/changes/paper_runs tables in the today feedback DB; /admin (no auth, LAN/tailnet only) with Right now, Suggestions (auto from 30 days of votes + Paperboy), Long-term guidance (priority + end date; feeds the morning ranking prompt instead of today-taste.md), Blocked (edit/add/remove hide rules by words/source/topic), Boosts and topic weights (applied at render, so the top 5 moves at once), printed-paper and front-page settings, 14-day metrics, notes history, change log with undo; GET /api/settings + /api/metrics, POST /api/admin. paper_rules.py now reads the site (cache fallback, then defaults); today-paper.py prints the admin address last and reports pages + PDF back; paperboy.py + 6 new confirm-gate verbs + ungated inert suggest.",
+  "host": "mini",
+  "type": "sync",
+  "mode": "ai",
+  "run": 15,
+  "required": false,
+  "depends_on": [
+   "read-28"
+  ],
+  "estimate": "0.5 day",
+  "files": "configs/docker-stack/stacks/today/app.py; verification/checks.d/today.yaml (today-admin-settings); wiki/docs/runbooks/today.md; service-enrichment.yaml; Mac ~/.hermes/scripts/{paper_rules,today-build,today-paper,confirm_gate}.py + profiles/paperboy (hermes-config snapshot)",
+  "verify": "verification check today-admin-settings green on the mini runner; https://today.tabaska.us/admin renders all sections; with no weights/boosts the top 5 equals the pre-change top 5; paperboy.py admin/metrics and dry runs work against the live site.",
+  "pitfalls": "Validation lives twice (app.py check_setting and paper_rules.check): change both. Topic weights/boosts apply at render time, so the build's ed[\"top\"] is only a tiebreak. Paperboy writes need the confirm gate except suggest (inert). The site is the store: never re-create ~/newsbriefs/paperboy/rules.yaml."
  }
 ]

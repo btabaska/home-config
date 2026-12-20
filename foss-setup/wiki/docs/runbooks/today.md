@@ -5,6 +5,8 @@ every day (he has NVLD): Top 5 news, Your neighborhood (14620 politics, business
 Rochester (events + movies with director, stars, Rotten Tomatoes, a short description), news by topic,
 Comics (ending with Calvin and Hobbes), what was blocked or hidden, and "What I've learned" (his rules).
 A color paper of up to 10 pages (usually 3-5) prints at 07:40. Nothing runs twice in a week unless there is real news.
+Every setting lives on **today.tabaska.us/admin** (2026-12-19, tracker `read-29`), linked at the bottom of every edition
+page and printed at the bottom of every paper.
 
 ## Daily timeline (America/New_York)
 
@@ -14,10 +16,10 @@ A color paper of up to 10 pages (usually 3-5) prints at 07:40. Nothing runs twic
 | 04:15 (same job) | Mac, `rochester` profile | Also "Your neighborhood": 6 local news RSS feeds (WXXI, CITY, Rochester Beacon, 13WHAM, News10NBC, RochesterFirst) from the last 4 days, SearXNG news searches per area, new pages on uppermonroe.com (llms.txt diff), and public meetings for the next 14 days (UMNA's public Google Calendar with recurring meetings expanded, Brighton CivicPlus calendar RSS, Pittsford event feed). A second strata call picks up to 10 (politics, business, check-out, meeting at most 3, news); never sports or crime blotter. Items shown once are not repeated for 21 days (`~/newsbriefs/local/hood-seen.json`; meetings may repeat). Movie details: TMDB (vault `tmdb.api_key`) + Rotten Tomatoes search page, cached in `~/newsbriefs/local/movie-cache.json` (facts 60 d, score 3 d). Interpreter: `~/.hermes/venvs/today/bin/python` (needs `icalendar` + `recurring-ical-events`). His votes and blocks on Rochester items go into both prompts. |
 | 04:30 | Mac, cron "Today: comics" (today venv) | `~/.hermes/scripts/today-comics.py`, no model call: up to 9 webcomics (his favorites xkcd, SMBC, Savage Chickens, Cyanide and Happiness, Foxes in Love, Awkward Zombie, War and Peas weigh 3; Penny Arcade, Loading Artist, Buttersafe, Dinosaur Comics, PBF weigh 1; x1.6 per net vote on a series, a hide rule turns one off). Newest strip if under 14 days old and unseen, else a random archive strip (never repeated: `~/newsbriefs/comics/history.json`). Calvin and Hobbes daily from GoComics (headless Chrome for the page; image downloads directly). Images pushed to mini `data/editions/comics/DATE/`. Pings `today-comics`. |
 | 05:00 | Mac, Hermes default, cron "Blog Updates" | The news brief (daily-news-brief skill) writes `~/newsbriefs/DATE-daily-brief.md`. Its chat reply is only 3 headlines + a pointer to the site. |
-| 05:00–11:45 every 15 min | Mac, cron "Today: build edition" | `~/.hermes/scripts/today-build.py` parses the brief, one strata call for topic/score/duplicates (taste: `today-taste.md` + his votes/rules), merges the Rochester file, writes `~/newsbriefs/DATE.json`, pushes it to mini `/opt/stacks/today/data/editions/`. Pings `today-edition-built`. |
+| 05:00–11:45 every 15 min | Mac, cron "Today: build edition" | `~/.hermes/scripts/today-build.py` parses the brief, one strata call for topic/score/duplicates (taste: the long-term guidance from `/admin` via `GET /api/settings` + his votes/rules; `today-taste.md` only if the site was never readable), merges the Rochester file, writes `~/newsbriefs/DATE.json`, pushes it to mini `/opt/stacks/today/data/editions/`. Pings `today-edition-built`. |
 | every 20 min | Mac, cron "Today: learn feedback" | `today-learn.py` turns his free-text notes into rules (one strata call) and POSTs them to `/api/rules` with the vault `today.api_token`. |
 | 07:30 | Mac, cron "Morning brief" (daily since 2026-12-17) | Weather + calendar + tasks brief to his Bot Chat. |
-| 07:40 | Mac, cron "Today: print paper" `~/.hermes/scripts/today-paper.py` (his asks 2026-12-18): color, up to 10 pages at 100%. Your day in labeled lines (Weather from the 07:30 brief; Schedule from Coach's EventKit `cal.py range` with start-end, free stretches and overlaps in words; To do from `apple-day-data.py` reminders; Notes = all-day items; brief paragraphs if the calendar can't be read), the site's top 5, 8 More headlines with summaries, neighborhood, events with time + ticket price (from each event page's JSON-LD, `rochester-local.py event_details`), films showing today (full details once a week, then one line), Opening soon, and a comics page: 3 comics + Calvin and Hobbes last. **No repeats:** after printing it writes `~/newsbriefs/paper/ran.json`; `today-build.py` marks `ran` on any story with the same link or a near-identical headline (Jaccard ≥0.75) printed, or in a top 5, in the last 7 days; the build and the site's top 5 skip them and the paper leaves them out (an event prints again on its own day). Prints on `Brother_HL_L3210CW_series`. PDFs in `~/newsbriefs/paper/`. Pings `today-paper-printed`. ~/newsbriefs/paper/`. Pings `today-paper-printed`. |
+| 07:40 | Mac, cron "Today: print paper" `~/.hermes/scripts/today-paper.py` (his asks 2026-12-18): color, up to 10 pages at 100%. Your day in labeled lines (Weather from the 07:30 brief; Schedule from Coach's EventKit `cal.py range` with start-end, free stretches and overlaps in words; To do from `apple-day-data.py` reminders; Notes = all-day items; brief paragraphs if the calendar can't be read), the site's top 5, 8 More headlines with summaries, neighborhood, events with time + ticket price (from each event page's JSON-LD, `rochester-local.py event_details`), films showing today (full details once a week, then one line), Opening soon, and a comics page: 3 comics + Calvin and Hobbes last. **No repeats:** after printing it writes `~/newsbriefs/paper/ran.json`; `today-build.py` marks `ran` on any story with the same link or a near-identical headline (Jaccard ≥0.75) printed, or in a top 5, in the last 7 days; the build and the site's top 5 skip them and the paper leaves them out (an event prints again on its own day). Prints on `Brother_HL_L3210CW_series`. PDFs in `~/newsbriefs/paper/`. Pings `today-paper-printed`. After printing it reports pages and counts to `/admin` (`POST /api/admin op=paper_run`) and pushes the PDF to mini `data/editions/paper/DATE.pdf` (served at `/paper/DATE.pdf`). |
 
 The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), behind Caddy
 `today.{$DOMAIN}`, LAN/tailnet only on purpose: text typed into the page reaches the bot's prompt.
@@ -27,6 +29,8 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 - `today-edition-fresh`, `today-feedback-learning`, `today-rochester-section` (verification, domain file
   `checks.d/today.yaml`).
 - `today-comics`: after 10:00 the edition has 3+ comics and the Calvin and Hobbes image loads through Caddy.
+- `today-admin-settings` (`read-29`): `/admin` renders its sections, `/api/settings` carries every setting plus the
+  long-term guidance text the morning ranking reads, and after 09:00 today's paper has reported back to the site.
 - Healthchecks (tag `today`): `today-rochester-research`, `today-comics`, `today-edition-built`, `today-paper-printed`.
 
 ## Common fixes
@@ -49,9 +53,41 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
   name films: the best-known wins; an obscure older namesake of a new release gets no details rather than wrong ones.
 - **Paper ran 3 pages / looks empty.** `--no-print` and look at `~/newsbriefs/paper/DATE.pdf`; the job's stdout says the
   scale and what fill it added.
-- **A rule hides too much.** Remove it in "What I've learned" on the page (it stays in the DB, inactive).
+- **A rule hides too much.** Remove it in "What I've learned" on the page or under Blocked on `/admin` (it stays in
+  the DB, inactive; "Removed rules" on `/admin` turns it back on).
+- **A setting change made things worse.** `/admin` → Change log → Undo on that line (or ask Paperboy "undo that").
+- **Site down at build/print time.** `paper_rules.py` uses the last good copy in `~/newsbriefs/paperboy/settings.json`,
+  then the defaults; stderr says `using cache` / `using defaults`. Nothing else is needed.
 - **Restart the site.** `ssh mini 'cd /opt/stacks/today && docker compose restart today'`. Feedback lives in
   `/opt/stacks/today/data/feedback/feedback.db` (dir owned 65534; `.env` must stay owned by btabaska).
+
+## Admin page (2026-12-19, `read-29`)
+
+`/admin` on the same stack, no login on purpose (LAN/tailnet only, like the rest of the site). It is the one store for
+every setting; the old `~/newsbriefs/paperboy/rules.yaml` is gone (it never existed live: all defaults until then).
+Sections, in a fixed order: Right now (edition, paper, waiting notes, today's PDF), Suggestions, Long-term guidance,
+Blocked, Boosts and topic weights, The printed paper, The front page, Metrics (14 days, day by day and by source),
+Your notes, Change log (with Undo on settings changes), For Paperboy and scripts.
+
+- **Storage:** new tables in `feedback.db`: `settings` (key → JSON), `guidance` (text, priority high/normal/low/avoid,
+  optional end date), `suggestions` (fixed key, so a dismissed one never returns), `changes` (who/what/before/after),
+  `paper_runs`; `rules.amount` for boost rules. Created on first start, no migration step.
+- **Settings:** the 8 printed-paper keys from before plus `top_per_topic` (default 2), `shown_per_topic` (6),
+  `shown_min_score` (5) and `topic_weights` (topic → -3..+3). Validation is duplicated in `app.py check_setting`
+  and `paper_rules.check` (keep them in step).
+- **Ranking at render time:** `view()` adds the topic weight and any matching boost rule (+1..+5) to each story score
+  (`model_score` keeps the original, `adjust` says why) and picks the top 5 by that score, the build's order breaking
+  ties. With no weights or boosts this gives exactly the old top 5 (checked on 12-17..12-19). The paper gets the same
+  top 5 through `/api/edition/DATE`, so an admin change reaches the next paper with no rebuild.
+- **Long-term guidance** replaces `today-taste.md` as the ranking prompt's taste notes (`GET /api/settings` → `taste`);
+  seeded 2026-12-19 from that file's 7 lines.
+- **Suggestions** come from the site itself (`auto_suggest`, last 30 days: a source with 3+ less/blocks and no
+  "more"; a name in 2+ disliked headlines that is not in his likes or guidance; a topic whose net votes reach ±4,
+  once a month; a note the learn job ignored; guidance that just ended) and from Paperboy (`paperboy.py suggest`).
+  Accept runs the stored action through the same code path as the forms.
+- **API:** `GET /api/settings`, `GET /api/metrics?days=N`; `POST /api/admin {"op", "by", ...}` with the bearer
+  token. Ops: set, undo, weight, guide_add/edit/renew/off/on, block_add, boost_add, rule_edit/off/on, note_retry,
+  suggest, accept, dismiss, paper_run.
 
 ## Paperboy (editor bot, 2026-12-18)
 
@@ -59,14 +95,17 @@ Hermes profile `paperboy` (passive, reply-only, no cron; same hardening as the 2
 `rules.yaml`, `ran.json`, the inbox, `--apply`, the site's `/api/*` write routes and printing). The morning scripts
 still build and print; Paperboy owns the rules and explains the paper in chat.
 
-- **Rules:** `~/newsbriefs/paperboy/rules.yaml` via `~/.hermes/scripts/paper_rules.py` (defaults = behavior before
-  Paperboy; bad values fall back to the default; every save keeps the old file in `rules-history/` for undo).
-  Keys: `max_pages`, `color`, `repeat_days`, `more_headlines`, `comics`, `movie_details` (first_time/always/never),
-  `skip_sections`, `desks`. Read by `today-build.py` (repeat window, desks) and `today-paper.py`.
-- **Tool:** `profiles/paperboy/skills/paperboy-editor/scripts/paperboy.py` — reads: `today`, `why`, `week`,
-  `rules`, `desks`, `schema`; writes (dry run unless `--apply`): `set`, `undo`, `desk`, `note`, `rule-off`.
-  Writes run only through `confirm_gate.py` verbs `paper-rule`, `paper-undo`, `desk-setting`, `site-note`,
-  `site-rule-off` after his yes in Paperboy's chat.
+- **Rules:** stored on `/admin` (above) and read through `~/.hermes/scripts/paper_rules.py` (`load()`, `taste()`,
+  cache in `~/newsbriefs/paperboy/settings.json`; defaults = behavior before Paperboy; bad values fall back to the
+  default). Writes go through `paper_rules.admin(op, ...)`; the site's change log is the undo history.
+- **Tool:** `profiles/paperboy/skills/paperboy-editor/scripts/paperboy.py` — reads: `today`, `why` (now also says
+  which topic weight or boost moved a story), `week`, `rules`, `desks`, `schema`, `admin`, `metrics`; writes (dry run
+  unless `--apply`): `set`, `undo`, `desk`, `note`, `rule-off`, `guide`, `guide-off`, `block`, `weight`, `accept`,
+  `dismiss`. Writes run only through `confirm_gate.py` verbs `paper-rule`, `paper-undo`, `desk-setting`, `site-note`,
+  `site-rule-off`, `site-guidance`, `site-guidance-off`, `site-block`, `topic-weight`, `suggestion-accept`,
+  `suggestion-dismiss` after his yes in Paperboy's chat. The one ungated write is `suggest` (it only leaves a
+  suggestion on `/admin`; nothing changes until he accepts it). Tests: `TODAY_API`, `TODAY_API_TOKEN` and
+  `PAPER_RULES_CACHE` point the tool and `paper_rules.py` at a local copy of the site.
 - **Site API (bearer `today.api_token`):** `POST /api/note {"text"}` (same as the page's note box; the 20-min learn
   job turns it into a rule) and `POST /api/ruleoff {"rule": N}`.
 - **Reporter desks:** any overnight bot writes `~/newsbriefs/inbox/<desk>/YYYY-MM-DD.json`

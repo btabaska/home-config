@@ -1,6 +1,6 @@
 # Roadmap — reading
 
-36 task(s). Status mirrors `docs/progress.json` (the source of truth).
+37 task(s). Status mirrors `docs/progress.json` (the source of truth).
 
 | Task | Title | Status | Effort |
 |---|---|---|---|
@@ -39,6 +39,7 @@
 | `read-26` | Deploy BookLogr (personal reading tracker / library) on the mini + Homepage tile | ✅ done | 1 hr |
 | `read-27` | Trial-deploy TriliumNext (self-hosted notes / knowledge base) on the mini as an Obsidian-replacement candidate + Homepage tile | ✅ done | 1 hr |
 | `read-28` | today.tabaska.us: personal daily newspaper (ranked front page + More/Less/Block feedback that becomes rules + printed paper at 07:40 + Rochester bot for local events and movies) | ✅ done | 1 day |
+| `read-29` | today.tabaska.us/admin: one settings store for the site, the printed paper and the Paperboy bot (long-term guidance, blocks, topic weights + boosts, suggestions, metrics, change log with undo) | ✅ done | 0.5 day |
 | `retire-reading-01` | Retire Wallabag (read-it-later) on the mini — finish the 2026-10-22 live retirement | ✅ done | 1 hr |
 
 [← Roadmap overview](index.md)
