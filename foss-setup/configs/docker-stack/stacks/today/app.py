@@ -20,6 +20,8 @@ Paperboy: interests only move stories up or down, so the site keeps the full scr
 Step 7 (2026-12-20, his ask: "heroes can mean a lot, words have multiple meanings"): "Less like this" is about that
 one story. Votes are examples for the morning ranking and nudge topic weights; they never become a word match or a
 hide suggestion. Only his own lists match words; what Paperboy noticed reaches the ranking as text with its evidence.
+Blocks stay ("I still don't want stories about Jesus, Sports, Church, Mega Man... ever... but don't block without me
+giving a reason"): a block with a reason becomes a hide rule; without one it hides only that story. Nothing else hides.
 
 Stdlib only. One reading column in a fixed order (top 5, topics, folded "more", what I've learned),
 because he has NVLD: linear text, no grids, same shape every day. No scripts: plain HTML forms.
@@ -238,10 +240,11 @@ def active_rules(con):
 
 
 def rule_matches(rule, st):
-    """Whole-word keywords (headline+summary), exact source, or exact topic."""
+    """Whole-word keywords (headline+summary, a plural is fine: "church" matches "churches"), exact source, or exact
+    topic."""
     text = '%s %s' % (st.get('headline', ''), st.get('summary', ''))
     for k in rule['keywords']:
-        if k and re.search(r'(?<!\w)%s(?!\w)' % re.escape(k), text, re.I):
+        if k and re.search(r'(?<!\w)%s(?:s|es)?(?!\w)' % re.escape(k), text, re.I):
             return True
     return st.get('source') in rule['sources'] or st.get('topic') in rule['topics']
 
@@ -689,7 +692,8 @@ def actions(st, day):
     block = ('<details><summary>Block…</summary><form method="post" action="/act">'
              '<input type="hidden" name="date" value="%s"><input type="hidden" name="sid" value="%d">'
              '<input type="hidden" name="action" value="block">'
-             '<label for="r%d">What didn\'t you like? (optional)</label>'
+             '<label for="r%d">Why? With a reason, stories like it stay hidden from now on. Without one, only this '
+             'story is hidden.</label>'
              '<textarea id="r%d" name="text" rows="2" maxlength="%d" placeholder="For example: I don\'t like Sonic the Hedgehog"></textarea>'
              '<div class="row"><button class="go">Block this story</button></div></form></details>') % (
         day, st['id'], st['id'], st['id'], MAX_TEXT)
@@ -1186,49 +1190,22 @@ def form_settings(con, f):
 
 
 # ------------------------------------------------------------------ suggestions the site works out by itself
-STOPCAPS = {'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'at', 'with', 'is', 'are', 'its', 'new',
-            'how', 'why', 'what', 'who', 'this', 'that', 'after', 'over', 'from', 'into', 'will', 'can', 'now', 'first',
-            'game', 'games', 'update', 'news', 'review', 'report', 'says', 'year', 'week', 'today', 'day', 'more'}
-
-
-def names_in(headline):
-    """Capitalized words past the first one: a rough list of the names a headline is about."""
-    ws = re.findall(r"[A-Za-z][A-Za-z0-9'&.-]+", headline or '')
-    return {w.strip("'.-") for w in ws[1:] if w[0].isupper() and len(w) >= 3 and w.lower() not in STOPCAPS}
-
-
 def auto_suggest(con):
     """Look at the last 30 days of feedback and leave suggestions on the admin page. Each one has a fixed key, so a
-    dismissed suggestion never comes back and an accepted one is not offered twice."""
+    dismissed suggestion never comes back and an accepted one is not offered twice.
+    It never suggests hiding anything (his call, 2026-12-20): "Less like this" is about that one story, and a block
+    without a reason hides only that story. A block WITH a reason becomes a hide rule through the learning loop."""
     since = time.time() - 30 * 86400
     month = date.today().strftime('%Y-%m')
-    # "Less like this" means less like that story, not "never show me this again" (his words, 2026-12-20), so votes
-    # only feed the topic weights below; a hide suggestion needs stories he blocked
-    downs = [dict(r) for r in con.execute("SELECT headline, source, topic FROM votes WHERE value<0 AND ts>?", (since,))]
-    blocked = [dict(r) for r in con.execute("SELECT headline, source, topic FROM blocks WHERE ts>?", (since,))]
-    ups = [dict(r) for r in con.execute("SELECT headline, source, topic FROM votes WHERE value>0 AND ts>?", (since,))]
-    rules = active_rules(con)
-    muted = {s for r in rules if r['kind'] == 'hide' for s in r['sources']}
-    hidden_words = {k.lower() for r in rules if r['kind'] == 'hide' for k in r['keywords']}
-    hidden_words |= {i['phrase'].lower() for i in interest_rows(con, active_only=False) if i['live'] or i['refused']}
-    liked = ' '.join([u['headline'] or '' for u in ups] + [g['text'] for g in guidance_rows(con)]).lower()
+    downs = [dict(r) for r in con.execute("SELECT topic FROM votes WHERE value<0 AND ts>?", (since,))]
+    downs += [dict(r) for r in con.execute("SELECT topic FROM blocks WHERE ts>?", (since,))]
+    ups = [dict(r) for r in con.execute("SELECT topic FROM votes WHERE value>0 AND ts>?", (since,))]
     out = []
-    for src, n in Counter(d['source'] for d in blocked).items():
-        if n >= 3 and src not in muted and not any(u['source'] == src for u in ups):
-            out.append(('mute:%s' % src, 'Hide everything from %s?' % src,
-                        'In the last 30 days you blocked %d of its stories, and marked none "more like this".' % n,
-                        {'op': 'block_add', 'source': src}))
-    names = Counter(w for d in blocked for w in names_in(d['headline']))
-    for w, n in names.most_common(5):
-        if n >= 2 and w.lower() not in hidden_words and w.lower() not in liked:
-            out.append(('hide:%s' % w.lower(), 'Hide stories about %s?' % w,
-                        '"%s" was in %d stories you blocked in the last 30 days.' % (w, n),
-                        {'op': 'block_add', 'words': w}))
     weights = get_settings(con)['topic_weights']
     net = Counter()
     for u in ups:
         net[u['topic']] += 1
-    for d in downs + blocked:
+    for d in downs:
         net[d['topic']] -= 1
     for topic, n in net.items():
         if topic not in NEWS_TOPICS:
@@ -1402,8 +1379,8 @@ def render_admin(con, done='', err=''):
                'celebrity gossip">%s</textarea></div>' % (esc(mine(1)), esc(mine(-1))), 'Save', anchor='want') + '</div>')
     pb = [i for i in ints if i['owner'] == 'Paperboy']
     out.append('<h3 class="sub">What Paperboy noticed <span class="n">%d</span></h3>' % len(pb))
-    out.append('<p class="hint">Paperboy works these out each night. Likes come from what you open and mark "more like '
-               'this". Skips come only from stories you block: "less like this" is about that one story. These do not '
+    out.append('<p class="hint">Paperboy works these out each night from what you open and mark "more like this". It '
+               'only notices likes: moving things down is your "less of" list, and hiding is your blocks. These do not '
                'match words. The morning ranking reads them with the stories they came from, so a story that only '
                'shares a word is not moved. Each one ends after %d days unless Paperboy sees more evidence. Remove one '
                'and Paperboy never adds it again.</p>' % PAPERBOY_DAYS)
@@ -1463,9 +1440,9 @@ def render_admin(con, done='', err=''):
     # 2. suggestions
     sugg = open_suggestions(con)
     out.append('<h2 id="suggestions">Suggestions <span class="n">%d</span></h2>' % len(sugg))
-    out.append('<p class="hint">Ideas the site works out from your votes and blocks. Paperboy acts on topic weights and '
-               'guidance every night. One that would hide stories comes only from stories you blocked, and it waits for '
-               'you. A dismissed suggestion does not come back.</p>')
+    out.append('<p class="hint">Ideas the site works out from your votes and blocks. Paperboy acts on them every night. '
+               'They only move stories up or down: hiding only happens when you block a story and say why, or block '
+               'something below. A dismissed suggestion does not come back.</p>')
     if not sugg:
         out.append('<p class="notes">No suggestions right now.</p>')
     for s in sugg:

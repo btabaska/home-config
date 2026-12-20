@@ -14,7 +14,7 @@ stories from his Apple News feed join the day's news. Nothing is ever hidden by 
 
 | Time | Where | What |
 |---|---|---|
-| 03:58 | Mac, Hermes `paperboy` profile, cron "Paperboy: nightly editing" (today venv) | `profiles/paperboy/scripts/paperboy-nightly.py`: acts on `/admin`'s open suggestions (weights within ±2, guidance, renewals as they are), then one strata call learns up to 3 likes + 2 skips from 30 days of clicks/votes/blocks (likes from clicks + "more like this", skips only from blocks; each phrase must appear in 2+ of the cited stories and not in the other side's; no topic names or generic words). Hide suggestions wait for him.. Reports to `/admin` ("What Paperboy did on its own", `op=editor_run`). Never hides, never changes printing. |
+| 03:58 | Mac, Hermes `paperboy` profile, cron "Paperboy: nightly editing" (today venv) | `profiles/paperboy/scripts/paperboy-nightly.py`: acts on `/admin`'s open suggestions (weights within ±2, guidance, renewals as they are), then one strata call learns up to 3 likes + 2 skips from 30 days of clicks/votes/blocks (likes only, from clicks + "more like this"; each phrase must appear in 2+ of the cited stories and in no blocked story; no topic names or generic words). It never notices skips and never hides.. Reports to `/admin` ("What Paperboy did on its own", `op=editor_run`). Never hides, never changes printing. |
 | 04:05 | Mac, `naturalist` profile | "The world around you": one rotating focus a day (`theme`: birds, trees, animals, small, sky, water, land, season; none repeats within 6 days), living things offered at random from 100 iNaturalist species minus anything named in the last 14 notes, which also go in the prompt as "do not repeat" (his feedback 2026-12-20). Daylight/snow only when notable. |
 | 04:15 | Mac, Hermes `rochester` profile, cron "Rochester: daily research" | `~/.hermes/profiles/rochester/scripts/rochester-local.py` fetches Strong Museum + Eventbrite events (35 mi of downtown), SearXNG snippets, The Little (now playing, plus each film page's "Showtimes" list for today and the next showing, since 2026-12-20), Cinemark Tinseltown (today's showtimes, headless Chrome) and Box Office Mojo's US calendar ("Opening this week", wide releases + up to 4 limited; his fallback if Tinseltown breaks). Event days/times are computed from the listing, never written by the model; search-snippet picks are labeled "check the listing" and never printed. One strata call picks events. Writes `~/newsbriefs/local/DATE.json`. Pings Healthchecks `today-rochester-research`. |
 | 04:15 (same job) | Mac, `rochester` profile | Also "Your neighborhood": 6 local news RSS feeds (WXXI, CITY, Rochester Beacon, 13WHAM, News10NBC, RochesterFirst) from the last 4 days, SearXNG news searches per area, new pages on uppermonroe.com (llms.txt diff), and public meetings for the next 14 days (UMNA's public Google Calendar with recurring meetings expanded, Brighton CivicPlus calendar RSS, Pittsford event feed). A second strata call picks up to 10 (politics, business, check-out, meeting at most 3, news); never sports or crime blotter. Items shown once are not repeated for 21 days (`~/newsbriefs/local/hood-seen.json`; meetings may repeat). Movie details: TMDB (vault `tmdb.api_key`) + Rotten Tomatoes search page, cached in `~/newsbriefs/local/movie-cache.json` (facts 60 d, score 3 d). Interpreter: `~/.hermes/venvs/today/bin/python` (needs `icalendar` + `recurring-ical-events`). His votes and blocks on Rochester items go into both prompts. |
@@ -123,10 +123,15 @@ topic's last 24 hours, and Apple News in the mix.
   "Hide stories about Heroes?" (`names_in` on downvoted headlines), which the nightly turned into a Paperboy skip that
   sank every "Legend of Heroes" (Trails) story. Now: votes only reach the morning ranking as examples ("each vote is
   about that one story… do not lower a story just because it shares a word, a series, a person or a company") and
-  the net-topic weight suggestion. `auto_suggest` builds hide/mute suggestions from **blocks only**, and the nightly
-  leaves every hide suggestion for him. Paperboy's interests **match no words** in `view()`: they go to the ranking
-  via `taste_text` with their `why` (what the thing is + the evidence), so the model reads meaning. Only his own
-  more/less lists word-match. A skip must not appear in what he opened/liked (and a like not in what he blocked).
+  the net-topic weight suggestion. Paperboy's interests **match no words** in `view()`: they go to the ranking via
+  `taste_text` with their `why` (what the thing is + the evidence), so the model reads meaning. Only his own more/less
+  lists word-match.
+- **Blocks stay, but only with his reason** (same day: "I still don't want stories about Jesus, Sports, Church, Mega
+  Man... ever... but don't block without me giving a reason"). The site's Block button: with a reason → note → the
+  learn job makes a hide rule; without one → only that story is hidden. `auto_suggest` makes **no** hide/mute
+  suggestions any more (`names_in`/`STOPCAPS` removed), Paperboy learns **likes only** (`notice --skip` removed), and
+  hide rules match plurals ("church" hides "churches"). Same day: rule 3 "Fewer stories about sports" → off, rule 7
+  hide topic Sports; rule 4 keywords church/churches/Jesus.
 - **Clicks:** every headline links to `/go/DATE/ID`, which records a click (`clicks` table, one per story per 10
   min) and 302s to the story. Clicks feed the ranking prompt, the nightly learning and `/admin` metrics.
 - **Why it is here:** each top 5 story whose score was moved says how (`adjust`), on the site.
