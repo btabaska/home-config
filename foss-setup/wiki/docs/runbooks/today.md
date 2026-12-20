@@ -6,17 +6,23 @@ Rochester (events + movies with director, stars, Rotten Tomatoes, a short descri
 Comics (ending with Calvin and Hobbes), what was blocked or hidden, and "What I've learned" (his rules).
 A color paper of up to 10 pages (usually 3-5) prints at 07:40. Nothing runs twice in a week unless there is real news.
 Every setting lives on **today.tabaska.us/admin** (2026-12-19, tracker `read-29`), linked at the bottom of every edition
-page and printed at the bottom of every paper.
+page and printed at the bottom of every paper. Since 2026-12-20 (`read-30`) Paperboy tunes the ranking on its own, his
+"more of" / "less of" lists sit at the top of `/admin`, a Reporter bot researches those topics every morning, and
+stories from his Apple News feed join the day's news. Nothing is ever hidden by the automation: it only moves stories.
 
 ## Daily timeline (America/New_York)
 
 | Time | Where | What |
 |---|---|---|
-| 04:15 | Mac, Hermes `rochester` profile, cron "Rochester: daily research" | `~/.hermes/profiles/rochester/scripts/rochester-local.py` fetches Strong Museum + Eventbrite events (35 mi of downtown), SearXNG snippets, The Little (now playing), Cinemark Tinseltown (today's showtimes, headless Chrome) and Box Office Mojo's US calendar ("Opening this week", wide releases + up to 4 limited; his fallback if Tinseltown breaks). Event days/times are computed from the listing, never written by the model; search-snippet picks are labeled "check the listing" and never printed. One strata call picks events. Writes `~/newsbriefs/local/DATE.json`. Pings Healthchecks `today-rochester-research`. |
+| 03:58 | Mac, Hermes `paperboy` profile, cron "Paperboy: nightly editing" (today venv) | `profiles/paperboy/scripts/paperboy-nightly.py`: acts on `/admin`'s open suggestions (weights within ±2, guidance, renewals as they are; a hide suggestion becomes a "less of" interest), then one strata call learns up to 3 likes + 2 skips from 30 days of clicks/votes/blocks (each phrase must appear in 2+ of the cited stories; no topic names or generic words). Reports to `/admin` ("What Paperboy did on its own", `op=editor_run`). Never hides, never changes printing. |
+| 04:05 | Mac, `naturalist` profile | "The world around you": one rotating focus a day (`theme`: birds, trees, animals, small, sky, water, land, season; none repeats within 6 days), living things offered at random from 100 iNaturalist species minus anything named in the last 14 notes, which also go in the prompt as "do not repeat" (his feedback 2026-12-20). Daylight/snow only when notable. |
+| 04:15 | Mac, Hermes `rochester` profile, cron "Rochester: daily research" | `~/.hermes/profiles/rochester/scripts/rochester-local.py` fetches Strong Museum + Eventbrite events (35 mi of downtown), SearXNG snippets, The Little (now playing, plus each film page's "Showtimes" list for today and the next showing, since 2026-12-20), Cinemark Tinseltown (today's showtimes, headless Chrome) and Box Office Mojo's US calendar ("Opening this week", wide releases + up to 4 limited; his fallback if Tinseltown breaks). Event days/times are computed from the listing, never written by the model; search-snippet picks are labeled "check the listing" and never printed. One strata call picks events. Writes `~/newsbriefs/local/DATE.json`. Pings Healthchecks `today-rochester-research`. |
 | 04:15 (same job) | Mac, `rochester` profile | Also "Your neighborhood": 6 local news RSS feeds (WXXI, CITY, Rochester Beacon, 13WHAM, News10NBC, RochesterFirst) from the last 4 days, SearXNG news searches per area, new pages on uppermonroe.com (llms.txt diff), and public meetings for the next 14 days (UMNA's public Google Calendar with recurring meetings expanded, Brighton CivicPlus calendar RSS, Pittsford event feed). A second strata call picks up to 10 (politics, business, check-out, meeting at most 3, news); never sports or crime blotter. Items shown once are not repeated for 21 days (`~/newsbriefs/local/hood-seen.json`; meetings may repeat). Movie details: TMDB (vault `tmdb.api_key`) + Rotten Tomatoes search page, cached in `~/newsbriefs/local/movie-cache.json` (facts 60 d, score 3 d). Interpreter: `~/.hermes/venvs/today/bin/python` (needs `icalendar` + `recurring-ical-events`). His votes and blocks on Rochester items go into both prompts. |
+| 04:25 | Mac, Hermes `reporter` profile, cron "Reporter: morning beats" (today venv) | `profiles/reporter/scripts/reporter-beats.py` → `~/.hermes/scripts/reporter.py --beats --save`: his "more of" list, then Paperboy's likes (up to `reporter_max`, default 8). Bing News RSS (past 24 h, real links) + Google News RSS (`when:1d`, news.google.com links), one strata call keeps real news on each topic, cleans titles, summarizes from feed text only, scores, dedupes; up to 5 per topic → `~/newsbriefs/sources/the-reporter/DATE.json`. |
 | 04:30 | Mac, cron "Today: comics" (today venv) | `~/.hermes/scripts/today-comics.py`, no model call: up to 9 webcomics (his favorites xkcd, SMBC, Savage Chickens, Cyanide and Happiness, Foxes in Love, Awkward Zombie, War and Peas weigh 3; Penny Arcade, Loading Artist, Buttersafe, Dinosaur Comics, PBF weigh 1; x1.6 per net vote on a series, a hide rule turns one off). Newest strip if under 14 days old and unseen, else a random archive strip (never repeated: `~/newsbriefs/comics/history.json`). Calvin and Hobbes daily from GoComics (headless Chrome for the page; image downloads directly). Images pushed to mini `data/editions/comics/DATE/`. Pings `today-comics`. |
+| 04:40 | Mac, cron "Today: Apple News" (today venv) | `~/.hermes/scripts/today-applenews.py`: `pkill -x News`, `open -gj -a News` (a hidden relaunch refreshes the cache in ~40 s), then reads the News cache protobufs (`article-record-source` + `tag-record-source`, publish time = field 6 double, unix epoch) for articles from the last 30 h → `~/newsbriefs/sources/apple-news/DATE.json`. News+ items link to `https://apple.news/<id>`. Needs Full Disk Access: works from the Hermes gateway (osascript chain), not a bare launchd python. Admin `apple_news = no` turns it off. |
 | 05:00 | Mac, Hermes default, cron "Blog Updates" | The news brief (daily-news-brief skill) writes `~/newsbriefs/DATE-daily-brief.md`. Its chat reply is only 3 headlines + a pointer to the site. |
-| 05:00–11:45 every 15 min | Mac, cron "Today: build edition" | `~/.hermes/scripts/today-build.py` parses the brief, one strata call for topic/score/duplicates (taste: the long-term guidance from `/admin` via `GET /api/settings` + his votes/rules; `today-taste.md` only if the site was never readable), merges the Rochester file, writes `~/newsbriefs/DATE.json`, pushes it to mini `/opt/stacks/today/data/editions/`. Pings `today-edition-built`. |
+| 05:00–23:45 every 15 min (was to 11:45 until 2026-12-20) | Mac, cron "Today: build edition" | `~/.hermes/scripts/today-build.py` parses the brief, adds the extra sources' stories (`sources/*/DATE.json`, ids 8xxxxxx, same-link/near-same-headline dupes of the brief dropped), one strata call for topic/score/duplicates (topics now include Lifestyle and Sports; his recent clicks are taste notes too) (taste: the long-term guidance from `/admin` via `GET /api/settings` + his votes/rules; `today-taste.md` only if the site was never readable), merges the Rochester file, writes `~/newsbriefs/DATE.json`, pushes it to mini `/opt/stacks/today/data/editions/`. Pings `today-edition-built`. |
 | every 20 min | Mac, cron "Today: learn feedback" | `today-learn.py` turns his free-text notes into rules (one strata call) and POSTs them to `/api/rules` with the vault `today.api_token`. |
 | 07:30 | Mac, cron "Morning brief" (daily since 2026-12-17) | Weather + calendar + tasks brief to his Bot Chat. |
 | 07:40 | Mac, cron "Today: print paper" `~/.hermes/scripts/today-paper.py` (his asks 2026-12-18): color, up to 10 pages at 100%. Your day in labeled lines (Weather from the 07:30 brief; Schedule from Coach's EventKit `cal.py range` with start-end, free stretches and overlaps in words; To do from `apple-day-data.py` reminders; Notes = all-day items; brief paragraphs if the calendar can't be read), the site's top 5, 8 More headlines with summaries, neighborhood, events with time + ticket price (from each event page's JSON-LD, `rochester-local.py event_details`), films showing today (full details once a week, then one line), Opening soon, and a comics page: 3 comics + Calvin and Hobbes last. **No repeats:** after printing it writes `~/newsbriefs/paper/ran.json`; `today-build.py` marks `ran` on any story with the same link or a near-identical headline (Jaccard ≥0.75) printed, or in a top 5, in the last 7 days; the build and the site's top 5 skip them and the paper leaves them out (an event prints again on its own day). Prints on `Brother_HL_L3210CW_series`. PDFs in `~/newsbriefs/paper/`. Pings `today-paper-printed`. After printing it reports pages and counts to `/admin` (`POST /api/admin op=paper_run`) and pushes the PDF to mini `data/editions/paper/DATE.pdf` (served at `/paper/DATE.pdf`). |
@@ -26,6 +32,8 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 
 ## Checks
 
+- `today-sources-fresh` (`read-30`): Paperboy's nightly run reported within 26 h; after 10:00 today's edition's
+  `sources_ran` has Apple News with 1+ stories (when `apple_news` is on) and a reporter run.
 - `today-edition-fresh`, `today-feedback-learning`, `today-rochester-section` (verification, domain file
   `checks.d/today.yaml`).
 - `today-comics`: after 10:00 the edition has 3+ comics and the Calvin and Hobbes image loads through Caddy.
@@ -58,6 +66,13 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 - **A setting change made things worse.** `/admin` → Change log → Undo on that line (or ask Paperboy "undo that").
 - **Site down at build/print time.** `paper_rules.py` uses the last good copy in `~/newsbriefs/paperboy/settings.json`,
   then the defaults; stderr says `using cache` / `using defaults`. Nothing else is needed.
+- **No Apple News stories** (`today-sources-fresh` says so). Run `~/.hermes/venvs/today/bin/python
+  ~/.hermes/scripts/today-applenews.py --print` from a terminal with Full Disk Access. "no permission" = TCC (run it
+  from the gateway); 0 articles with a fresh cache = macOS/News changed the record format (field 7 → 3 title, 6 time).
+- **Reporter found nothing.** `~/.hermes/venvs/today/bin/python ~/.hermes/scripts/reporter.py "TOPIC"` prints what the
+  two news feeds and the model kept. SearXNG's news engines are too thin for this (tested 2026-12-20); it does not use them.
+- **Paperboy learned something wrong.** `/admin` → "What you want" → "What Paperboy noticed" → Remove (it never adds
+  that phrase again). Topic weight it accepted: Change log → Undo.
 - **Restart the site.** `ssh mini 'cd /opt/stacks/today && docker compose restart today'`. Feedback lives in
   `/opt/stacks/today/data/feedback/feedback.db` (dir owned 65534; `.env` must stay owned by btabaska).
 
@@ -87,7 +102,40 @@ Your notes, Change log (with Undo on settings changes), For Paperboy and scripts
   Accept runs the stored action through the same code path as the forms.
 - **API:** `GET /api/settings`, `GET /api/metrics?days=N`; `POST /api/admin {"op", "by", ...}` with the bearer
   token. Ops: set, undo, weight, guide_add/edit/renew/off/on, block_add, boost_add, rule_edit/off/on, note_retry,
-  suggest, accept, dismiss, paper_run.
+  suggest, accept (optionally `instead` + `how`), dismiss, paper_run (+ `settings_from`); since `read-30` also
+  interests_set, interest_add, interest_off (`refuse`), editor_run.
+
+## Autonomy, interests, the reporter and Apple News (2026-12-20, `read-30`)
+
+His ask: Paperboy acts on suggestions instead of reporting them, the paper learns what he likes and highlights it,
+the full scrape stays on the site, a free-text "more of / less of" at the top of `/admin`, a Reporter bot for any
+topic's last 24 hours, and Apple News in the mix.
+
+- **Interests** (`interests` table): his own lists (owner `you`, ±2 points, set from the two boxes at the top of
+  `/admin`, op `interests_set`) and Paperboy's (owner `Paperboy`, ±1, 30 days, renewed while evidence lasts, at most 15,
+  op `interest_add`). A phrase matches whole words in headline/summary/section/beat (plural s ok) or the story's
+  whole topic or source name ("sports" = the Sports topic). At most two interests count per story. He removes one of
+  Paperboy's → `refused`, never re-added; his own phrase ends Paperboy's copy. Paperboy can't add a whole topic name.
+  `more`/`less` rules that have words or topics now also move stories ±2 (rule 3 "Fewer stories about sports" got
+  topic Sports on 2026-12-20, from his own note).
+- **Clicks:** every headline links to `/go/DATE/ID`, which records a click (`clicks` table, one per story per 10
+  min) and 302s to the story. Clicks feed the ranking prompt, the nightly learning and `/admin` metrics.
+- **Why it is here:** each top 5 story whose score was moved says how (`adjust`), on the site.
+- **Admin additions:** "What you want" (top), "What Paperboy did on its own" under Right now (`editor_runs`), the
+  morning build's and the printer's settings source (`settings_from`: site / cache / defaults, a warning when not site),
+  extra-source counts, `reporter_max` + `apple_news` on the front-page form, rules with no words say so, clicks in metrics.
+  `HEAD /paper/DATE.pdf` and `/d/DATE` answer 200 when they exist.
+- **Paperboy's chat writes** (`paperboy.py`): `research`, `more`, `less`, `forget`, `notice`, `guide`, `guide-off`,
+  `weight`, `accept`, `dismiss` apply at once (logged as by Paperboy). `block`, `note`, `rule-off`, `set`, `undo`,
+  `desk` still go through the confirm gate (they hide stories or change printing).
+- **Reporter bot:** Hermes profile `reporter` (cloned from naturalist: passive, strata, NVLD reminder allowing story
+  lists; denies `--save` and `newsbriefs/sources` so its chat is read-only). Skill `reporter-desk`.
+- **Extra sources format:** `~/newsbriefs/sources/<name>/DATE.json` `{source, ran_at, items: [{title, summary, url,
+  publisher, when, beat?, score?}]}` via `paper_rules.write_source`. Unlike reporter desks (`inbox/`, own section, no
+  top 5), these join the news, get a topic and score, and can reach the top 5. A late file (Paperboy's daytime
+  `research`) is ranked on its own and appended; existing stories keep ids and scores.
+- **Paper:** a film at The Little with no showing today stays off once its details printed (his ask 2026-12-20);
+  one never described prints with "not today; next showing ...". `paper_run` now carries `top` and `settings_from`.
 
 ## Paperboy (editor bot, 2026-12-18)
 
@@ -113,7 +161,10 @@ still build and print; Paperboy owns the rules and explains the paper in chat.
   `paper_rules.py`). `today-build.py merge_desks` makes each desk its own topic on the site (after the news topics,
   late reports re-merge) and the paper prints its best `desks.<name>.max` (default 5) items in its own section.
   Desk stories carry `no_top` and stay out of the top 5 unless rules set `top: true`.
-- **Evals:** cases B1-B5 in `~/.hermes/scripts/bot-evals/run_evals.py`.
+- **Evals:** cases B1-B7 and reporter P1-P2 in `~/.hermes/scripts/bot-evals/run_evals.py`. Paperboy cases snapshot
+  the live `/admin` first and turn off whatever the case added (interests, guidance, topic weights) afterwards.
+- **Superseded 2026-12-20:** the gate verbs `site-guidance`, `site-guidance-off`, `topic-weight`, `suggestion-accept`,
+  `suggestion-dismiss` are gone (those writes are Paperboy's own now, see above); `site-block` stays.
 
 ### Hardening from the 2026-12-18 full re-run (monitor findings)
 - Your day reads the calendar through the signed `~/.hermes/apps/eventkit-today.app` (holds the Calendar TCC grant

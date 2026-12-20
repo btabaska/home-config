@@ -1,6 +1,6 @@
 # Checks — today
 
-`foss-setup/verification/checks.d/today.yaml` — 6 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/today.yaml` — 7 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `today-edition-fresh`
 
@@ -66,6 +66,17 @@ today.tabaska.us/admin: settings + guidance the build reads are valid, and today
 
 ```bash
 python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); s=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)); a=u.urlopen('https://today.tabaska.us/admin',timeout=20).read().decode(); m=json.load(u.urlopen('https://today.tabaska.us/api/metrics?days=1',timeout=30)); keys=set(s.get('defaults',{})); day=[x for x in m.get('per_day',[]) if x['date']==d]; printed=bool(day and day[0].get('paper')); ok=keys and keys<=set(s.get('settings',{})) and 'long-term guidance' in s.get('taste','') and all(h in a for h in ('id=\"guidance\"','id=\"blocked\"','id=\"paper\"','id=\"metrics\"','id=\"log\"')) and (printed or n.hour<9); print(('ADMIN_OK' if ok else 'ADMIN_BAD')+' keys=%d guidance=%d open_suggestions=%d paper_today=%s'%(len(keys),len([g for g in s.get('guidance',[]) if g.get('live')]),len(s.get('suggestions',[])),printed))"
+```
+
+## `today-sources-fresh`
+
+today.tabaska.us: Paperboy edited overnight, Apple News and the reporter fed today's edition (read-30)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-30` · **enabled:** True
+- **expects:** `^SOURCES_OK `
+
+```bash
+python3 -c "import json,time,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); st=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)); er=st.get('editor_run') or {}; age=(time.time()-er.get('ts',0))/3600; late=n.hour>=10; ran={}; ran=json.load(open('/opt/stacks/today/data/editions/%s.json'%d)).get('sources_ran') or {} if late else {}; an=ran.get('Apple News',{}).get('items',0); rep='the reporter' in ran; want_an=st['settings'].get('apple_news',True); bad=[x for x,b in (('paperboy %.0fh ago'%age,age>26),('no Apple News stories',late and want_an and an==0),('no reporter run',late and not rep)) if b]; print(('SOURCES_OK' if not bad else 'SOURCES_BAD')+' editor=%.0fh apple_news=%d reporter=%s %s'%(age,an,rep,'; '.join(bad)))"
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

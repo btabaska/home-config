@@ -15913,5 +15913,23 @@
   "files": "configs/docker-stack/stacks/today/app.py; verification/checks.d/today.yaml (today-admin-settings); wiki/docs/runbooks/today.md; service-enrichment.yaml; Mac ~/.hermes/scripts/{paper_rules,today-build,today-paper,confirm_gate}.py + profiles/paperboy (hermes-config snapshot)",
   "verify": "verification check today-admin-settings green on the mini runner; https://today.tabaska.us/admin renders all sections; with no weights/boosts the top 5 equals the pre-change top 5; paperboy.py admin/metrics and dry runs work against the live site.",
   "pitfalls": "Validation lives twice (app.py check_setting and paper_rules.check): change both. Topic weights/boosts apply at render time, so the build's ed[\"top\"] is only a tiebreak. Paperboy writes need the confirm gate except suggest (inert). The site is the store: never re-create ~/newsbriefs/paperboy/rules.yaml."
+ },
+ {
+  "id": "read-30",
+  "track": "reading",
+  "title": "today.tabaska.us: Paperboy tunes the paper on its own, more of / less of lists on /admin, a Reporter bot, Apple News, click learning",
+  "summary": "Operator request 2026-12-20: Paperboy acts on suggestions instead of reporting them; the paper learns what he likes and highlights it while the site keeps the full scrape; free-text comma-separated more of / less of at the top of /admin; a Reporter bot that brings back the last 24 hours of news on any topic, used by Paperboy; Apple News stories mixed in. Plus the 2026-12-20 review fixes (settings source recorded, top 5 in paper_run, rules with no words explained, why-it-is-here on top stories, HEAD for /paper PDFs, evals for the new verbs) and his same-day paper feedback (Naturalist note rotates a focus and never repeats the last 14 notes; The Little showtimes read per film, a film with no showing today stays off the paper once described). Built: interests/clicks/editor_runs tables + /go click redirect + interest scoring in view(); Paperboy nightly 03:58 (suggestions → accepted or turned into less of, LLM learning from clicks/votes/blocks with evidence + topic guards); reporter.py + Hermes reporter profile (04:25 beats); today-applenews.py (04:40, News cache protobufs after a hidden relaunch); build merges sources/*/DATE.json before ranking (late files ranked alone); Lifestyle + Sports topics; build cron to 23:45.",
+  "host": "mini",
+  "type": "sync",
+  "mode": "ai",
+  "run": 15,
+  "required": false,
+  "depends_on": [
+   "read-29"
+  ],
+  "estimate": "1 day",
+  "files": "configs/docker-stack/stacks/today/app.py; verification/checks.d/today.yaml (today-sources-fresh); wiki/docs/runbooks/today.md; service-enrichment.yaml; Mac ~/.hermes/scripts/{paper_rules,today-build,today-paper,reporter,today-applenews,confirm_gate}.py + profiles/{paperboy,reporter,naturalist,rochester} + bot-evals (hermes-config snapshot)",
+  "verify": "today-sources-fresh and the other 6 today checks green on the mini runner; /admin shows What you want + What Paperboy did on its own; a live run on 2026-12-20 merged 41 Apple News + 3 reporter stories and a reporter story reached the top 5 with its reason; bot evals B1-B7 + P1-P2.",
+  "pitfalls": "Apple News reads a private cache format: needs Full Disk Access (gateway osascript chain) and breaks silently on a News update (the check catches it). SearXNG news engines are too thin for the reporter: it uses Bing/Google News RSS. Paperboy must never add a whole topic as an interest (guarded in the nightly script and the site). Bot evals now write the live /admin for Paperboy cases and clean up after themselves. Validation still lives twice (app.py check_setting + paper_rules.check)."
  }
 ]

@@ -8,6 +8,9 @@
 #   - rochester-section: the edition carries Rochester picks or movie listings (the bot ran and merged)
 #   - admin-settings:  /admin renders and /api/settings carries valid settings + long-term guidance the morning
 #                      ranking reads; after 09:00 the printer has reported today's paper back to the site (read-29)
+#   - sources-fresh:   Paperboy's nightly editing reported within 26 h, and after 10:00 today's edition carries
+#                      Apple News stories (the News cache reader is a private format: it breaks silently) and a
+#                      reporter run (read-30)
 checks:
   - id: today-edition-fresh
     name: "today.tabaska.us serves today's edition with a Top 5 (read-28 consumer end)"
@@ -103,5 +106,25 @@ checks:
     expect: '^ADMIN_OK '
     severity: warn
     task_id: read-29
+    runbook: wiki/docs/runbooks/today.md
+    enabled: true
+
+  - id: today-sources-fresh
+    name: "today.tabaska.us: Paperboy edited overnight, Apple News and the reporter fed today's edition (read-30)"
+    host: mini
+    cmd: >-
+      python3 -c "import json,time,urllib.request as u,datetime as D;
+      n=D.datetime.now(); d=D.date.today().isoformat();
+      st=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20));
+      er=st.get('editor_run') or {}; age=(time.time()-er.get('ts',0))/3600;
+      late=n.hour>=10; ran={};
+      ran=json.load(open('/opt/stacks/today/data/editions/%s.json'%d)).get('sources_ran') or {} if late else {};
+      an=ran.get('Apple News',{}).get('items',0); rep='the reporter' in ran;
+      want_an=st['settings'].get('apple_news',True);
+      bad=[x for x,b in (('paperboy %.0fh ago'%age,age>26),('no Apple News stories',late and want_an and an==0),('no reporter run',late and not rep)) if b];
+      print(('SOURCES_OK' if not bad else 'SOURCES_BAD')+' editor=%.0fh apple_news=%d reporter=%s %s'%(age,an,rep,'; '.join(bad)))"
+    expect: '^SOURCES_OK '
+    severity: warn
+    task_id: read-30
     runbook: wiki/docs/runbooks/today.md
     enabled: true

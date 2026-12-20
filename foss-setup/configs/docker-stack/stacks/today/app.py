@@ -12,12 +12,17 @@ morning ranking reads), blocks, suggestions, metrics and a change log with undo.
 it through GET /api/settings (~/.hermes/scripts/paper_rules.py keeps a copy for when the site is down);
 the Paperboy bot writes it through POST /api/admin after his yes in chat. Topic weights and boosts
 apply when a page is shown, so a change here moves the site's (and the printed paper's) top 5 at once.
+Step 6 (2026-12-20): Paperboy tunes the ranking by itself. The top of /admin has his "more of" and "less of"
+lists (comma separated); Paperboy keeps its own list of what it noticed he likes, from his votes, blocks and the
+stories he opens (every story link goes through /go/DATE/ID, which counts the click). Nothing is ever hidden by
+Paperboy: interests only move stories up or down, so the site keeps the full scrape. Paperboy's nightly run
+(03:58) acts on the suggestions below, reports what it did here, and the reporter researches the "more of" list.
 
 Stdlib only. One reading column in a fixed order (top 5, topics, folded "more", what I've learned),
 because he has NVLD: linear text, no grids, same shape every day. No scripts: plain HTML forms.
 
 Routes: GET / /d/DATE /archive /admin /healthz /api/feedback /api/edition/DATE /api/settings /api/metrics
-        GET /comics/DATE/FILE /paper/DATE.pdf
+        GET /comics/DATE/FILE /paper/DATE.pdf /go/DATE/ID (counts the click, then sends him to the story)
         POST /act and /admin/act (browser forms; same-origin only)   POST /api/rules (Mac; bearer token)
         POST /api/note {"text"} and /api/ruleoff {"rule"} (the Paperboy bot, after his yes in chat; bearer token)
         POST /api/admin {"op", ...} (Paperboy and the paper script; bearer token): the same ops as the admin forms
@@ -50,7 +55,8 @@ IMG_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'gif': 'image/gif', 'webp'
 # ------------------------------------------------------------------ settings (one store: this site)
 # The printed paper's keys are the ones paper_rules.py used to keep in ~/newsbriefs/paperboy/rules.yaml.
 # A missing or bad value means the default, which is how the paper worked before.
-NEWS_TOPICS = ['Games', 'Nintendo', 'Apple', 'Tech & AI', 'World & Politics', 'Science & Health', 'Culture', 'Satire']
+NEWS_TOPICS = ['Games', 'Nintendo', 'Apple', 'Tech & AI', 'World & Politics', 'Science & Health', 'Culture',
+               'Lifestyle', 'Sports', 'Satire']  # Lifestyle and Sports since Apple News joined (2026-12-20)
 SECTIONS = ['more_headlines', 'neighborhood', 'events', 'movies', 'desks', 'comics']
 SECTION_NAMES = {'more_headlines': 'More headlines', 'neighborhood': 'Your neighborhood',
                  'events': 'Around Rochester events', 'movies': 'At the movies', 'desks': 'Reporter desks',
@@ -68,9 +74,11 @@ DEFAULTS = {
     'shown_per_topic': 6,    # a topic section shows this many before "N more"
     'shown_min_score': 5,    # stories below this score start folded under "N more"
     'topic_weights': {},     # topic -> -3..+3, added to every story score in that topic
+    'reporter_max': 8,       # topics the reporter researches each morning (his "more of" list first, then Paperboy's)
+    'apple_news': True,      # mix in stories from his Apple News feed
 }
 LIMITS = {'max_pages': (1, 20), 'repeat_days': (0, 30), 'more_headlines': (0, 30), 'comics': (0, 4),
-          'top_per_topic': (1, 5), 'shown_per_topic': (1, 30), 'shown_min_score': (1, 10)}
+          'top_per_topic': (1, 5), 'shown_per_topic': (1, 30), 'shown_min_score': (1, 10), 'reporter_max': (0, 15)}
 CHOICES = {'movie_details': ('first_time', 'always', 'never')}
 SAY = {'max_pages': 'Most pages before the type shrinks',
        'color': 'Print in color',
@@ -83,7 +91,9 @@ SAY = {'max_pages': 'Most pages before the type shrinks',
        'top_per_topic': 'Most top 5 stories from one topic',
        'shown_per_topic': 'Stories shown per topic before "more"',
        'shown_min_score': 'Lowest score shown before "more"',
-       'topic_weights': 'Topic weights (added to each story score)'}
+       'topic_weights': 'Topic weights (added to each story score)',
+       'reporter_max': 'Topics the reporter researches each morning',
+       'apple_news': 'Mix in stories from Apple News'}
 MOVIE_SAY = {'first_time': 'Full details the first time in a week, then one line', 'always': 'Full details every time',
              'never': 'One line every time'}
 PRIORITIES = ('high', 'normal', 'low', 'avoid')  # long-term guidance, as the ranking prompt reads it
@@ -191,9 +201,15 @@ def db():
         before TEXT, after TEXT, undone INT DEFAULT 0);
     CREATE TABLE IF NOT EXISTS paper_runs(date TEXT PRIMARY KEY, ts REAL, pages INT, scale REAL, printed INT,
         counts TEXT, source TEXT);
+    CREATE TABLE IF NOT EXISTS interests(id INTEGER PRIMARY KEY, phrase TEXT, way INT, owner TEXT, why TEXT,
+        created REAL, until TEXT, active INT DEFAULT 1, refused INT DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS clicks(date TEXT, sid INT, headline TEXT, source TEXT, topic TEXT, ts REAL);
+    CREATE TABLE IF NOT EXISTS editor_runs(id INTEGER PRIMARY KEY, ts REAL, by TEXT, lines TEXT);
     """)
     if 'amount' not in [r[1] for r in con.execute("PRAGMA table_info(rules)")]:
         con.execute("ALTER TABLE rules ADD COLUMN amount INT DEFAULT 0")  # boost rules: points added to the score
+    if 'settings_from' not in [r[1] for r in con.execute("PRAGMA table_info(paper_runs)")]:
+        con.execute("ALTER TABLE paper_runs ADD COLUMN settings_from TEXT")  # site, cache or defaults
     return con
 
 
@@ -250,14 +266,14 @@ def check_setting(key, value):
         if not lo <= v <= hi:
             raise ValueError('%s must be between %d and %d' % (SAY[key], lo, hi))
         return v
-    if key == 'color':
+    if key in ('color', 'apple_news'):
         if isinstance(value, bool):
             return value
         if str(value).lower() in ('true', 'yes', 'on', '1'):
             return True
         if str(value).lower() in ('false', 'no', 'off', '0'):
             return False
-        raise ValueError('color must be yes or no')
+        raise ValueError('%s must be yes or no' % SAY[key])
     if key in CHOICES:
         if value not in CHOICES[key]:
             raise ValueError('%s must be one of: %s' % (key, ', '.join(CHOICES[key])))
@@ -310,7 +326,7 @@ def get_settings(con):
 
 def show(key, v):
     """A setting's value in words."""
-    if key == 'color':
+    if key in ('color', 'apple_news'):
         return 'yes' if v else 'no'
     if key == 'movie_details':
         return MOVIE_SAY.get(v, v)
@@ -365,13 +381,132 @@ def guidance_rows(con, active_only=True):
 def taste_text(con):
     """What the morning ranking reads (today-build.py classify), instead of the old today-taste.md."""
     rows = guidance_rows(con)
-    if not rows:
-        return ''
-    out = ["Brandon's long-term guidance for his paper, set by him and his editor (follow it):"]
-    for g in rows:
-        out.append('- %s: %s%s' % (PRIORITY_SAY[g['priority']], g['text'],
-                                   ' (until %s)' % g['until'] if g['until'] else ''))
+    out = []
+    if rows:
+        out.append("Brandon's long-term guidance for his paper, set by him and his editor (follow it):")
+        for g in rows:
+            out.append('- %s: %s%s' % (PRIORITY_SAY[g['priority']], g['text'],
+                                       ' (until %s)' % g['until'] if g['until'] else ''))
+    ints = interest_rows(con)
+    for owner, way, say in (('you', 1, 'He asked for MORE stories about'), ('you', -1, 'He asked for FEWER stories about'),
+                            ('Paperboy', 1, 'His editor noticed he reads and likes stories about'),
+                            ('Paperboy', -1, 'His editor noticed he skips or dislikes stories about')):
+        xs = [i['phrase'] for i in ints if i['owner'] == owner and i['way'] == way]
+        if xs:
+            out.append('%s: %s.' % (say, ', '.join(xs)))
     return '\n'.join(out)
+
+
+# ------------------------------------------------------------------ interests: his "more of" / "less of" lists and Paperboy's
+# An interest never hides anything. It adds to (or takes from) the score of stories that mention it, so the site keeps
+# the full scrape and the paper leads with what he likes. His own lists count double what Paperboy noticed.
+INTEREST_POINTS = {'you': 2, 'Paperboy': 1}
+PAPERBOY_MAX = 15        # Paperboy keeps at most this many of its own; the oldest end first
+PAPERBOY_DAYS = 30       # each of Paperboy's interests ends after this many days unless it sees new evidence
+
+
+def interest_rows(con, active_only=True):
+    rows = [dict(r) for r in con.execute("SELECT * FROM interests ORDER BY owner DESC, way DESC, id")]
+    today = date.today().isoformat()
+    for i in rows:
+        i['live'] = bool(i['active']) and not (i['until'] and i['until'] < today)
+    return [i for i in rows if i['live']] if active_only else rows
+
+
+def phrase_list(s):
+    """'Zelda, retro handhelds' (commas or new lines) -> ['Zelda', 'retro handhelds'], at most 30, 60 chars each."""
+    xs = s if isinstance(s, list) else re.split(r'\s*[,\n]\s*', str(s or ''))
+    out = []
+    for x in xs:
+        x = re.sub(r'\s+', ' ', str(x)).strip(' .;')[:60]
+        if x and x.lower() not in [o.lower() for o in out]:
+            out.append(x)
+    return out[:30]
+
+
+def interest_matches(phrase, st):
+    """The phrase as whole words in the headline, summary or section (a plural s is fine), or the story's whole
+    topic or source by name ("sports" matches the Sports topic)."""
+    p = phrase.strip().lower()
+    if not p:
+        return False
+    topic, source = (st.get('topic') or '').lower(), (st.get('source') or '').lower()
+    if p.rstrip('s') in (topic.rstrip('s'), source.rstrip('s')):
+        return True
+    stem = p[:-1] if len(p) > 3 and p.endswith('s') else p
+    pat = r'(?<!\w)%s(?:s|es)?(?!\w)' % re.escape(stem).replace(r'\ ', r'\s+')
+    text = ' '.join(str(st.get(k) or '') for k in ('headline', 'summary', 'section', 'beat'))
+    return bool(re.search(pat, text, re.I))
+
+
+def interest_say(i):
+    if i['owner'] == 'you':
+        return 'you want %s of "%s"' % ('more' if i['way'] > 0 else 'less', i['phrase'])
+    return 'Paperboy noticed you %s "%s"' % ('like' if i['way'] > 0 else 'skip', i['phrase'])
+
+
+def set_interest_list(con, way, phrases, by):
+    """His own "more of" (way 1) or "less of" (way -1) list, replaced as a whole. Returns the change line or ''."""
+    want = phrase_list(phrases)
+    have = [i for i in interest_rows(con) if i['owner'] == 'you' and i['way'] == way]
+    gone = [i for i in have if i['phrase'].lower() not in [w.lower() for w in want]]
+    new = [w for w in want if w.lower() not in [i['phrase'].lower() for i in have]]
+    now = time.time()
+    for i in gone:
+        con.execute("UPDATE interests SET active=0 WHERE id=?", (i['id'],))
+    for w in new:
+        con.execute("INSERT INTO interests(phrase, way, owner, why, created) VALUES(?,?,?,?,?)",
+                    (w, way, 'you', 'Added by %s' % by, now))
+        # his word wins: Paperboy's copy of the same phrase ends, and Paperboy never adds it back
+        con.execute("UPDATE interests SET active=0, refused=1 WHERE owner='Paperboy' AND lower(phrase)=? AND active=1",
+                    (w.lower(),))
+    if not (gone or new):
+        return ''
+    word = 'More of' if way > 0 else 'Less of'
+    line = '%s: %s → %s' % (word, ', '.join(i['phrase'] for i in have) or 'nothing',
+                            ', '.join(want) or 'nothing')
+    log(con, by, line, 'interest', 'more' if way > 0 else 'less', [i['phrase'] for i in have], want)
+    return line
+
+
+def add_paperboy_interest(con, phrase, way, why, by, until=None):
+    """Paperboy's own interest (from its nightly run or chat). Refused when he removed it before or already has it."""
+    phrase = (phrase_list(phrase) or [''])[0]
+    if not phrase:
+        raise ValueError('an interest needs a word or phrase')
+    if phrase.lower().rstrip('s') in {t.lower().rstrip('s') for t in NEWS_TOPICS + list(NOT_NEWS)}:
+        raise ValueError('"%s" is a whole topic: that is a topic weight, not an interest' % phrase)
+    rows = interest_rows(con, active_only=False)
+    same = [i for i in rows if i['phrase'].lower() == phrase.lower()]
+    if any(i['refused'] for i in same):
+        raise ValueError('he removed "%s" before, so Paperboy does not add it again' % phrase)
+    if any(i['owner'] == 'you' and i['live'] for i in same):
+        raise ValueError('"%s" is already on his own list' % phrase)
+    until = clean_date(until) or (date.today() + timedelta(days=PAPERBOY_DAYS)).isoformat()
+    mine = next((i for i in same if i['owner'] == 'Paperboy' and i['live'] and i['way'] == way), None)
+    if mine:  # new evidence: keep it longer
+        con.execute("UPDATE interests SET until=?, why=? WHERE id=?", (until, why[:300], mine['id']))
+        log(con, by, 'Kept "%s" (%s) until %s: %s' % (phrase, 'likes' if way > 0 else 'skips', until, why[:200]),
+            'interest', str(mine['id']))
+        return 'Kept "%s" until %s.' % (phrase, until)
+    for i in same:  # the opposite way: the newer evidence wins
+        if i['owner'] == 'Paperboy' and i['live']:
+            con.execute("UPDATE interests SET active=0 WHERE id=?", (i['id'],))
+    cur = con.execute("INSERT INTO interests(phrase, way, owner, why, created, until) VALUES(?,?,?,?,?,?)",
+                      (phrase, way, 'Paperboy', why[:300], time.time(), until))
+    log(con, by, 'Noticed you %s "%s" (%+d until %s): %s' % ('like' if way > 0 else 'skip', phrase,
+                                                            way * INTEREST_POINTS['Paperboy'], until, why[:200]),
+        'interest', str(cur.lastrowid))
+    live = [i for i in interest_rows(con) if i['owner'] == 'Paperboy']
+    for i in sorted(live, key=lambda i: i['created'])[:max(0, len(live) - PAPERBOY_MAX)]:
+        con.execute("UPDATE interests SET active=0 WHERE id=?", (i['id'],))
+        log(con, by, 'Ended "%s" to stay under %d of its own interests' % (i['phrase'], PAPERBOY_MAX), 'interest', str(i['id']))
+    return 'Added "%s".' % phrase
+
+
+def last_editor_run(con):
+    r = con.execute("SELECT * FROM editor_runs ORDER BY id DESC LIMIT 1").fetchone()
+    return dict(r, lines=json.loads(r['lines'] or '[]')) if r else None
 
 
 def clean_date(s):
@@ -404,6 +539,8 @@ def view(day, con, settings=None):
     blocks = {r['sid']: r['reason'] for r in con.execute("SELECT sid, reason FROM blocks WHERE date=?", (day,))}
     rules = active_rules(con)
     boosts = [r for r in rules if r['kind'] == 'boost']
+    leans = [r for r in rules if r['kind'] in ('more', 'less') and (r['keywords'] or r['sources'] or r['topics'])]
+    ints = interest_rows(con)
     weights = settings['topic_weights']
     live, blocked, hidden = [], [], []
     for s in stories:
@@ -422,6 +559,9 @@ def view(day, con, settings=None):
         if weights.get(s.get('topic')):
             adj.append(('%s topic weight' % s['topic'], weights[s['topic']]))
         adj += [('boost: %s' % r['text'], r['amount'] or 3) for r in boosts if rule_matches(r, s)]
+        adj += [('rule: %s' % r['text'], 2 if r['kind'] == 'more' else -2) for r in leans if rule_matches(r, s)]
+        hits = [i for i in ints if interest_matches(i['phrase'], s)][:2]  # two at most, his own first
+        adj += [(interest_say(i), i['way'] * INTEREST_POINTS.get(i['owner'], 1)) for i in hits]
         if adj:
             s['model_score'] = base
             s['score'] = base + sum(n for _, n in adj)
@@ -499,9 +639,22 @@ def safe_url(u):
     return u if re.match(r'^https?://', u or '', re.I) else '#'  # feed text: never javascript: or data: links
 
 
-def link(st):
+def link(st, day=None):
+    """The headline link. With a day it goes through /go/DATE/ID, which counts the click (Paperboy learns from what he
+    opens) and then sends him on to the story."""
     label = esc(st['headline']) + (' <span class="meta">(satire)</span>' if st.get('satire') else '')
-    return '<a class="hl" href="%s" rel="noopener noreferrer">%s</a>' % (esc(safe_url(st['url'])), label)
+    href = safe_url(st['url'])
+    if day and href != '#':
+        href = '/go/%s/%d' % (day, st['id'])
+    return '<a class="hl" href="%s" rel="noopener noreferrer">%s</a>' % (esc(href), label)
+
+
+def why_here(st):
+    """'Why it is here' for a top story whose score was moved: the ranking's score, then each change."""
+    if not st.get('adjust'):
+        return ''
+    return '<p class="why">Why it is here: the morning ranking gave it %s of 10, then %s.</p>' % (
+        st.get('model_score', '?'), esc('; '.join(st['adjust'])))
 
 
 def also(st):
@@ -535,7 +688,7 @@ def story(st, day, summary='first'):
     s = st.get('summary', '')
     text = s if summary == 'full' else first_sentence(s) if summary == 'first' else ''
     return ('<div class="story" id="s%d">%s<div class="meta">%s</div>%s%s%s</div>' % (
-        st['id'], link(st), meta_line(st, day), '<p class="sum">%s</p>' % esc(text) if text else '',
+        st['id'], link(st, day), meta_line(st, day), '<p class="sum">%s</p>' % esc(text) if text else '',
         also(st), actions(st, day)))
 
 
@@ -609,7 +762,8 @@ def learned_section(con):
     out = ['<h2 id="learned">What I\'ve learned <span class="n">%d</span></h2>' % len(rules),
            '<p class="hint">Rules from what you told me. "Hide" rules apply right away. '
            'Your votes and the other rules shape tomorrow\'s ranking. '
-           'To edit rules, long-term guidance or the printed paper, use the <a href="/admin">admin page</a>.</p>']
+           'To say what you want more or less of, or to edit rules, long-term guidance or the printed paper, use the '
+           '<a href="/admin">admin page</a>.</p>']
     if not rules:
         out.append('<p class="notes">No rules yet.</p>')
     for r in rules:
@@ -645,8 +799,8 @@ def render(day, con, latest_note=''):
         out.append('<section class="nature"><h2>The world around you</h2><p>%s</p></section>' % esc(v['nature']))
     out.append('<h2>Top 5</h2><ol class="top">')
     for st in top:
-        out.append('<li id="s%d">%s<div class="meta">%s</div><p class="sum">%s</p>%s%s</li>' % (
-            st['id'], link(st), meta_line(st, day), esc(st.get('summary')), also(st), actions(st, day)))
+        out.append('<li id="s%d">%s<div class="meta">%s</div><p class="sum">%s</p>%s%s%s</li>' % (
+            st['id'], link(st, day), meta_line(st, day), esc(st.get('summary')), why_here(st), also(st), actions(st, day)))
     out.append('</ol>')
     if v['hood']:
         out.append('<section><h2>Your neighborhood <span class="n">%d</span></h2>' % len(v['hood']))
@@ -702,12 +856,12 @@ def render(day, con, latest_note=''):
         out.append('<h2>Not shown today <span class="n">%d</span></h2>' % (len(v['blocked']) + len(v['hidden'])))
     if v['blocked']:
         rows = ''.join('<div class="story" id="s%d">%s<div class="meta">%s%s</div><div class="acts">%s</div></div>' % (
-            s['id'], link(s), meta_line(s, day), (' · your reason: "%s"' % esc(s['reason'])) if s.get('reason') else '',
+            s['id'], link(s, day), meta_line(s, day), (' · your reason: "%s"' % esc(s['reason'])) if s.get('reason') else '',
             form(day, s['id'], 'unblock', 'Unblock')) for s in v['blocked'])
         out.append('<details><summary>You blocked %d</summary>%s</details>' % (len(v['blocked']), rows))
     if v['hidden']:
         rows = ''.join('<div class="story">%s<div class="meta">%s · rule: %s</div></div>' % (
-            link(s), meta_line(s, day), esc(s['rule'])) for s in v['hidden'])
+            link(s, day), meta_line(s, day), esc(s['rule'])) for s in v['hidden'])
         out.append('<details><summary>Hidden by your rules: %d</summary>%s</details>' % (len(v['hidden']), rows))
     out.append(learned_section(con))
     if ed.get('notes'):
@@ -785,7 +939,9 @@ def feedback_json(con, days=60):
     rows = lambda q: [dict(r) for r in con.execute(q, (since,))]
     return {'votes': rows("SELECT * FROM votes WHERE ts > ? ORDER BY ts"),
             'blocks': rows("SELECT * FROM blocks WHERE ts > ? ORDER BY ts"),
+            'clicks': rows("SELECT * FROM clicks WHERE ts > ? ORDER BY ts"),
             'rules': active_rules(con),
+            'interests': interest_rows(con),
             'pending': [dict(r) for r in con.execute("SELECT * FROM notes WHERE status='pending' ORDER BY id")]}
 
 
@@ -832,7 +988,7 @@ def add_rule(con, kind, keywords, sources, topics, text, by, amount=0):
     return cur.lastrowid
 
 
-SUGGESTION_OPS = ('block_add', 'boost_add', 'weight', 'guide_add', 'guide_renew', 'set', 'note_retry')
+SUGGESTION_OPS = ('block_add', 'boost_add', 'weight', 'guide_add', 'guide_renew', 'set', 'note_retry', 'interest_add')
 
 
 def admin_act(con, f, by):
@@ -947,21 +1103,48 @@ def admin_act(con, f, by):
             raise KeyError('no open suggestion with that number')
         done = ''
         if op == 'accept' and s['action']:
-            action = json.loads(s['action'])
+            action = f['instead'] if isinstance(f.get('instead'), dict) else json.loads(s['action'])
             if action.get('op') not in SUGGESTION_OPS:
                 raise ValueError('that suggestion has no action this page can run')
             done = admin_act(con, action, by)
         con.execute("UPDATE suggestions SET status=?, decided=? WHERE id=?",
                     ('accepted' if op == 'accept' else 'dismissed', time.time(), s['id']))
-        log(con, by, '%s suggestion #%d: %s' % ('Accepted' if op == 'accept' else 'Dismissed', s['id'], s['text']), 'suggestion', str(s['id']))
+        log(con, by, '%s suggestion #%d: %s%s' % ('Accepted' if op == 'accept' else 'Dismissed', s['id'], s['text'],
+                                                  ' (%s)' % str(f['how'])[:200] if f.get('how') else ''), 'suggestion', str(s['id']))
         return done or ('Accepted.' if op == 'accept' else 'Dismissed. It will not come back.')
     if op == 'paper_run':  # today-paper.py after it prints: pages and what the paper carried
         day = str(f['date'])
         date.fromisoformat(day)
         counts = {str(k)[:30]: int(v) for k, v in (f.get('counts') or {}).items()}
-        con.execute("INSERT OR REPLACE INTO paper_runs VALUES(?,?,?,?,?,?,?)",
+        con.execute("INSERT OR REPLACE INTO paper_runs(date, ts, pages, scale, printed, counts, source, settings_from) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
                     (day, time.time(), int(f.get('pages') or 0), float(f.get('scale') or 1), 1 if f.get('printed') else 0,
-                     json.dumps(counts), str(f.get('source') or '')[:40]))
+                     json.dumps(counts), str(f.get('source') or '')[:40], str(f.get('settings_from') or '')[:20] or None))
+        return 'Recorded.'
+    if op == 'interests_set':  # the two boxes at the top of the page
+        lines = [x for x in (set_interest_list(con, 1, f.get('more', ''), by), set_interest_list(con, -1, f.get('less', ''), by)) if x]
+        return ('Saved. ' + '; '.join(lines) + '. The site and the next paper use it now; the reporter looks into '
+                'your "more of" list tomorrow morning.') if lines else 'Nothing changed.'
+    if op == 'interest_add':  # Paperboy (owner Paperboy), or his own word passed on by Paperboy in chat (owner you)
+        way = -1 if str(f.get('way')) in ('-1', 'less') else 1
+        if f.get('owner') == 'you':
+            have = [i['phrase'] for i in interest_rows(con) if i['owner'] == 'you' and i['way'] == way]
+            line = set_interest_list(con, way, have + phrase_list(f.get('phrase')), by)
+            return ('Saved. ' + line) if line else 'It is already on the list.'
+        return add_paperboy_interest(con, f.get('phrase'), way, str(f.get('why') or ''), by, f.get('until'))
+    if op == 'interest_off':
+        i = con.execute("SELECT * FROM interests WHERE id=?", (num('id'),)).fetchone()
+        if not i:
+            raise KeyError('no such interest')
+        mine = not by.startswith('Paperboy') or bool(f.get('refuse'))  # he removed one of Paperboy's: it never comes back
+        con.execute("UPDATE interests SET active=0, refused=? WHERE id=?", (1 if mine and i['owner'] == 'Paperboy' else i['refused'], i['id']))
+        log(con, by, 'Removed "%s" (%s, %s)' % (i['phrase'], 'more' if i['way'] > 0 else 'less',
+                                               'your list' if i['owner'] == 'you' else "Paperboy's list"), 'interest', str(i['id']))
+        return ('Removed. Paperboy will not add "%s" again.' % i['phrase']) if mine and i['owner'] == 'Paperboy' else 'Removed.'
+    if op == 'editor_run':  # Paperboy's nightly report: one plain line per thing it did
+        lines = [str(x)[:300] for x in (f.get('lines') or [])][:40]
+        con.execute("INSERT INTO editor_runs(ts, by, lines) VALUES(?,?,?)", (time.time(), by, json.dumps(lines)))
+        con.execute("DELETE FROM editor_runs WHERE id NOT IN (SELECT id FROM editor_runs ORDER BY id DESC LIMIT 60)")
         return 'Recorded.'
     raise KeyError('unknown op %r' % op)
 
@@ -970,11 +1153,13 @@ def form_settings(con, f):
     """The printed-paper and front-page forms post every field; turn them back into setting values."""
     cur = get_settings(con)
     vals = {}
-    for k in ('max_pages', 'repeat_days', 'more_headlines', 'comics', 'top_per_topic', 'shown_per_topic', 'shown_min_score'):
+    for k in ('max_pages', 'repeat_days', 'more_headlines', 'comics', 'top_per_topic', 'shown_per_topic', 'shown_min_score',
+              'reporter_max'):
         if k in f:
             vals[k] = f[k]
-    if 'color' in f:
-        vals['color'] = f['color']
+    for k in ('color', 'apple_news'):
+        if k in f:
+            vals[k] = f[k]
     if 'movie_details' in f:
         vals['movie_details'] = f['movie_details']
     if f.get('form') == 'paper':  # checkboxes only send the ticked ones
@@ -1011,6 +1196,7 @@ def auto_suggest(con):
     rules = active_rules(con)
     muted = {s for r in rules if r['kind'] == 'hide' for s in r['sources']}
     hidden_words = {k.lower() for r in rules if r['kind'] == 'hide' for k in r['keywords']}
+    hidden_words |= {i['phrase'].lower() for i in interest_rows(con, active_only=False) if i['live'] or i['refused']}
     liked = ' '.join([u['headline'] or '' for u in ups] + [g['text'] for g in guidance_rows(con)]).lower()
     out = []
     for src, n in Counter(d['source'] for d in downs).items():
@@ -1105,6 +1291,7 @@ def metrics(con, days=14):
     for r in q("SELECT source, value FROM votes WHERE topic='Comics' AND ts>?"):
         c = comics.setdefault(r['source'], {'up': 0, 'down': 0})
         c['up' if r['value'] > 0 else 'down'] += 1
+    clicks = q("SELECT topic, source FROM clicks WHERE ts>?")
     notes = Counter(r['status'] for r in q("SELECT status FROM notes WHERE ts>?"))
     sugg = Counter(r['status'] for r in con.execute("SELECT status FROM suggestions"))
     return {'days': days, 'since': start, 'per_day': per_day,
@@ -1114,7 +1301,9 @@ def metrics(con, days=14):
             'notes': dict(notes), 'rules_active': len(active_rules(con)), 'guidance_active': len(guidance_rows(con)),
             'suggestions': dict(sugg), 'top_topics': dict(top_topics.most_common()),
             'sources': dict(sorted(src.items(), key=lambda kv: -kv[1]['stories'])), 'comics': comics,
-            'changes': len(q("SELECT 1 FROM changes WHERE ts>?"))}
+            'changes': len(q("SELECT 1 FROM changes WHERE ts>?")),
+            'clicks': len(clicks), 'clicks_by_topic': dict(Counter(r['topic'] for r in clicks).most_common()),
+            'clicks_by_source': dict(Counter(r['source'] for r in clicks).most_common(15))}
 
 
 def settings_json(con):
@@ -1124,7 +1313,8 @@ def settings_json(con):
     return {'settings': cfg, 'defaults': DEFAULTS, 'limits': LIMITS, 'choices': CHOICES, 'sections': SECTIONS,
             'news_topics': NEWS_TOPICS, 'say': SAY, 'taste': taste_text(con),
             'guidance': guidance_rows(con, active_only=False), 'rules': active_rules(con),
-            'suggestions': open_suggestions(con),
+            'suggestions': open_suggestions(con), 'interests': interest_rows(con, active_only=False),
+            'editor_run': last_editor_run(con),
             'changes': [dict(r) for r in con.execute("SELECT id, ts, by, what, kind, undone FROM changes ORDER BY id DESC LIMIT 30")]}
 
 
@@ -1172,14 +1362,42 @@ def render_admin(con, done='', err=''):
     today = date.today().isoformat()
     out = ['<header class="mast"><h1>Today</h1><div class="date">Admin</div>'
            '<p class="lede">The paper\'s settings in one place. Changes here apply to the site right away and to the '
-           'next printed paper. Paperboy reads and changes these same settings when you ask it in chat.</p></header>']
+           'next printed paper. Paperboy tunes the ranking by itself every night and when you ask it in chat. '
+           'Everything it does is listed below, and you can undo or remove it.</p></header>']
     if done:
         out.append('<div class="notice">%s</div>' % esc(done))
     if err:
         out.append('<div class="notice">Not saved: %s</div>' % esc(err))
-    out.append('<p class="hint">On this page, in order: right now, suggestions, long-term guidance, blocked, boosts and '
-               'topic weights, the printed paper, the front page, metrics, your notes, the change log, and the links '
-               'scripts use. <a href="/">Back to today\'s paper</a>.</p>')
+    out.append('<p class="hint">On this page, in order: what you want more and less of, right now, suggestions, long-term '
+               'guidance, blocked, boosts and topic weights, the printed paper, the front page, metrics, your notes, the '
+               'change log, and the links scripts use. <a href="/">Back to today\'s paper</a>.</p>')
+
+    # 0. more of / less of
+    ints = interest_rows(con)
+    mine = lambda way: ', '.join(i['phrase'] for i in ints if i['owner'] == 'you' and i['way'] == way)
+    out.append('<h2 id="want">What you want</h2>')
+    out.append('<p class="hint">Type things, separated by commas. Stories that mention a "more of" thing move up and '
+               'stories that mention a "less of" thing move down, on the site and the paper. Nothing is hidden. Every '
+               'morning the reporter also searches the web for the last day\'s news on your "more of" list.</p>')
+    out.append('<div class="box">' + admin_form('interests_set',
+               '<div class="field"><label for="i_more">More of</label>'
+               '<textarea id="i_more" name="more" rows="3" maxlength="2000" placeholder="For example: Zelda, retro handhelds, '
+               'Rochester history">%s</textarea></div>'
+               '<div class="field"><label for="i_less">Less of</label>'
+               '<textarea id="i_less" name="less" rows="3" maxlength="2000" placeholder="For example: sports, crypto, '
+               'celebrity gossip">%s</textarea></div>' % (esc(mine(1)), esc(mine(-1))), 'Save', anchor='want') + '</div>')
+    pb = [i for i in ints if i['owner'] == 'Paperboy']
+    out.append('<h3 class="sub">What Paperboy noticed <span class="n">%d</span></h3>' % len(pb))
+    out.append('<p class="hint">Paperboy works these out each night from what you open, your votes and your blocks. '
+               'They move stories half as much as your own lists, and each one ends after %d days unless Paperboy sees '
+               'more evidence. Remove one and Paperboy never adds it again.</p>' % PAPERBOY_DAYS)
+    if not pb:
+        out.append('<p class="notes">Nothing yet.</p>')
+    for i in pb:
+        out.append('<div class="rule"><div>%s "%s"</div><div class="from">%s · until %s</div><div class="acts">%s</div></div>' % (
+            'You like' if i['way'] > 0 else 'You skip', esc(i['phrase']), esc(i['why'] or ''),
+            esc(short_day(i['until'])) if i['until'] else 'no end date',
+            small_form('interest_off', {'id': i['id']}, 'Remove', 'want')))
 
     # 1. right now
     out.append('<h2 id="now">Right now</h2>')
@@ -1192,6 +1410,15 @@ def render_admin(con, done='', err=''):
             esc(datetime.fromisoformat(built).strftime('%-I:%M %p')) if built else 'an unknown time',
             '' if ed.get('model_ok', True) else ', but the ranking step failed, so stories are unranked'))
         lines.append('It has %d stories.' % len([s for s in ed['stories'] if s.get('topic') not in NOT_NEWS]))
+        extra = Counter(s['extra'] for s in ed['stories'] if s.get('extra'))
+        if extra:
+            lines.append('Of those, %s.' % ' and '.join('%d came from %s' % (n, v) for v, n in sorted(extra.items())))
+        frm = ed.get('settings_from')
+        if frm and frm != 'site':
+            lines.append('Warning: the morning build could not read this page, so it used %s.' % (
+                'the copy it saved earlier' if frm == 'cache' else 'the default settings'))
+        elif frm:
+            lines.append('The morning build read its settings from this page.')
     else:
         lines.append('There are no editions yet.')
     run = con.execute("SELECT * FROM paper_runs WHERE date=?", (today,)).fetchone()
@@ -1200,6 +1427,9 @@ def render_admin(con, done='', err=''):
         lines.append('Today\'s paper printed at %s: %d pages%s.' % (
             datetime.fromtimestamp(run['ts']).strftime('%-I:%M %p'), run['pages'],
             '' if run['scale'] >= 1 else ', with the type shrunk to %d%%' % (run['scale'] * 100)))
+        if run['settings_from'] and run['settings_from'] != 'site':
+            lines.append('Warning: the printer could not read this page, so it used %s.' % (
+                'the copy it saved earlier' if run['settings_from'] == 'cache' else 'the default settings'))
     else:
         lines.append('Today\'s paper has not reported in yet. It prints at 7:40 AM.')
     pend = con.execute("SELECT COUNT(*) FROM notes WHERE status='pending'").fetchone()[0]
@@ -1207,12 +1437,19 @@ def render_admin(con, done='', err=''):
     out.extend('<p class="say">%s</p>' % esc(x) for x in lines)
     if pdf.is_file():
         out.append('<p class="say"><a href="/paper/%s.pdf">Open today\'s printed paper (PDF)</a></p>' % today)
+    er = last_editor_run(con)
+    if er:
+        out.append('<h3 class="sub">What Paperboy did on its own, %s</h3>' % esc(when_ts(er['ts'])))
+        out.extend('<p class="say">%s</p>' % esc(x) for x in er['lines'] or ['Nothing needed changing.'])
+    else:
+        out.append('<p class="say">Paperboy has not run on its own yet. It runs every night at 3:58 AM.</p>')
 
     # 2. suggestions
     sugg = open_suggestions(con)
     out.append('<h2 id="suggestions">Suggestions <span class="n">%d</span></h2>' % len(sugg))
-    out.append('<p class="hint">Ideas from your votes and blocks, and from Paperboy. Nothing changes until you press '
-               'Accept. A dismissed suggestion does not come back.</p>')
+    out.append('<p class="hint">Ideas the site works out from your votes and blocks. Paperboy acts on them every night. '
+               'One that would hide stories becomes a "less of" thing instead, because the site keeps every story. You can '
+               'also accept or dismiss one here first. A dismissed suggestion does not come back.</p>')
     if not sugg:
         out.append('<p class="notes">No suggestions right now.</p>')
     for s in sugg:
@@ -1277,6 +1514,10 @@ def render_admin(con, done='', err=''):
                 opt(n, '+%d' % n, r['amount'] or 3) for n in range(1, 6))
         match = ', '.join(['words: ' + ', '.join(r['keywords'])] * bool(r['keywords']) + ['sources: ' + ', '.join(r['sources'])] * bool(r['sources'])
                           + ['topics: ' + ', '.join(r['topics'])] * bool(r['topics']))
+        if not match:
+            match = 'No words, sources or topics yet, so this rule only guides the morning ranking. Press Edit and add words to make it move stories'
+        elif r['kind'] in ('more', 'less'):
+            match += ' (%s2)' % ('+' if r['kind'] == 'more' else '-')
         return ('<div class="rule"><div>%s <span class="tag">#%d</span></div><div class="from">%s%s</div><div class="acts">'
                 '<details><summary>Edit</summary>%s</details>%s</div></div>') % (
             esc(r['text']), r['id'], esc(match + ' · ' if match else ''), esc(r['origin']),
@@ -1311,7 +1552,8 @@ def render_admin(con, done='', err=''):
             i, esc(t), i, esc(t), ''.join(opt(n, '%+d (%s)' % (n, WEIGHT_SAY[n]) if n else '0 (normal)', w.get(t, 0)) for n in range(-3, 4)))
         for i, t in enumerate(NEWS_TOPICS)), 'Save topic weights', anchor='boosts') + '</div>')
     out.append('<h3 class="sub">Boosts and "more" or "fewer" rules <span class="n">%d</span></h3>' % len(boosts))
-    out.append('<p class="hint">Boosts add points. "More" and "fewer" rules are read by the morning ranking.</p>')
+    out.append('<p class="hint">Boosts add points. "More" and "fewer" rules add or take 2 points from stories that match '
+               'their words, and the morning ranking reads them too.</p>')
     out.extend(rule_row(r) for r in boosts)
     out.append('<div class="box">' + admin_form('boost_add',
                '<div class="field"><label for="x_w">Boost stories that mention (words or names, separated by commas)</label>'
@@ -1343,9 +1585,13 @@ def render_admin(con, done='', err=''):
 
     # 7. front page
     out.append('<h2 id="front">The front page</h2>')
-    out.append('<p class="hint">How the site picks and folds stories. The top 5 also prints on the paper.</p>')
+    out.append('<p class="hint">How the site picks and folds stories, and where extra stories come from. The top 5 also '
+               'prints on the paper.</p>')
     out.append('<div class="box">' + admin_form('set', '<input type="hidden" name="form" value="front">' +
-        num_field('top_per_topic', cfg) + num_field('shown_per_topic', cfg) + num_field('shown_min_score', cfg),
+        num_field('top_per_topic', cfg) + num_field('shown_per_topic', cfg) + num_field('shown_min_score', cfg) +
+        num_field('reporter_max', cfg) +
+        '<div class="field"><label for="f_an">%s</label><select id="f_an" name="apple_news" class="short">%s%s</select></div>' % (
+            SAY['apple_news'], opt('yes', 'Yes', 'yes' if cfg['apple_news'] else 'no'), opt('no', 'No', 'yes' if cfg['apple_news'] else 'no')),
         'Save front page settings', anchor='front') + '</div>')
 
     # 8. metrics
@@ -1362,6 +1608,8 @@ def render_admin(con, done='', err=''):
                    m['suggestions'].get('dismissed', 0), m['suggestions'].get('open', 0)))
     if m['top_topics']:
         out.append('<p class="say">Top 5 stories by topic: %s.</p>' % esc(', '.join('%s %d' % kv for kv in m['top_topics'].items())))
+    out.append('<p class="say">You opened %d stories%s.</p>' % (m['clicks'], ': ' + esc(', '.join(
+        '%s %d' % kv for kv in m['clicks_by_topic'].items())) if m['clicks'] else ''))
     out.append('<h3 class="sub">Day by day</h3>')
     for d in reversed(m['per_day']):
         p = d['paper']
@@ -1399,7 +1647,8 @@ def render_admin(con, done='', err=''):
     ch = con.execute("SELECT * FROM changes ORDER BY id DESC LIMIT 80").fetchall()
     out.append('<h2 id="log">Change log</h2>')
     out.append('<p class="hint">Every change to settings, guidance, rules and suggestions, newest first, and who made it: '
-               'you on this page, Paperboy, or the learn job. Settings changes can be undone.</p>')
+               'you on this page, Paperboy (in chat or on its own at night), or the learn job. Settings changes can be '
+               'undone. Paperboy\'s interests are removed in "What you want" at the top.</p>')
     if not ch:
         out.append('<p class="notes">No changes yet.</p>')
     rows = []
@@ -1418,7 +1667,8 @@ def render_admin(con, done='', err=''):
                '<a href="/api/settings">/api/settings</a> (and keep a copy for when this site is down). '
                '<a href="/api/metrics">/api/metrics</a> has the numbers above. '
                '<a href="/api/feedback">/api/feedback</a> has your votes and rules. '
-               'Writes go to POST /api/admin with the bearer token; Paperboy only sends them after your yes in chat.</p>')
+               'Writes go to POST /api/admin with the bearer token. Paperboy tunes the ranking on its own; it still asks '
+               'you in chat before it blocks anything or changes how the paper prints.</p>')
     out.append('<nav class="days"><a href="/">Today\'s paper</a><a href="/archive">Archive</a></nav>')
     return page('Today · Admin', ''.join(out))
 
@@ -1452,8 +1702,15 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_HEAD(self):  # uptime monitors probe with HEAD
-        self.send_response(200 if urlparse(self.path).path in ('/', '/healthz', '/archive', '/admin') else 404)
-        self.send_header('Content-Type', 'text/html; charset=utf-8')
+        path = urlparse(self.path).path
+        m = re.fullmatch(r'/paper/(\d{4}-\d\d-\d\d)\.pdf', path)
+        if m:
+            ok = (EDITIONS / 'paper' / ('%s.pdf' % m.group(1))).is_file()
+        else:
+            m = re.fullmatch(r'/d/(\d{4}-\d\d-\d\d)', path)
+            ok = path in ('/', '/healthz', '/archive', '/admin') or bool(m and m.group(1) in editions())
+        self.send_response(200 if ok else 404)
+        self.send_header('Content-Type', 'application/pdf' if m and ok and path.endswith('.pdf') else 'text/html; charset=utf-8')
         self.end_headers()
 
     def body(self):
@@ -1500,6 +1757,17 @@ class H(BaseHTTPRequestHandler):
                                                   'calvin': v['calvin'], 'movies': v['movies'], 'nature': v['nature'],
                                                   'blocked': v['blocked'], 'hidden': v['hidden'],
                                                   'title': v['edition'].get('title')}), 'application/json')
+            m = re.fullmatch(r'/go/(\d{4}-\d\d-\d\d)/(\d{1,9})', path)
+            if m and m.group(1) in days:  # count the click (Paperboy learns from it), then go to the story
+                s = next((x for x in load(m.group(1))['stories'] if x['id'] == int(m.group(2))), None)
+                if not s or safe_url(s.get('url')) == '#':
+                    return self.send(404, page('Not found', '<p>No such story. <a href="/">Latest edition</a></p>'))
+                with opendb() as con:
+                    if not con.execute("SELECT 1 FROM clicks WHERE date=? AND sid=? AND ts>?",
+                                       (m.group(1), s['id'], time.time() - 600)).fetchone():
+                        con.execute("INSERT INTO clicks VALUES(?,?,?,?,?,?)", (m.group(1), s['id'], s.get('headline'),
+                                                                                s.get('source'), s.get('topic'), time.time()))
+                return self.send(302, '', location=re.sub(r'[\x00-\x20]', '', s['url']))
             m = re.fullmatch(r'/comics/(\d{4}-\d\d-\d\d)/([a-z0-9-]{1,60})\.(png|jpg|gif|webp)', path)
             if m:
                 f = EDITIONS / 'comics' / m.group(1) / ('%s.%s' % (m.group(2), m.group(3)))
