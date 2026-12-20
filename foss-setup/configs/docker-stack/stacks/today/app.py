@@ -17,6 +17,9 @@ lists (comma separated); Paperboy keeps its own list of what it noticed he likes
 stories he opens (every story link goes through /go/DATE/ID, which counts the click). Nothing is ever hidden by
 Paperboy: interests only move stories up or down, so the site keeps the full scrape. Paperboy's nightly run
 (03:58) acts on the suggestions below, reports what it did here, and the reporter researches the "more of" list.
+Step 7 (2026-12-20, his ask: "heroes can mean a lot, words have multiple meanings"): "Less like this" is about that
+one story. Votes are examples for the morning ranking and nudge topic weights; they never become a word match or a
+hide suggestion. Only his own lists match words; what Paperboy noticed reaches the ranking as text with its evidence.
 
 Stdlib only. One reading column in a fixed order (top 5, topics, folded "more", what I've learned),
 because he has NVLD: linear text, no grids, same shape every day. No scripts: plain HTML forms.
@@ -388,18 +391,27 @@ def taste_text(con):
             out.append('- %s: %s%s' % (PRIORITY_SAY[g['priority']], g['text'],
                                        ' (until %s)' % g['until'] if g['until'] else ''))
     ints = interest_rows(con)
-    for owner, way, say in (('you', 1, 'He asked for MORE stories about'), ('you', -1, 'He asked for FEWER stories about'),
-                            ('Paperboy', 1, 'His editor noticed he reads and likes stories about'),
-                            ('Paperboy', -1, 'His editor noticed he skips or dislikes stories about')):
-        xs = [i['phrase'] for i in ints if i['owner'] == owner and i['way'] == way]
+    for way, say in ((1, 'He asked for MORE stories about'), (-1, 'He asked for FEWER stories about')):
+        xs = [i['phrase'] for i in ints if i['owner'] == 'you' and i['way'] == way]
         if xs:
             out.append('%s: %s.' % (say, ', '.join(xs)))
+    # Paperboy's are guesses, so they only reach the ranking, with the evidence: a word can mean more than one thing
+    # ("Heroes"), and the model can tell a Trails game from a superhero film where a word match can't
+    for way, say in ((1, 'His editor noticed he likes stories about these (score stories about the same thing a little '
+                         'higher; a story that only shares a word is not about it)'),
+                     (-1, 'His editor noticed he skips stories about these (score stories about the same thing a '
+                          'little lower; a story that only shares a word is not about it)')):
+        xs = [i for i in ints if i['owner'] == 'Paperboy' and i['way'] == way]
+        if xs:
+            out.append('%s:' % say)
+            out += ['- %s%s' % (i['phrase'], ' (%s)' % i['why'] if i['why'] else '') for i in xs]
     return '\n'.join(out)
 
 
 # ------------------------------------------------------------------ interests: his "more of" / "less of" lists and Paperboy's
-# An interest never hides anything. It adds to (or takes from) the score of stories that mention it, so the site keeps
-# the full scrape and the paper leads with what he likes. His own lists count double what Paperboy noticed.
+# An interest never hides anything. His own lists add to (or take from) the score of stories that mention the words he
+# typed, so the site keeps the full scrape and the paper leads with what he likes. What Paperboy noticed only reaches
+# the morning ranking, which reads meaning instead of matching words (2026-12-20: "heroes can mean a lot").
 INTEREST_POINTS = {'you': 2, 'Paperboy': 1}
 PAPERBOY_MAX = 15        # Paperboy keeps at most this many of its own; the oldest end first
 PAPERBOY_DAYS = 30       # each of Paperboy's interests ends after this many days unless it sees new evidence
@@ -560,7 +572,7 @@ def view(day, con, settings=None):
             adj.append(('%s topic weight' % s['topic'], weights[s['topic']]))
         adj += [('boost: %s' % r['text'], r['amount'] or 3) for r in boosts if rule_matches(r, s)]
         adj += [('rule: %s' % r['text'], 2 if r['kind'] == 'more' else -2) for r in leans if rule_matches(r, s)]
-        hits = [i for i in ints if interest_matches(i['phrase'], s)][:2]  # two at most, his own first
+        hits = [i for i in ints if i['owner'] == 'you' and interest_matches(i['phrase'], s)][:2]  # two at most
         adj += [(interest_say(i), i['way'] * INTEREST_POINTS.get(i['owner'], 1)) for i in hits]
         if adj:
             s['model_score'] = base
@@ -1190,8 +1202,10 @@ def auto_suggest(con):
     dismissed suggestion never comes back and an accepted one is not offered twice."""
     since = time.time() - 30 * 86400
     month = date.today().strftime('%Y-%m')
+    # "Less like this" means less like that story, not "never show me this again" (his words, 2026-12-20), so votes
+    # only feed the topic weights below; a hide suggestion needs stories he blocked
     downs = [dict(r) for r in con.execute("SELECT headline, source, topic FROM votes WHERE value<0 AND ts>?", (since,))]
-    downs += [dict(r) for r in con.execute("SELECT headline, source, topic FROM blocks WHERE ts>?", (since,))]
+    blocked = [dict(r) for r in con.execute("SELECT headline, source, topic FROM blocks WHERE ts>?", (since,))]
     ups = [dict(r) for r in con.execute("SELECT headline, source, topic FROM votes WHERE value>0 AND ts>?", (since,))]
     rules = active_rules(con)
     muted = {s for r in rules if r['kind'] == 'hide' for s in r['sources']}
@@ -1199,22 +1213,22 @@ def auto_suggest(con):
     hidden_words |= {i['phrase'].lower() for i in interest_rows(con, active_only=False) if i['live'] or i['refused']}
     liked = ' '.join([u['headline'] or '' for u in ups] + [g['text'] for g in guidance_rows(con)]).lower()
     out = []
-    for src, n in Counter(d['source'] for d in downs).items():
+    for src, n in Counter(d['source'] for d in blocked).items():
         if n >= 3 and src not in muted and not any(u['source'] == src for u in ups):
             out.append(('mute:%s' % src, 'Hide everything from %s?' % src,
-                        'In the last 30 days you marked %d of its stories "less like this" or blocked them, and none '
-                        '"more like this".' % n, {'op': 'block_add', 'source': src}))
-    names = Counter(w for d in downs for w in names_in(d['headline']))
+                        'In the last 30 days you blocked %d of its stories, and marked none "more like this".' % n,
+                        {'op': 'block_add', 'source': src}))
+    names = Counter(w for d in blocked for w in names_in(d['headline']))
     for w, n in names.most_common(5):
         if n >= 2 and w.lower() not in hidden_words and w.lower() not in liked:
             out.append(('hide:%s' % w.lower(), 'Hide stories about %s?' % w,
-                        '"%s" was in %d stories you marked "less like this" or blocked in the last 30 days.' % (w, n),
+                        '"%s" was in %d stories you blocked in the last 30 days.' % (w, n),
                         {'op': 'block_add', 'words': w}))
     weights = get_settings(con)['topic_weights']
     net = Counter()
     for u in ups:
         net[u['topic']] += 1
-    for d in downs:
+    for d in downs + blocked:
         net[d['topic']] -= 1
     for topic, n in net.items():
         if topic not in NEWS_TOPICS:
@@ -1388,9 +1402,11 @@ def render_admin(con, done='', err=''):
                'celebrity gossip">%s</textarea></div>' % (esc(mine(1)), esc(mine(-1))), 'Save', anchor='want') + '</div>')
     pb = [i for i in ints if i['owner'] == 'Paperboy']
     out.append('<h3 class="sub">What Paperboy noticed <span class="n">%d</span></h3>' % len(pb))
-    out.append('<p class="hint">Paperboy works these out each night from what you open, your votes and your blocks. '
-               'They move stories half as much as your own lists, and each one ends after %d days unless Paperboy sees '
-               'more evidence. Remove one and Paperboy never adds it again.</p>' % PAPERBOY_DAYS)
+    out.append('<p class="hint">Paperboy works these out each night. Likes come from what you open and mark "more like '
+               'this". Skips come only from stories you block: "less like this" is about that one story. These do not '
+               'match words. The morning ranking reads them with the stories they came from, so a story that only '
+               'shares a word is not moved. Each one ends after %d days unless Paperboy sees more evidence. Remove one '
+               'and Paperboy never adds it again.</p>' % PAPERBOY_DAYS)
     if not pb:
         out.append('<p class="notes">Nothing yet.</p>')
     for i in pb:
@@ -1447,9 +1463,9 @@ def render_admin(con, done='', err=''):
     # 2. suggestions
     sugg = open_suggestions(con)
     out.append('<h2 id="suggestions">Suggestions <span class="n">%d</span></h2>' % len(sugg))
-    out.append('<p class="hint">Ideas the site works out from your votes and blocks. Paperboy acts on them every night. '
-               'One that would hide stories becomes a "less of" thing instead, because the site keeps every story. You can '
-               'also accept or dismiss one here first. A dismissed suggestion does not come back.</p>')
+    out.append('<p class="hint">Ideas the site works out from your votes and blocks. Paperboy acts on topic weights and '
+               'guidance every night. One that would hide stories comes only from stories you blocked, and it waits for '
+               'you. A dismissed suggestion does not come back.</p>')
     if not sugg:
         out.append('<p class="notes">No suggestions right now.</p>')
     for s in sugg:
