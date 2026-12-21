@@ -15931,5 +15931,23 @@
   "files": "configs/docker-stack/stacks/today/app.py; verification/checks.d/today.yaml (today-sources-fresh); wiki/docs/runbooks/today.md; service-enrichment.yaml; Mac ~/.hermes/scripts/{paper_rules,today-build,today-paper,reporter,today-applenews,confirm_gate}.py + profiles/{paperboy,reporter,naturalist,rochester} + bot-evals (hermes-config snapshot)",
   "verify": "today-sources-fresh and the other 6 today checks green on the mini runner; /admin shows What you want + What Paperboy did on its own; a live run on 2026-12-20 merged 41 Apple News + 3 reporter stories and a reporter story reached the top 5 with its reason; bot evals B1-B7 + P1-P2.",
   "pitfalls": "Apple News reads a private cache format: needs Full Disk Access (gateway osascript chain) and breaks silently on a News update (the check catches it). SearXNG news engines are too thin for the reporter: it uses Bing/Google News RSS. Paperboy must never add a whole topic as an interest (guarded in the nightly script and the site). Bot evals now write the live /admin for Paperboy cases and clean up after themselves. Validation still lives twice (app.py check_setting + paper_rules.check)."
+ },
+ {
+  "id": "read-31",
+  "track": "reading",
+  "title": "today.tabaska.us: a Chef bot with a recipe of the day from Serious Eats (Apple News), and same-news repeat protection",
+  "summary": "Operator request 2026-12-21: \"create and add a new bot to the stack called Chef that goes out and looks for recipes using Apple News (Serious Eats) and includes at least 1 recipe a day\", and \"the same story (Lake America lawsuit) has run in the top 5 for the last 3 days ... check to make sure duplicate story protection is working\". Built: chef.py (opens the Serious Eats channel in News so its recipes reach the cache, then the Serious Eats sitemap through headless Chrome when Apple News has nothing new; one strata pick; full schema.org recipe from the page) + Hermes chef profile (04:50 cron, read-only chat) + \"Recipe of the day\" on the site and printed in full (section recipe, skippable). Repeats: same_story only matched a link or a near-identical headline, so the same news from another outlet ran again; the ranking now returns repeats against what already ran (top, news and neighborhood), and the Rochester bot sees what ran this week.",
+  "host": "mini",
+  "type": "sync",
+  "mode": "ai",
+  "run": 15,
+  "required": false,
+  "depends_on": [
+   "read-30"
+  ],
+  "estimate": "1 day",
+  "files": "configs/docker-stack/stacks/today/app.py; verification/checks.d/today.yaml (today-chef-recipe); wiki/docs/runbooks/today.md; service-enrichment.yaml; Mac ~/.hermes/scripts/{chef,today-build,today-paper,today-applenews,paper_rules}.py + profiles/{chef,rochester} + bot-evals (hermes-config snapshot)",
+  "verify": "today-chef-recipe green (8/8 today checks); the 2026-12-21 site and a --no-print paper carry Creamy Chicken Alfredo Soup in full, picked from his Apple News; a classify run on 2026-12-21 marks the AP Lake America story as a repeat of the 12-20 neighborhood item; tomorrow's neighborhood picks skip all 11 Lake America articles; bot evals F1-F3.",
+  "pitfalls": "News only caches what it has shown: Chef must open the Serious Eats channel (apple.news/T2Xy7RUHzQgiIub7ErzEO-g) first, and that takes a minute or two. seriouseats.com answers scripts with 402: pages load through headless Chrome (one load can hang; 120 s timeout, Chef moves on). Repeat detection is a model judgment now; same_story still catches exact links/headlines without it."
  }
 ]

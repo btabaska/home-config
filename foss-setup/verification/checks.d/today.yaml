@@ -128,3 +128,19 @@ checks:
     task_id: read-30
     runbook: wiki/docs/runbooks/today.md
     enabled: true
+
+  - id: today-chef-recipe
+    name: "today.tabaska.us: the Chef bot's recipe of the day is on today's site, whole (read-31)"
+    host: mini
+    cmd: >-
+      python3 -c "import json,urllib.request as u,datetime as D;
+      n=D.datetime.now(); d=D.date.today().isoformat();
+      ed=json.load(u.urlopen('https://today.tabaska.us/api/edition/%s'%d,timeout=20)) if n.hour>=10 else {};
+      rs=ed.get('recipes') or []; r=rs[0] if rs else {};
+      ok=n.hour<10 or bool(r.get('ingredients') and r.get('steps'));
+      print(('CHEF_OK' if ok else 'CHEF_BAD')+' recipes=%d first=%r from=%s'%(len(rs),(r.get('title') or '')[:40],r.get('from','')) if n.hour>=10 else 'CHEF_OK before 10:00, not checked yet')"
+    expect: '^CHEF_OK'
+    severity: warn
+    task_id: read-31
+    runbook: wiki/docs/runbooks/today.md
+    enabled: true

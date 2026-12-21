@@ -1,6 +1,6 @@
 # Checks — today
 
-`foss-setup/verification/checks.d/today.yaml` — 7 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/today.yaml` — 8 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `today-edition-fresh`
 
@@ -77,6 +77,17 @@ today.tabaska.us: Paperboy edited overnight, Apple News and the reporter fed tod
 
 ```bash
 python3 -c "import json,time,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); st=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)); er=st.get('editor_run') or {}; age=(time.time()-er.get('ts',0))/3600; late=n.hour>=10; ran={}; ran=json.load(open('/opt/stacks/today/data/editions/%s.json'%d)).get('sources_ran') or {} if late else {}; an=ran.get('Apple News',{}).get('items',0); rep='the reporter' in ran; want_an=st['settings'].get('apple_news',True); bad=[x for x,b in (('paperboy %.0fh ago'%age,age>26),('no Apple News stories',late and want_an and an==0),('no reporter run',late and not rep)) if b]; print(('SOURCES_OK' if not bad else 'SOURCES_BAD')+' editor=%.0fh apple_news=%d reporter=%s %s'%(age,an,rep,'; '.join(bad)))"
+```
+
+## `today-chef-recipe`
+
+today.tabaska.us: the Chef bot's recipe of the day is on today's site, whole (read-31)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-31` · **enabled:** True
+- **expects:** `^CHEF_OK`
+
+```bash
+python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); ed=json.load(u.urlopen('https://today.tabaska.us/api/edition/%s'%d,timeout=20)) if n.hour>=10 else {}; rs=ed.get('recipes') or []; r=rs[0] if rs else {}; ok=n.hour<10 or bool(r.get('ingredients') and r.get('steps')); print(('CHEF_OK' if ok else 'CHEF_BAD')+' recipes=%d first=%r from=%s'%(len(rs),(r.get('title') or '')[:40],r.get('from','')) if n.hour>=10 else 'CHEF_OK before 10:00, not checked yet')"
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

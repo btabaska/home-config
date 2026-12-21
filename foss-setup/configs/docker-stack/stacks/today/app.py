@@ -62,10 +62,10 @@ IMG_TYPES = {'png': 'image/png', 'jpg': 'image/jpeg', 'gif': 'image/gif', 'webp'
 # A missing or bad value means the default, which is how the paper worked before.
 NEWS_TOPICS = ['Games', 'Nintendo', 'Apple', 'Tech & AI', 'World & Politics', 'Science & Health', 'Culture',
                'Lifestyle', 'Sports', 'Satire']  # Lifestyle and Sports since Apple News joined (2026-12-20)
-SECTIONS = ['more_headlines', 'neighborhood', 'events', 'movies', 'desks', 'comics']
+SECTIONS = ['more_headlines', 'neighborhood', 'events', 'movies', 'desks', 'recipe', 'comics']
 SECTION_NAMES = {'more_headlines': 'More headlines', 'neighborhood': 'Your neighborhood',
                  'events': 'Around Rochester events', 'movies': 'At the movies', 'desks': 'Reporter desks',
-                 'comics': 'Comics'}
+                 'recipe': 'Recipe of the day', 'comics': 'Comics'}
 DEFAULTS = {
     'max_pages': 10,         # the paper shrinks its type only past this
     'color': True,           # the Brother is a color laser
@@ -123,6 +123,8 @@ a{color:inherit}
 h2{font:700 1.35rem/1.2 Georgia,serif;margin:36px 0 4px;padding-top:12px;border-top:1px solid var(--rule)}
 h2 .n{color:var(--muted);font:400 1rem system-ui,sans-serif}
 .hint{color:var(--muted);font-size:.9rem;margin:2px 0 8px}
+.recipe ul,.recipe ol{padding-left:1.4em;margin:6px 0}
+.recipe li{margin:4px 0}
 ol.top{list-style:none;padding:0;margin:0;counter-reset:t}
 ol.top>li{counter-increment:t;padding:16px 0;border-bottom:1px solid var(--rule)}
 ol.top>li::before{content:counter(t);display:block;font:700 1.6rem Georgia,serif;color:var(--accent)}
@@ -604,13 +606,16 @@ def view(day, con, settings=None):
     hood = [s for s in live if s.get('topic') == 'Rochester' and s.get('local') == 'hood']  # the bot's order, best first
     comics = [s for s in live if s.get('topic') == 'Comics']
     # his blocks are "never", so a word rule also hides a film ("Hide stories about Jesus" and a nativity film, 12-21)
+    # or a recipe
     words = [r for r in rules if r['kind'] == 'hide' and r['keywords']]
-    movies = {where: [f for f in films if not any(rule_matches(
-        r, {'headline': f.get('title'), 'summary': f.get('overview')}) for r in words)]
-        for where, films in (ed.get('movies') or {}).items()}
+    hidden_text = lambda text: any(rule_matches(r, {'headline': text}) for r in words)
+    movies = {where: [f for f in films if not hidden_text('%s %s' % (f.get('title'), f.get('overview')))]
+              for where, films in (ed.get('movies') or {}).items()}
+    recipes = [x for x in ed.get('recipes') or []
+               if not hidden_text(' '.join([x.get('title') or '', x.get('summary') or ''] + (x.get('ingredients') or [])))]
     return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden,
             'rochester': roc, 'hood': hood, 'comics': comics, 'calvin': ed.get('calvin'), 'movies': movies,
-            'nature': ed.get('nature'), 'settings': settings}
+            'nature': ed.get('nature'), 'recipes': recipes, 'settings': settings}
 
 
 # ------------------------------------------------------------------ rendering
@@ -735,6 +740,29 @@ def film_details(f, repeat=False):
     if f.get('overview'):
         out += '<div class="desc">%s</div>' % esc(f['overview'])
     return out
+
+
+def recipe_block(recipes):
+    """The Chef bot's picks (chef.py): the first in full, the rest as a link and a line."""
+    if not recipes:
+        return ''
+    meta = lambda r: ' · '.join(x for x in ('From ' + r['from'] if r.get('from') else '',
+                                            'serves %s' % r['serves'] if r.get('serves') else '', r.get('time')) if x)
+    r = recipes[0]
+    out = ['<section class="recipe"><h2>Recipe of the day</h2>',
+           '<p class="hint">Picked by the Chef bot from Serious Eats, in your Apple News when it is there.</p>',
+           '<a class="hl" href="%s" rel="noopener noreferrer">%s</a><div class="meta">%s</div>' % (
+               esc(safe_url(r['url'])), esc(r['title']), esc(meta(r))),
+           ('<p class="why">%s</p>' % esc(r['why'])) if r.get('why') else '',
+           ('<p class="sum">%s</p>' % esc(r['summary'])) if r.get('summary') else '',
+           '<h3 class="sub">Ingredients</h3><ul>%s</ul>' % ''.join('<li>%s</li>' % esc(i) for i in r['ingredients']),
+           '<h3 class="sub">Steps</h3><ol>%s</ol>' % ''.join('<li>%s</li>' % esc(x) for x in r['steps'])]
+    for r in recipes[1:]:
+        out.append('<h3 class="sub">Also from the Chef</h3><a class="hl" href="%s" rel="noopener noreferrer">%s</a>'
+                   '<div class="meta">%s</div>%s' % (esc(safe_url(r['url'])), esc(r['title']), esc(meta(r)),
+                                                     ('<p class="sum">%s</p>' % esc(r['summary'])) if r.get('summary') else ''))
+    out.append('</section>')
+    return ''.join(out)
 
 
 def movies_block(movies):
@@ -867,6 +895,7 @@ def render(day, con, latest_note=''):
             out.append('<details><summary>%d more in %s</summary>%s</details>' % (
                 len(rest), esc(topic), ''.join(story(s, day, summary='none') for s in rest)))
         out.append('</section>')
+    out.append(recipe_block(v.get('recipes')))
     if v['comics'] or v['calvin']:
         out.append('<section><h2>Comics <span class="n">%d</span></h2>' % (len(v['comics']) + (1 if v['calvin'] else 0)))
         out.append('<p class="hint">"More like this" and "Less like this" change how often each comic shows up. '
@@ -1764,6 +1793,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, json.dumps({'date': v['date'], 'top': v['top'], 'live': v['live'],
                                                   'rochester': v['rochester'], 'hood': v['hood'], 'comics': v['comics'],
                                                   'calvin': v['calvin'], 'movies': v['movies'], 'nature': v['nature'],
+                                                  'recipes': v['recipes'],
                                                   'blocked': v['blocked'], 'hidden': v['hidden'],
                                                   'title': v['edition'].get('title')}), 'application/json')
             m = re.fullmatch(r'/go/(\d{4}-\d\d-\d\d)/(\d{1,9})', path)

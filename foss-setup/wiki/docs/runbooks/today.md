@@ -21,6 +21,7 @@ stories from his Apple News feed join the day's news. Nothing is ever hidden by 
 | 04:25 | Mac, Hermes `reporter` profile, cron "Reporter: morning beats" (today venv) | `profiles/reporter/scripts/reporter-beats.py` → `~/.hermes/scripts/reporter.py --beats --save`: his "more of" list, then Paperboy's likes (up to `reporter_max`, default 8). Bing News RSS (past 24 h, real links) + Google News RSS (`when:1d`, news.google.com links), one strata call keeps real news on each topic, cleans titles, summarizes from feed text only, scores, dedupes; up to 5 per topic → `~/newsbriefs/sources/the-reporter/DATE.json`. |
 | 04:30 | Mac, cron "Today: comics" (today venv) | `~/.hermes/scripts/today-comics.py`, no model call: up to 9 webcomics (his favorites xkcd, SMBC, Savage Chickens, Cyanide and Happiness, Foxes in Love, Awkward Zombie, War and Peas weigh 3; Penny Arcade, Loading Artist, Buttersafe, Dinosaur Comics, PBF weigh 1; x1.6 per net vote on a series, a hide rule turns one off). Newest strip if under 14 days old and unseen, else a random archive strip (never repeated: `~/newsbriefs/comics/history.json`). Calvin and Hobbes daily from GoComics (headless Chrome for the page; image downloads directly). Images pushed to mini `data/editions/comics/DATE/`. Pings `today-comics`. |
 | 04:40 | Mac, cron "Today: Apple News" (today venv) | `~/.hermes/scripts/today-applenews.py`: `pkill -x News`, `open -gj -a News` (a hidden relaunch refreshes the cache in ~40 s), then reads the News cache protobufs (`article-record-source` + `tag-record-source`, publish time = field 6 double, unix epoch) for articles from the last 30 h → `~/newsbriefs/sources/apple-news/DATE.json`. News+ items link to `https://apple.news/<id>`. Needs Full Disk Access: works from the Hermes gateway (osascript chain), not a bare launchd python. Admin `apple_news = no` turns it off. |
+| 04:50 | Mac, Hermes `chef` profile, cron "Chef: recipe of the day" (today venv) | `profiles/chef/scripts/chef-daily.py` → `~/.hermes/scripts/chef.py --daily --save`: opens the Serious Eats channel in News (`open -g -a News https://apple.news/T2Xy7RUHzQgiIub7ErzEO-g`, waits for the cache), reads Serious Eats recipes from the cache (Apple News), adds the Serious Eats sitemap's newest recipes (headless Chrome; the site answers scripts with 402), drops his hide rules and anything that ran in 180 days, one strata pick, full recipe from the page's schema.org data → `~/newsbriefs/chef/DATE.json`. |
 | 05:00 | Mac, Hermes default, cron "Blog Updates" | The news brief (daily-news-brief skill) writes `~/newsbriefs/DATE-daily-brief.md`. Its chat reply is only 3 headlines + a pointer to the site. |
 | 05:00–23:45 every 15 min (was to 11:45 until 2026-12-20) | Mac, cron "Today: build edition" | `~/.hermes/scripts/today-build.py` parses the brief, adds the extra sources' stories (`sources/*/DATE.json`, ids 8xxxxxx, same-link/near-same-headline dupes of the brief dropped), one strata call for topic/score/duplicates (topics now include Lifestyle and Sports; his recent clicks are taste notes too) (taste: the long-term guidance from `/admin` via `GET /api/settings` + his votes/rules; `today-taste.md` only if the site was never readable), merges the Rochester file, writes `~/newsbriefs/DATE.json`, pushes it to mini `/opt/stacks/today/data/editions/`. Pings `today-edition-built`. |
 | every 20 min | Mac, cron "Today: learn feedback" | `today-learn.py` turns his free-text notes into rules (one strata call) and POSTs them to `/api/rules` with the vault `today.api_token`. |
@@ -32,6 +33,7 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 
 ## Checks
 
+- `today-chef-recipe` (`read-31`): after 10:00 today's edition on the site has a recipe with ingredients and steps.
 - `today-sources-fresh` (`read-30`): Paperboy's nightly run reported within 26 h; after 10:00 today's edition's
   `sources_ran` has Apple News with 1+ stories (when `apple_news` is on) and a reporter run.
 - `today-edition-fresh`, `today-feedback-learning`, `today-rochester-section` (verification, domain file
@@ -163,6 +165,32 @@ topic's last 24 hours, and Apple News in the mix.
 - **Paper:** a film at The Little with no showing today stays off once its details printed (his ask 2026-12-20);
   one never described prints with "not today; next showing ...". `paper_run` now carries `top` and `settings_from`.
 
+## Chef and same-news repeats (2026-12-21, `read-31`)
+
+His asks: "a new bot ... called Chef that goes out and looks for recipes using Apple News (Serious Eats) and includes
+at least 1 recipe a day", and "the same story (Lake America lawsuit) has run in the top 5 for the last 3 days".
+
+- **Chef** (Hermes profile `chef`, cloned from reporter: passive, read-only chat, denies `--save` and
+  `newsbriefs/chef`; skill `chef-desk`). Engine `~/.hermes/scripts/chef.py`: `--daily [--save]`, `--find WORDS`,
+  `--show URL`, `--today`.
+  - News only caches what it has shown: before opening the channel the cache held 6 Serious Eats articles and no
+    recipes; a minute or two after, 19 recipes from the last two weeks. So the morning run opens the channel first.
+  - seriouseats.com returns 402 to scripts; headless Chrome (`--dump-dom`) loads the sitemap (`sitemap_1.xml`,
+    cached a day as `sitemap.json`, recipe URLs only) and recipe pages. One page load can hang: 120 s timeout, next pick.
+  - The edition gets `recipes` (`merge_chef`); `view()` drops any whose title, summary or ingredients hit a hide
+    word rule. Site: "Recipe of the day" before Comics (first in full, the rest as a line). Paper: the first in full
+    (section `recipe`, skippable on `/admin`), ledger kind `recipe`.
+  - `today-applenews.py` skips Serious Eats (Chef's) so a recipe does not also land in Lifestyle.
+- **Same-news repeats.** `same_story` only matched a link or a near-identical headline (Jaccard ≥ 0.75), so the
+  lawsuit came back each day from another outlet (12-19 and 12-20 in Your neighborhood, 12-21 in the top 5 via the
+  reporter). Now:
+  - `classify` gets `ran_list(prior)` (what printed as top, news or hood in `repeat_days`, newest first, ≤ 80) and
+    returns `repeats: [[id, "rN"]]` for the same news event in other words, unless there is a real new development.
+    `apply` stores `repeat_of`; `mark_ran` treats it like a same-story hit, so the story stays out of the top 5 and the
+    paper but stays on the site. The late path passes `ran_before` too.
+  - The Rochester bot's neighborhood prompt gets "C) Already in his paper this week" from `ran.json`
+    (`already_ran`). Test for 12-22: 11 Lake America candidates, none picked.
+
 ## Paperboy (editor bot, 2026-12-18)
 
 Hermes profile `paperboy` (passive, reply-only, no cron; same hardening as the 2026-12-17 roster plus denies on
@@ -212,6 +240,7 @@ still build and print; Paperboy owns the rules and explains the paper in chat.
 | 04:05 | Naturalist: daily note (naturalist profile, `profiles/naturalist/scripts/naturalist-daily.py`) | `~/newsbriefs/nature/DATE.json` | tmp + rename |
 | 04:15 | Rochester: daily research | `~/newsbriefs/local/DATE.json`, event/movie caches | tmp + rename; same-day rerun keeps its own picks |
 | 04:30 | Today: comics | `~/newsbriefs/comics/DATE*` → mini | tmp + rename; `<series>-<hash>` image names |
+| 04:50 | Chef: recipe of the day (chef profile) | `~/newsbriefs/chef/DATE.json`, `history.json`, `sitemap.json` | runs after Apple News (04:40) has relaunched News; a late file re-merges |
 | 05:00 | Blog Updates (agent) | `~/newsbriefs/DATE-daily-brief.md` | build waits until the brief is 3 min unchanged |
 | 05:00–11:45 /15 | Today: build edition | `~/newsbriefs/DATE.json` → mini | `~/newsbriefs/.today-build.lock` (flock) |
 | every 20 min | Today: learn feedback (`today-build.py --learn`) | site rules (API) | same lock |
