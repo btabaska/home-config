@@ -69,6 +69,34 @@ models:
     aliases:
       - qwen4
 
+  # Muse Glimmer 1.5 30B (Meta, 2026-12) — EVAL LANE, added 2026-12-20 for the homelab bake-off vs
+  # strata and q4u. Dense 30B; Meta's own INT4 QAD weights stored losslessly as Q4_K, plus the
+  # DFlash-2 drafter. Text only (the mmproj is downloaded but not loaded). Needs llama.cpp
+  # b13559 (Glimmer 1.5 landed after b13083, so q4u stays on the old build). Sampler = the model
+  # card's (temp 1.0, top-p 0.95, top-k 64); effort pinned high (the card's agentic advice and q4u's
+  # default; the template default xhigh is the setting that made q38 spiral into 600 s timeouts).
+  # ctx 131072 = strata's cap, so the three lanes see the same room.
+  "glimmer":
+    name: "Muse Glimmer 1.5 30B INT4 Q4_K + DFlash-2 (eval lane)"
+    cmd: |
+      C:/llm/llama/llama.cpp/b13559/llama-server.exe
+      --host 127.0.0.1 --port ${PORT}
+      -ngl 999
+      --flash-attn on
+      --jinja
+      --no-webui
+      --alias glimmer
+      --model C:/llm/models/glimmer15/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      --model-draft C:/llm/models/glimmer15/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
+      --spec-type draft-dflash --spec-draft-n-max 15 -ngld 999
+      --ctx-size 131072
+      --parallel 1
+      --reasoning-effort high
+      --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0
+    ttl: 1800
+    aliases:
+      - muse-glimmer-1.5
+
   # WhisperX large-v3 (fp16, batched) + wav2vec2 word alignment + pyannote diarization, served
   # OpenAI-style at /v1/audio/transcriptions by configs/host/rig-windows/whisperx/server.py in WSL
   # docker (image whisperx-api:local). Born from the Poppy ebook run (2026-12-10). Host networking +
@@ -110,5 +138,6 @@ groups:
     members:
       - "strata"
       - "q4u"
+      - "glimmer"
       - "whisperx"
       - "invokeai"
