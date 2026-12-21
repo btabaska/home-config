@@ -135,6 +135,15 @@ topic's last 24 hours, and Apple News in the mix.
 - **Hide word rules also drop films** (2026-12-21): "Zero A.D.: The Birth of Christ" printed under At the movies
   despite the Jesus rule, because rules only filtered stories. `view()` now filters `movies` (title + overview) by
   every hide rule with keywords; the paper reads movies from the same view. Rule 4 also got "Christ".
+- **2026-12-21 follow-ups (his "implement all 3"):**
+  - At most `REPORTER_TOP` = 2 of the top 5 come from the reporter (`extra == 'the reporter'`, in `view()`): it
+    searches his likes, so on 12-21 it took 3 of 5.
+  - `today-applenews.py` leaves out what his hide rules would hide before saving (`blocked_by`, same matching as the
+    site: words, publisher as source, topic via the article's Apple News topic tags, link path or publisher name) and
+    records `blocked: N` in the file. Apple's own section ids have no name in `tag-record-source`;
+    `SECTIONS` maps `Tq5gNzkiIEeq3fy5yjOiBJQ` = Sports (all 17 articles with it were sports). 12-21 cache: 10 of 27
+    left out, all sports. If a sports story slips through again, look for a new section id.
+  - `/admin` "What Paperboy noticed" lists newest first, with "added DATE" and **New this week** on the last 7 days.
 - **Clicks:** every headline links to `/go/DATE/ID`, which records a click (`clicks` table, one per story per 10
   min) and 302s to the story. Clicks feed the ranking prompt, the nightly learning and `/admin` metrics.
 - **Why it is here:** each top 5 story whose score was moved says how (`adjust`), on the site.

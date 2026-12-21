@@ -416,6 +416,7 @@ def taste_text(con):
 # typed, so the site keeps the full scrape and the paper leads with what he likes. What Paperboy noticed only reaches
 # the morning ranking, which reads meaning instead of matching words (2026-12-20: "heroes can mean a lot").
 INTEREST_POINTS = {'you': 2, 'Paperboy': 1}
+REPORTER, REPORTER_TOP = 'the reporter', 2   # the reporter searches the likes, so it could fill the top 5 alone (12-21: 3)
 PAPERBOY_MAX = 15        # Paperboy keeps at most this many of its own; the oldest end first
 PAPERBOY_DAYS = 30       # each of Paperboy's interests ends after this many days unless it sees new evidence
 
@@ -582,15 +583,20 @@ def view(day, con, settings=None):
             s['score'] = base + sum(n for _, n in adj)
             s['adjust'] = ['%s %+d' % (why, n) for why, n in adj]
         live.append(s)
-    # top 5 by (adjusted) score, the build's order breaking ties; at most top_per_topic per topic, no satire
+    # top 5 by (adjusted) score, the build's order breaking ties; at most top_per_topic per topic and REPORTER_TOP
+    # from the reporter, no satire
     build = {i: n for n, i in enumerate(ed.get('top', []))}
     order = sorted(live, key=lambda s: (-s.get('score', 5), build.get(s['id'], 99), s['id']))
     top, per = [], {}
     for s in order:
         if s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or s.get('no_top') or per.get(s.get('topic'), 0) >= settings['top_per_topic']:  # ran = already ran this week; no_top = a reporter desk
             continue
+        if s.get('extra') == REPORTER and per.get(REPORTER, 0) >= REPORTER_TOP:
+            continue
         top.append(s)
         per[s.get('topic')] = per.get(s.get('topic'), 0) + 1
+        if s.get('extra') == REPORTER:
+            per[REPORTER] = per.get(REPORTER, 0) + 1
         if len(top) == 5:
             break
     roc = sorted([s for s in live if s.get('topic') == 'Rochester' and s.get('local') != 'hood'],
@@ -1374,7 +1380,8 @@ def render_admin(con, done='', err=''):
     out.append('<h2 id="want">What you want</h2>')
     out.append('<p class="hint">Type things, separated by commas. Stories that mention a "more of" thing move up and '
                'stories that mention a "less of" thing move down, on the site and the paper. Nothing is hidden. Every '
-               'morning the reporter also searches the web for the last day\'s news on your "more of" list.</p>')
+               'morning the reporter also searches the web for the last day\'s news on your "more of" list. At most '
+               '%d of its stories make the top 5.</p>' % REPORTER_TOP)
     out.append('<div class="box">' + admin_form('interests_set',
                '<div class="field"><label for="i_more">More of</label>'
                '<textarea id="i_more" name="more" rows="3" maxlength="2000" placeholder="For example: Zelda, retro handhelds, '
@@ -1391,9 +1398,13 @@ def render_admin(con, done='', err=''):
                'and Paperboy never adds it again.</p>' % PAPERBOY_DAYS)
     if not pb:
         out.append('<p class="notes">Nothing yet.</p>')
-    for i in pb:
-        out.append('<div class="rule"><div>%s "%s"</div><div class="from">%s · until %s</div><div class="acts">%s</div></div>' % (
-            'You like' if i['way'] > 0 else 'You skip', esc(i['phrase']), esc(i['why'] or ''),
+    week = time.time() - 7 * 86400
+    for i in sorted(pb, key=lambda i: -i['created']):  # newest first, so a bad new one is easy to spot
+        added = date.fromtimestamp(i['created']).isoformat()
+        out.append('<div class="rule"><div>%s%s "%s"</div><div class="from">%s · added %s · until %s</div>'
+                   '<div class="acts">%s</div></div>' % (
+            '<b>New this week:</b> ' if i['created'] > week else '', 'You like' if i['way'] > 0 else 'You skip',
+            esc(i['phrase']), esc(i['why'] or ''), esc(short_day(added)),
             esc(short_day(i['until'])) if i['until'] else 'no end date',
             small_form('interest_off', {'id': i['id']}, 'Remove', 'want')))
 
