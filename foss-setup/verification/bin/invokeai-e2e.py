@@ -6,7 +6,8 @@ generate a 512x512 Z-Image Turbo NSFW v2 image (8 steps), fetch the PNG. rig-win
 uncensored Klein 9B ("make the apple green", the photo as a reference image, as the phone's Edit does) and ask the
 prompt helper (Expand Prompt + the text LLM) what colour the edited apple is, so one answer proves the edit
 model, the text model and its vision all work. Never evicts an LLM: if
-another lane holds the card it prints INVOKEAI_E2E_SKIP_GPU_BUSY (the ldr-research-e2e convention).
+another lane holds the card, at the start or after taking it mid-run, it prints INVOKEAI_E2E_SKIP_GPU_BUSY
+(the ldr-research-e2e convention).
 If this run woke InvokeAI it hands the card back afterwards (llama-swap unload of that lane), so a test never
 leaves the lane resident. Env: INVOKEAI_ADMIN_EMAIL / INVOKEAI_ADMIN_PASSWORD (vault invokeai.*).
 Also fails when a main model has no default encoder + VAE (the desktop UI would show "Invoke - 2 issues").
@@ -45,6 +46,13 @@ def curl(url, method="GET", body=None, token=None, timeout=60, raw=False):
 
 
 def fail(why):
+    # An LLM call mid-run takes the card from InvokeAI (as it should): that is a busy GPU, not a broken
+    # InvokeAI. 2026-12-21 the daily run "failed" because chef-bot chats loaded strata during the edit check.
+    _, running = curl(f"{SWAP}/running", timeout=10)
+    lanes = [m["model"] for m in (running or {}).get("running", [])] if isinstance(running, dict) else []
+    if lanes and "invokeai" not in lanes:
+        print(f"INVOKEAI_E2E_SKIP_GPU_BUSY {lanes} took the card mid-run ({why[:80]})")
+        sys.exit(0)
     print(f"INVOKEAI_E2E_FAIL {why}")
     sys.exit(0)
 
