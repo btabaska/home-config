@@ -132,6 +132,9 @@ topic's last 24 hours, and Apple News in the mix.
   suggestions any more (`names_in`/`STOPCAPS` removed), Paperboy learns **likes only** (`notice --skip` removed), and
   hide rules match plurals ("church" hides "churches"). Same day: rule 3 "Fewer stories about sports" → off, rule 7
   hide topic Sports; rule 4 keywords church/churches/Jesus.
+- **Hide word rules also drop films** (2026-12-21): "Zero A.D.: The Birth of Christ" printed under At the movies
+  despite the Jesus rule, because rules only filtered stories. `view()` now filters `movies` (title + overview) by
+  every hide rule with keywords; the paper reads movies from the same view. Rule 4 also got "Christ".
 - **Clicks:** every headline links to `/go/DATE/ID`, which records a click (`clicks` table, one per story per 10
   min) and 302s to the story. Clicks feed the ranking prompt, the nightly learning and `/admin` metrics.
 - **Why it is here:** each top 5 story whose score was moved says how (`adjust`), on the site.

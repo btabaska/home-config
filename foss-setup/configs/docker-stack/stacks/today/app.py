@@ -597,8 +597,13 @@ def view(day, con, settings=None):
                  key=lambda s: (s.get('local') == 'later', -s.get('score', 5), s['id']))
     hood = [s for s in live if s.get('topic') == 'Rochester' and s.get('local') == 'hood']  # the bot's order, best first
     comics = [s for s in live if s.get('topic') == 'Comics']
+    # his blocks are "never", so a word rule also hides a film ("Hide stories about Jesus" and a nativity film, 12-21)
+    words = [r for r in rules if r['kind'] == 'hide' and r['keywords']]
+    movies = {where: [f for f in films if not any(rule_matches(
+        r, {'headline': f.get('title'), 'summary': f.get('overview')}) for r in words)]
+        for where, films in (ed.get('movies') or {}).items()}
     return {'date': day, 'edition': ed, 'live': live, 'top': top, 'blocked': blocked, 'hidden': hidden,
-            'rochester': roc, 'hood': hood, 'comics': comics, 'calvin': ed.get('calvin'), 'movies': ed.get('movies') or {},
+            'rochester': roc, 'hood': hood, 'comics': comics, 'calvin': ed.get('calvin'), 'movies': movies,
             'nature': ed.get('nature'), 'settings': settings}
 
 
