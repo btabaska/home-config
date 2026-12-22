@@ -43,6 +43,9 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 - `today-admin-settings` (`read-29`): `/admin` renders its sections, `/api/settings` carries every setting plus the
   long-term guidance text the morning ranking reads, and after 09:00 today's paper has reported back to the site.
 - Healthchecks (tag `today`): `today-rochester-research`, `today-comics`, `today-edition-built`, `today-paper-printed`.
+  `today-edition-built` expects its ping after **05:15** (cron `15 5 * * *` America/New_York, 4 h grace). It
+  was `0 6 * * *` until 2026-12-22: the first build pings ~05:30, so on a day with no late-extras ping after
+  06:00 it flipped down at 10:00 while the edition was fine.
 
 ## Common fixes
 
