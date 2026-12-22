@@ -21,6 +21,20 @@ macros:
     --flash-attn on
     --jinja
     --no-webui
+  # Basalt lanes: ${basalt} <min free RAM GiB> ${basalt-net} <serve args> (basalt-lane.ps1 waits for
+  # the RAM, then runs basalt.exe serve in the foreground).
+  "basalt": >
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/basalt/basalt-lane.ps1
+  "basalt-net": >
+    --host 127.0.0.1 --port ${PORT}
+    --health-loading 503
+  # llama.cpp b13604 (2026-12-22): has deepseek41, nemochonk and the token-aware Glimmer parser.
+  "lcpp": >
+    C:/llm/llama/llama.cpp/b13604/llama-server.exe
+    --host 127.0.0.1 --port ${PORT}
+    --flash-attn on
+    --jinja
+    --no-webui
 
 models:
   "strata":
@@ -69,33 +83,225 @@ models:
     aliases:
       - qwen4
 
-  # Muse Glimmer 1.5 30B (Meta, 2026-12) — EVAL LANE, added 2026-12-20 for the homelab bake-off vs
-  # strata and q4u. Dense 30B; Meta's own INT4 QAD weights stored losslessly as Q4_K, plus the
-  # DFlash-2 drafter. Text only (the mmproj is downloaded but not loaded). Needs llama.cpp
-  # b13559 (Glimmer 1.5 landed after b13083, so q4u stays on the old build). Sampler = the model
-  # card's (temp 1.0, top-p 0.95, top-k 64); effort pinned high (the card's agentic advice and q4u's
-  # default; the template default xhigh is the setting that made q38 spiral into 600 s timeouts).
-  # ctx 131072 = strata's cap, so the three lanes see the same room.
+  # Muse Glimmer 1.5 30B (Meta, 2026-12). Dense 30B; Meta's own INT4 QAD weights stored losslessly as
+  # Q4_K, plus the DFlash-2 drafter. Text only (the mmproj is downloaded but not loaded).
+  # rig-win-16 (2026-12-22): llama.cpp b13604 (token-aware Glimmer parser, #35283) at 262144 ctx,
+  # f16 KV, 20.7 GB VRAM. Measured: decode 90-131 tok/s, prefill 1460-1780 tok/s, 249K-token
+  # recall ok. Basalt-Ampere lost on this dense model (NVFP4 pack 35-57 tok/s, Q4_K pack ~52: the
+  # 3090 has no FP4 path, and Basalt's MoE tricks do not help a dense model).
+  # Sampler = the model card's (temp 1.0, top-p 0.95, top-k 64); effort pinned high (the card's
+  # agentic advice; the template default xhigh is the setting that made q38 spiral into 600 s timeouts).
   "glimmer":
-    name: "Muse Glimmer 1.5 30B INT4 Q4_K + DFlash-2 (eval lane)"
+    name: "Muse Glimmer 1.5 30B INT4 Q4_K + DFlash-2 (llama.cpp b13604, 256K)"
     cmd: |
-      C:/llm/llama/llama.cpp/b13559/llama-server.exe
-      --host 127.0.0.1 --port ${PORT}
+      ${lcpp}
       -ngl 999
-      --flash-attn on
-      --jinja
-      --no-webui
       --alias glimmer
       --model C:/llm/models/glimmer15/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
       --model-draft C:/llm/models/glimmer15/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf
       --spec-type draft-dflash --spec-draft-n-max 15 -ngld 999
-      --ctx-size 131072
+      --ctx-size 262144
       --parallel 1
       --reasoning-effort high
       --temp 1.0 --top-p 0.95 --top-k 64 --min-p 0
     ttl: 1800
     aliases:
       - muse-glimmer-1.5
+      - glimmer-b13604
+
+  # rig-win-16: Basalt-Ampere v0.10.0-ampere.1 (dunkman/Basalt-Ampere, the standalone sm_86 fork of
+  # Basalt-Ada) lanes for the 5-way bake-off. One .basalt pack per model on D: (the MP600 PRO,
+  # NTFS 64K). basalt.exe runs its Python server as a child, so the stop kills the whole tree.
+  # --health-loading 503: /health otherwise says 200 while the weights are still being read.
+  "glimmer-basalt":
+    name: "Muse Glimmer 1.5 30B NVFP4 + DFlash-2 on Basalt-Ampere"
+    cmd: |
+      ${basalt} 4 ${basalt-net}
+      --model D:/llm/models/basalt/Muse-Glimmer-1.5-30B-NVFP4.basalt
+      --alias glimmer-basalt
+      --max-context 262144 --kv int8
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  "glimmer-q4k-basalt":
+    name: "Muse Glimmer 1.5 30B Meta INT4 Q4_K (converted GGUF) + DFlash-2 on Basalt-Ampere"
+    cmd: |
+      ${basalt} 4 ${basalt-net}
+      --model C:/llm/models/basalt/Muse-Glimmer-1.5-30B-Q4_K.basalt
+      --alias glimmer-q4k-basalt
+      --max-context 262144 --kv int8
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  # Qwen4-35B-A3B, Basalt's official NVFP4 pack (calibrated experts, IQ4_NL n-gram table read from
+  # the SSD with --ple-io direct, DFlash 2 + MTP drafters, vision tower). Stock weights, not q4u's
+  # uncensored edit. Experts the card cannot hold stay in RAM.
+  "q4-basalt":
+    name: "Qwen4-35B-A3B NVFP4 + DFlash-2 + vision on Basalt-Ampere"
+    cmd: |
+      ${basalt} 16 ${basalt-net}
+      --model D:/llm/models/basalt/Qwen4-35B-A3B-NVFP4.basalt
+      --alias q4-basalt
+      --max-context 262144 --kv int8
+      --vision dynamic
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  # q4u's own weights (tanarchy's uncensored GSQ-RCO IQ3_XXS, the BF16 n-gram table read from the
+  # SSD) converted to a Basalt pack, with the DFlash 2 drafter and vision tower copied from the
+  # official NVFP4 pack (convert.py --sections-from ... --compat-bf16).
+  "q4u-basalt":
+    name: "Qwen4-35B-A3B Uncensored GSQ-RCO IQ3_XXS + DFlash-2 + vision on Basalt-Ampere"
+    cmd: |
+      ${basalt} 16 ${basalt-net}
+      --model C:/llm/models/basalt/Qwen4-35B-A3B-Uncensored-IQ3_XXS.basalt
+      --alias q4u-basalt
+      --max-context 262144 --kv int8
+      --vision dynamic
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  # Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview, Mistral + NVIDIA): 95B MoE, ~7B active, 512
+  # experts (10 a token), Gated DeltaProduct + sparse attention, 1M native ctx, vision, MTP.
+  "mistral5-basalt":
+    name: "Mistral 5 Nano 95B-A7B MXFP4 + MTP + vision on Basalt-Ampere"
+    cmd: |
+      ${basalt} 40 ${basalt-net}
+      --model D:/llm/models/basalt/Mistral-5-Nano-Preview-MXFP4.basalt
+      --alias mistral5-basalt
+      --max-context 262144 --kv fp8
+      --vision dynamic
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  # The official pack above keeps Mistral's MXFP4 routed experts, and Basalt's MXFP4 prompt
+  # kernel is sm_89+: on the 3090 Ti every prompt past a few hundred tokens kills the engine
+  # ("prefill mxfp8: MXFP4 weights require sm_89 or higher"). Unsloth's UD-Q3_K_XL requantizes
+  # the experts (KLD 0.0081 vs Q8), so no text layer has an MXFP4 pair and the engine takes its
+  # grouped-expert prompt path; MTP + vision come from Mistral's release (shards 1, 3, 4).
+  "mistral5-q3-basalt":
+    name: "Mistral 5 Nano 95B-A7B UD-Q3_K_XL (converted) + MTP + vision on Basalt-Ampere"
+    cmd: |
+      ${basalt} 40 ${basalt-net}
+      --model D:/llm/models/basalt/Mistral-5-Nano-UD-Q3_K_XL.basalt
+      --alias mistral5-q3-basalt
+      --max-context 262144 --kv fp8
+      --vision dynamic
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  "mistral5-lcpp":
+    name: "Mistral 5 Nano 95B-A7B Unsloth UD-Q4_K_XL, llama.cpp b13604 (experts fit to RAM)"
+    cmd: |
+      ${lcpp}
+      --alias mistral5-lcpp
+      --model D:/llm/models/mistral5/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
+      --fit on --fit-target 1024
+      --ctx-size 262144
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --parallel 1
+      -t 8
+      --reasoning-effort high
+      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005
+    ttl: 1800
+
+
+  # mistral5-lcpp with 4096-token batches: with the experts in RAM, llama.cpp's prompt pass streams each
+  # big batch's experts to the card over PCIe instead of running them on the CPU 512 tokens at a time.
+  "mistral5-lcpp-ub4k":
+    name: "Mistral 5 Nano 95B-A7B Unsloth UD-Q4_K_XL, llama.cpp b13604 (experts fit to RAM) [4096 batches]"
+    cmd: |
+      ${lcpp}
+      --alias mistral5-lcpp-ub4k
+      --model D:/llm/models/mistral5/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
+      --fit on --fit-target 1024
+      --ctx-size 262144
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --parallel 1
+      -b 4096 -ub 4096
+      -t 8
+      --reasoning-effort high
+      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005
+    ttl: 1800
+  # DeepSeek V4.1 Flash 1214: ~750B total, 16B active a token, plus a 196B Engram n-gram table.
+  # UD-IQ1_M is the smallest pack that keeps quality (Unsloth avg 85.6 vs 87.7 at Q8). It cannot fit
+  # 24 GB + 64 GB: Basalt puts the hottest experts on the card, more in pinned RAM, and reads the
+  # rest from the MP600 PRO; the Engram table is read by row from the SSD (--ple-io direct).
+  "dsv41-basalt":
+    name: "DeepSeek V4.1 Flash 1214 UD-IQ1_M + DSpark on Basalt-Ampere (VRAM+RAM+SSD)"
+    cmd: |
+      ${basalt} 45 ${basalt-net}
+      --model D:/llm/models/basalt/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
+      --alias dsv41-basalt
+      --max-context 131072
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  "dsv41-lcpp":
+    name: "DeepSeek V4.1 Flash 1214 UD-IQ1_M + DSpark, llama.cpp b13604 (mmap from SSD)"
+    cmd: |
+      ${lcpp}
+      --alias dsv41-lcpp
+      --model D:/llm/models/deepseek41/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-00001-of-00005.gguf
+      --model-draft D:/llm/models/deepseek41/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+      --spec-type draft-dspark
+      --fit on --fit-target 1024
+      --load-mode mmap --lazy-mode on
+      --ctx-size 131072
+      --parallel 1
+      -t 8
+      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0
+    ttl: 1800
+
+
+  # dsv41-lcpp with 4096-token batches: with the experts in RAM, llama.cpp's prompt pass streams each
+  # big batch's experts to the card over PCIe instead of running them on the CPU 512 tokens at a time.
+  "dsv41-lcpp-ub4k":
+    name: "DeepSeek V4.1 Flash 1214 UD-IQ1_M + DSpark, llama.cpp b13604 (mmap from SSD) [4096 batches]"
+    cmd: |
+      ${lcpp}
+      --alias dsv41-lcpp-ub4k
+      --model D:/llm/models/deepseek41/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-00001-of-00005.gguf
+      --model-draft D:/llm/models/deepseek41/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
+      --spec-type draft-dspark
+      --fit on --fit-target 1024
+      --load-mode mmap --lazy-mode on
+      --ctx-size 131072
+      --parallel 1
+      -b 4096 -ub 4096
+      -t 8
+      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0
+    ttl: 1800
+  # Qwen3.8-Flash-Next on Basalt: (a) the same ISTA GSQ-RCO IQ3_S GGUF + MTP drafter Strata serves,
+  # converted (engine-only comparison); (b) Basalt's official UD-IQ3_XXS pack.
+  "fn-basalt":
+    name: "Qwen3.8-Flash-Next ISTA IQ3_S (converted) + MTP on Basalt-Ampere"
+    cmd: |
+      ${basalt} 45 ${basalt-net}
+      --model C:/llm/models/basalt/Qwen3.8-FN-GSQ-RCO-IQ3_S.basalt
+      --alias fn-basalt
+      --max-context 131072 --kv int8
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
+
+  "fn-ud-basalt":
+    name: "Qwen3.8-Flash-Next UD-IQ3_XXS (official pack) + MTP on Basalt-Ampere"
+    cmd: |
+      ${basalt} 45 ${basalt-net}
+      --model D:/llm/models/basalt/Qwen3.8-FN-UD-IQ3_XXS.basalt
+      --alias fn-ud-basalt
+      --max-context 131072 --kv int8
+      --reasoning-effort high
+    cmdStop: taskkill.exe /T /F /PID ${PID}
+    ttl: 1800
 
   # WhisperX large-v3 (fp16, batched) + wav2vec2 word alignment + pyannote diarization, served
   # OpenAI-style at /v1/audio/transcriptions by configs/host/rig-windows/whisperx/server.py in WSL
@@ -139,5 +345,18 @@ groups:
       - "strata"
       - "q4u"
       - "glimmer"
+      - "glimmer-basalt"
+      - "glimmer-q4k-basalt"
+      - "q4-basalt"
+      - "q4u-basalt"
+      - "mistral5-basalt"
+      - "mistral5-q3-basalt"
+      - "mistral5-lcpp"
+      - "mistral5-lcpp-ub4k"
+      - "dsv41-basalt"
+      - "dsv41-lcpp"
+      - "dsv41-lcpp-ub4k"
+      - "fn-basalt"
+      - "fn-ud-basalt"
       - "whisperx"
       - "invokeai"

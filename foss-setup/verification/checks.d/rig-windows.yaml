@@ -109,6 +109,23 @@ checks:
     task_id: rig-win-07
     runbook: wiki/docs/runbooks/rig-windows-mode.md
 
+  # Basalt-Ampere lanes (rig-win-16, 2026-12-22): the engine behind q4u-basalt (Qwen4 uncensored,
+  # the fastest lane on the card) and fn-basalt (Flash-Next), on Hermes Desktop's own path
+  # (llama-swap :9292 direct). Text + a real image on q4u-basalt, text on fn-basalt.
+  - id: rig-win-basalt-e2e
+    tier: daily
+    name: "rig Windows mode: Basalt-Ampere lanes q4u-basalt (text + image) and fn-basalt (text) via llama-swap"
+    host: mini
+    rig_mode: windows
+    skip_while_streaming: true
+    timeout: 1200
+    cmd: bash /opt/verification/bin/rig-win-basalt-e2e.sh
+    expect: '^RIGWIN_BASALT_OK '
+    severity: warn
+    enabled: false  # rig-win-16: enable after its first manual run passes (bake-off paused for a BIOS update)
+    task_id: rig-win-16
+    runbook: wiki/docs/runbooks/basalt-lanes.md
+
   # WhisperX speech-to-text lane (rig-win-09, 2026-12-11): what Hermes' audio-tools skill calls.
   # Two-voice sample -> llama-swap `whisperx` -> WSL docker lane; all sentences, "Kaelyn" spelled
   # right (2026-12-18 household-name fix), + 2 speakers.

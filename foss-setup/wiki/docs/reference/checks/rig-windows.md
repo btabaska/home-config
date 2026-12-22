@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 18 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 19 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -77,6 +77,17 @@ rig Windows mode: real q4u text + image completion with otaku's key via LiteLLM 
 
 ```bash
 bash /opt/verification/bin/rig-win-q4u-e2e.sh
+```
+
+## `rig-win-basalt-e2e`
+
+rig Windows mode: Basalt-Ampere lanes q4u-basalt (text + image) and fn-basalt (text) via llama-swap
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-16` · **enabled:** False
+- **expects:** `^RIGWIN_BASALT_OK `
+
+```bash
+bash /opt/verification/bin/rig-win-basalt-e2e.sh
 ```
 
 ## `rig-win-whisperx-e2e`
