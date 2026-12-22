@@ -144,7 +144,8 @@ echo "$(date -Is) INFO: mounting $REMOTE -> $MOUNTPOINT" >>"$LOG"
 #   --daemon               : backgrounds immediately; kernel signals readiness
 # --cache-dir on the data volume: rclone defaults to /root/.cache on the tiny
 # DSM system partition — it filled it to 100% on 2026-07-07 and broke DSM apps.
-CACHE_DIR="${CACHE_DIR:-/volume1/cache/rclone}"
+# On volume3 (2026-11-09): on volume1 every import hit the same saturated disk three times.
+CACHE_DIR="${CACHE_DIR:-/volume3/fast/rclone-cache}"
 mkdir -p "$CACHE_DIR"
 "$RCLONE" mount "$REMOTE" "$MOUNTPOINT" \
   --config "$RCLONE_CONF" \

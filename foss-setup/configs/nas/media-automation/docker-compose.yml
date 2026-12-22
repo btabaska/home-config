@@ -166,7 +166,8 @@ services:
     container_name: sonarr-livetv
     environment: *common-env
     volumes:
-      - ${DOCKER_ROOT:-/volume1/docker}/sonarr-livetv/config:/config
+      # config on volume3: volume1's disk is saturated by imports (2026-11-09)
+      - /volume3/fast/docker/sonarr-livetv/config:/config
       - ${LIVETV_SOURCES:-/volume1/LiveTV/sources}/tv:/tv
       - *seedbox-mount
     ports:
@@ -178,7 +179,8 @@ services:
     container_name: radarr-livetv
     environment: *common-env
     volumes:
-      - ${DOCKER_ROOT:-/volume1/docker}/radarr-livetv/config:/config
+      # config on volume3: volume1's disk is saturated by imports (2026-11-09)
+      - /volume3/fast/docker/radarr-livetv/config:/config
       - ${LIVETV_SOURCES:-/volume1/LiveTV/sources}/movies:/movies
       - *seedbox-mount
     ports:
