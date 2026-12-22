@@ -122,7 +122,6 @@ checks:
     cmd: bash /opt/verification/bin/rig-win-basalt-e2e.sh
     expect: '^RIGWIN_BASALT_OK '
     severity: warn
-    enabled: false  # rig-win-16: enable after its first manual run passes (bake-off paused for a BIOS update)
     task_id: rig-win-16
     runbook: wiki/docs/runbooks/basalt-lanes.md
 

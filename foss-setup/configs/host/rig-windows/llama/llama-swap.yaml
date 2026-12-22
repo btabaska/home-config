@@ -196,30 +196,17 @@ models:
     cmdStop: taskkill.exe /T /F /PID ${PID}
     ttl: 1800
 
-  "mistral5-lcpp":
-    name: "Mistral 5 Nano 95B-A7B Unsloth UD-Q4_K_XL, llama.cpp b13604 (experts fit to RAM)"
+  # Mistral 5 Nano (NemoChonk 95B-A7B) on llama.cpp b13604, UD-Q4_K_XL, experts fit to RAM. Basalt cannot
+  # run it on sm_86 (see mistral5-q3-basalt). 4096-token batches: llama.cpp streams each batch's experts
+  # to the card over PCIe instead of running them on the CPU 512 tokens at a time. MEASURED 2026-12-22:
+  # prompt read 722-1137 tok/s (340 with the default batch), decode 40 tok/s (46), 256K recall ok.
+  "mistral5":
+    name: "Mistral 5 Nano 95B-A7B UD-Q4_K_XL, llama.cpp b13604 (experts in RAM, 4096 batches)"
     cmd: |
       ${lcpp}
-      --alias mistral5-lcpp
+      --alias mistral5
       --model D:/llm/models/mistral5/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
-      --fit on --fit-target 1024
-      --ctx-size 262144
-      --cache-type-k q8_0 --cache-type-v q8_0
-      --parallel 1
-      -t 8
-      --reasoning-effort high
-      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005
-    ttl: 1800
-
-
-  # mistral5-lcpp with 4096-token batches: with the experts in RAM, llama.cpp's prompt pass streams each
-  # big batch's experts to the card over PCIe instead of running them on the CPU 512 tokens at a time.
-  "mistral5-lcpp-ub4k":
-    name: "Mistral 5 Nano 95B-A7B Unsloth UD-Q4_K_XL, llama.cpp b13604 (experts fit to RAM) [4096 batches]"
-    cmd: |
-      ${lcpp}
-      --alias mistral5-lcpp-ub4k
-      --model D:/llm/models/mistral5/NemoChonk-Nano-95B-A7B-Preview-UD-Q4_K_XL-00001-of-00002.gguf
+      --chat-template-file C:/llm/llama/mistral5-chat-template.jinja
       --fit on --fit-target 1024
       --ctx-size 262144
       --cache-type-k q8_0 --cache-type-v q8_0
@@ -229,6 +216,9 @@ models:
       --reasoning-effort high
       --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0.005
     ttl: 1800
+    aliases:
+      - mistral5-lcpp
+      - mistral5-lcpp-ub4k
   # DeepSeek V4.1 Flash 1214: ~750B total, 16B active a token, plus a 196B Engram n-gram table.
   # UD-IQ1_M is the smallest pack that keeps quality (Unsloth avg 85.6 vs 87.7 at Q8). It cannot fit
   # 24 GB + 64 GB: Basalt puts the hottest experts on the card, more in pinned RAM, and reads the
@@ -351,8 +341,7 @@ groups:
       - "q4u-basalt"
       - "mistral5-basalt"
       - "mistral5-q3-basalt"
-      - "mistral5-lcpp"
-      - "mistral5-lcpp-ub4k"
+      - "mistral5"
       - "dsv41-basalt"
       - "dsv41-lcpp"
       - "dsv41-lcpp-ub4k"

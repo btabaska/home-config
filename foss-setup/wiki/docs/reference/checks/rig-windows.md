@@ -83,7 +83,7 @@ bash /opt/verification/bin/rig-win-q4u-e2e.sh
 
 rig Windows mode: Basalt-Ampere lanes q4u-basalt (text + image) and fn-basalt (text) via llama-swap
 
-- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-16` · **enabled:** False
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-16` · **enabled:** True
 - **expects:** `^RIGWIN_BASALT_OK `
 
 ```bash
