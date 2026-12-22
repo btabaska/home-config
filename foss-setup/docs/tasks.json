@@ -15949,5 +15949,23 @@
   "files": "configs/docker-stack/stacks/today/app.py; verification/checks.d/today.yaml (today-chef-recipe); wiki/docs/runbooks/today.md; service-enrichment.yaml; Mac ~/.hermes/scripts/{chef,today-build,today-paper,today-applenews,paper_rules}.py + profiles/{chef,rochester} + bot-evals (hermes-config snapshot)",
   "verify": "today-chef-recipe green (8/8 today checks); the 2026-12-21 site and a --no-print paper carry Creamy Chicken Alfredo Soup in full, picked from his Apple News; a classify run on 2026-12-21 marks the AP Lake America story as a repeat of the 12-20 neighborhood item; tomorrow's neighborhood picks skip all 11 Lake America articles; bot evals F1-F3.",
   "pitfalls": "News only caches what it has shown: Chef must open the Serious Eats channel (apple.news/T2Xy7RUHzQgiIub7ErzEO-g) first, and that takes a minute or two. seriouseats.com answers scripts with 402: pages load through headless Chrome (one load can hang; 120 s timeout, Chef moves on). Repeat detection is a model judgment now; same_story still catches exact links/headlines without it."
+ },
+ {
+  "id": "read-32",
+  "track": "reading",
+  "title": "today.tabaska.us: rebuild the taste engine (one shared reader profile, story memory, scorecard)",
+  "summary": "Operator request 2026-12-22: \"propose a full reimagining of the recommendation engine ... the researchers are not learning well enough from what I want\". Proposal https://claude.ai/artifact/GTEHXNCvTrtvS9CFQ9idwT: one editable reader profile every bot reads (angles + not-this + evidence + reporter search questions + strength), story memory (embeddings + a model check on borderline pairs), small-batch interest matching, one exploration slot, a nightly scorecard; six steps, each run side by side before it goes live on his yes. His decisions: all inference on rig-win (embeddings too), guidance folds into the profile, exploration slot yes, no paper story numbers for now. Step 1 (measuring) done 2026-12-22: shown table + ledger sids + paper_score.py + /admin scorecard + check today-scorecard.",
+  "host": "mini",
+  "type": "sync",
+  "mode": "ai",
+  "run": 15,
+  "required": false,
+  "depends_on": [
+   "read-31"
+  ],
+  "estimate": "6 sessions",
+  "files": "configs/docker-stack/stacks/today/app.py; verification/checks.d/today.yaml (today-scorecard); wiki/docs/runbooks/today.md; Mac ~/.hermes/scripts/{paper_score,today-paper}.py, profiles/paperboy/scripts/paperboy-nightly.py; rig-win C:/llm/models/qwen3-embed (llama-swap lane staged)",
+  "verify": "today-scorecard green; /admin shows \"How well the paper picks your stories\"; each later step shows a side-by-side on /admin before it goes live.",
+  "pitfalls": "Votes come from what he saw first, so the scorecard favors the ranking that made the page: compare rankings on the same days. A llama-swap config reload restarts running lanes: add the embed lane only when nothing is loaded. Exact-repeat counting misses same news in other words until story memory (step 2)."
  }
 ]

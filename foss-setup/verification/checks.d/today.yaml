@@ -144,3 +144,18 @@ checks:
     task_id: read-31
     runbook: wiki/docs/runbooks/today.md
     enabled: true
+
+  - id: today-scorecard
+    name: "today.tabaska.us: Paperboy's nightly scorecard reached /admin in the last 30 hours (read-32)"
+    host: mini
+    cmd: >-
+      python3 -c "import json,time,urllib.request as u;
+      s=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)).get('scorecard') or {};
+      age=(time.time()-s.get('ts',0))/3600; t=(s.get('numbers') or {}).get('total') or {};
+      ok=age<30 and bool(s.get('lines')) and 'liked' in t;
+      print(('SCORE_OK' if ok else 'SCORE_BAD')+' age=%.1fh days=%s liked=%s in_top=%s duds=%s'%(age,t.get('days'),t.get('liked'),t.get('in_top'),t.get('duds')))"
+    expect: '^SCORE_OK'
+    severity: warn
+    task_id: read-32
+    runbook: wiki/docs/runbooks/today.md
+    enabled: true

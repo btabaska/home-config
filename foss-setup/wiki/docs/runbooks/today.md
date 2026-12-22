@@ -14,7 +14,7 @@ stories from his Apple News feed join the day's news. Nothing is ever hidden by 
 
 | Time | Where | What |
 |---|---|---|
-| 03:58 | Mac, Hermes `paperboy` profile, cron "Paperboy: nightly editing" (today venv) | `profiles/paperboy/scripts/paperboy-nightly.py`: acts on `/admin`'s open suggestions (weights within ±2, guidance, renewals as they are), then one strata call learns up to 3 likes + 2 skips from 30 days of clicks/votes/blocks (likes only, from clicks + "more like this"; each phrase must appear in 2+ of the cited stories and in no blocked story; no topic names or generic words). It never notices skips and never hides.. Reports to `/admin` ("What Paperboy did on its own", `op=editor_run`). Never hides, never changes printing. |
+| 03:58 | Mac, Hermes `paperboy` profile, cron "Paperboy: nightly editing" (today venv) | `profiles/paperboy/scripts/paperboy-nightly.py`: acts on `/admin`'s open suggestions (weights within ±2, guidance, renewals as they are), then one strata call learns up to 3 likes + 2 skips from 30 days of clicks/votes/blocks (likes only, from clicks + "more like this"; each phrase must appear in 2+ of the cited stories and in no blocked story; no topic names or generic words). It never notices skips and never hides.. Reports to `/admin` ("What Paperboy did on its own", `op=editor_run`), then posts the scorecard (`paper_score.py`, `op=scorecard`, `read-32`). Never hides, never changes printing. |
 | 04:05 | Mac, `naturalist` profile | "The world around you": one rotating focus a day (`theme`: birds, trees, animals, small, sky, water, land, season; none repeats within 6 days), living things offered at random from 100 iNaturalist species minus anything named in the last 14 notes, which also go in the prompt as "do not repeat" (his feedback 2026-12-20). Daylight/snow only when notable. |
 | 04:15 | Mac, Hermes `rochester` profile, cron "Rochester: daily research" | `~/.hermes/profiles/rochester/scripts/rochester-local.py` fetches Strong Museum + Eventbrite events (35 mi of downtown), SearXNG snippets, The Little (now playing, plus each film page's "Showtimes" list for today and the next showing, since 2026-12-20), Cinemark Tinseltown (today's showtimes, headless Chrome) and Box Office Mojo's US calendar ("Opening this week", wide releases + up to 4 limited; his fallback if Tinseltown breaks). Event days/times are computed from the listing, never written by the model; search-snippet picks are labeled "check the listing" and never printed. One strata call picks events. Writes `~/newsbriefs/local/DATE.json`. Pings Healthchecks `today-rochester-research`. |
 | 04:15 (same job) | Mac, `rochester` profile | Also "Your neighborhood": 6 local news RSS feeds (WXXI, CITY, Rochester Beacon, 13WHAM, News10NBC, RochesterFirst) from the last 4 days, SearXNG news searches per area, new pages on uppermonroe.com (llms.txt diff), and public meetings for the next 14 days (UMNA's public Google Calendar with recurring meetings expanded, Brighton CivicPlus calendar RSS, Pittsford event feed). A second strata call picks up to 10 (politics, business, check-out, meeting at most 3, news); never sports or crime blotter. Items shown once are not repeated for 21 days (`~/newsbriefs/local/hood-seen.json`; meetings may repeat). Movie details: TMDB (vault `tmdb.api_key`) + Rotten Tomatoes search page, cached in `~/newsbriefs/local/movie-cache.json` (facts 60 d, score 3 d). Interpreter: `~/.hermes/venvs/today/bin/python` (needs `icalendar` + `recurring-ical-events`). His votes and blocks on Rochester items go into both prompts. |
@@ -34,6 +34,7 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 ## Checks
 
 - `today-chef-recipe` (`read-31`): after 10:00 today's edition on the site has a recipe with ingredients and steps.
+- `today-scorecard` (`read-32`): Paperboy's nightly scorecard reached `/admin` in the last 30 hours (`/api/settings` `scorecard`).
 - `today-sources-fresh` (`read-30`): Paperboy's nightly run reported within 26 h; after 10:00 today's edition's
   `sources_ran` has Apple News with 1+ stories (when `apple_news` is on) and a reporter run.
 - `today-edition-fresh`, `today-feedback-learning`, `today-rochester-section` (verification, domain file
@@ -164,6 +165,31 @@ topic's last 24 hours, and Apple News in the mix.
   `research`) is ranked on its own and appended; existing stories keep ids and scores.
 - **Paper:** a film at The Little with no showing today stays off once its details printed (his ask 2026-12-20);
   one never described prints with "not today; next showing ...". `paper_run` now carries `top` and `settings_from`.
+
+## Taste-engine rebuild (2026-12-22, `read-32`)
+
+His ask: "propose a full reimagining of the recommendation engine ... the researchers are not learning well enough from
+what I want". Proposal (one shared, editable reader profile; story memory; small-batch interest matching; scorecard;
+six steps, each side by side before it goes live on his yes): https://claude.ai/artifact/GTEHXNCvTrtvS9CFQ9idwT.
+His decisions: **all inference on rig-win** (embeddings too); long-term guidance folds into the profile as his pinned
+lines; one "Something new" exploration slot in the top 5; no story numbers on the paper for now.
+
+- **Step 1, measuring (done 2026-12-22).** Nothing he sees changed.
+  - The site records each story's first place shown (`shown` table: `top`, `hood`, `section` with rank), written by
+    `render()` (`record_shown`); `/api/feedback` returns it as `shown` (60 days).
+  - The paper's ledger rows (`ran.json`) now carry the edition's story id (`sid`); older rows are matched by headline.
+  - `~/.hermes/scripts/paper_score.py` (no model calls) grades each day: liked or opened news stories, how many were
+    in the top 5 (printed, else the build's), how many were ranked in the bottom half, the median rank share, disliked
+    stories in the top 5, printed stories that repeat a link or headline from the week before (only exact repeats
+    until story memory). Most votes come from what he saw first, so the numbers favor whatever ranking made the
+    page: they are for the trend and for comparing a new ranking on the same days (`score(days, rank=...)`).
+  - Paperboy's 03:58 run posts it (`op=scorecard`, table `scorecards`); `/admin` shows "How well the paper picks
+    your stories" under Paperboy's report; `/api/settings` has `scorecard`.
+  - First scorecard (Dec 17-21): 48 liked or opened, 10 in the top 5, median rank share 26%, 10 in the bottom half,
+    2 disliked stories in a top 5, 0 exact repeats (Lake America still ran 3 days: the step 2 case).
+- **Embeddings (staged).** Qwen3-Embedding-0.6B Q8_0 (`C:/llm/models/qwen3-embed/`, sha256 06507c7b…c3e439), CPU only
+  on llama.cpp b13083 (`-ngl 0 --embedding --pooling last`): 105 stories in 14 s, ~2 GB RAM at ctx 8192, 1024 dims.
+  The llama-swap lane waits for a quiet moment (a config reload restarts running lanes).
 
 ## Chef and same-news repeats (2026-12-21, `read-31`)
 

@@ -1,6 +1,6 @@
 # Checks — today
 
-`foss-setup/verification/checks.d/today.yaml` — 8 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/today.yaml` — 9 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `today-edition-fresh`
 
@@ -88,6 +88,17 @@ today.tabaska.us: the Chef bot's recipe of the day is on today's site, whole (re
 
 ```bash
 python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); ed=json.load(u.urlopen('https://today.tabaska.us/api/edition/%s'%d,timeout=20)) if n.hour>=10 else {}; rs=ed.get('recipes') or []; r=rs[0] if rs else {}; ok=n.hour<10 or bool(r.get('ingredients') and r.get('steps')); print(('CHEF_OK' if ok else 'CHEF_BAD')+' recipes=%d first=%r from=%s'%(len(rs),(r.get('title') or '')[:40],r.get('from','')) if n.hour>=10 else 'CHEF_OK before 10:00, not checked yet')"
+```
+
+## `today-scorecard`
+
+today.tabaska.us: Paperboy's nightly scorecard reached /admin in the last 30 hours (read-32)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-32` · **enabled:** True
+- **expects:** `^SCORE_OK`
+
+```bash
+python3 -c "import json,time,urllib.request as u; s=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)).get('scorecard') or {}; age=(time.time()-s.get('ts',0))/3600; t=(s.get('numbers') or {}).get('total') or {}; ok=age<30 and bool(s.get('lines')) and 'liked' in t; print(('SCORE_OK' if ok else 'SCORE_BAD')+' age=%.1fh days=%s liked=%s in_top=%s duds=%s'%(age,t.get('days'),t.get('liked'),t.get('in_top'),t.get('duds')))"
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

@@ -22,6 +22,9 @@ one story. Votes are examples for the morning ranking and nudge topic weights; t
 hide suggestion. Only his own lists match words; what Paperboy noticed reaches the ranking as text with its evidence.
 Blocks stay ("I still don't want stories about Jesus, Sports, Church, Mega Man... ever... but don't block without me
 giving a reason"): a block with a reason becomes a hide rule; without one it hides only that story. Nothing else hides.
+Step 8 (2026-12-22, read-32 step 1, the taste-engine rebuild): the site records what it showed (each story's first
+place in the top 5, Your neighborhood or a topic section), so a story he never saw is not read as one he did not want.
+The Mac's paper_score.py grades each day's ranking against his votes and clicks every night, and /admin shows the result.
 
 Stdlib only. One reading column in a fixed order (top 5, topics, folded "more", what I've learned),
 because he has NVLD: linear text, no grids, same shape every day. No scripts: plain HTML forms.
@@ -212,6 +215,8 @@ def db():
         created REAL, until TEXT, active INT DEFAULT 1, refused INT DEFAULT 0);
     CREATE TABLE IF NOT EXISTS clicks(date TEXT, sid INT, headline TEXT, source TEXT, topic TEXT, ts REAL);
     CREATE TABLE IF NOT EXISTS editor_runs(id INTEGER PRIMARY KEY, ts REAL, by TEXT, lines TEXT);
+    CREATE TABLE IF NOT EXISTS shown(date TEXT, sid INT, place TEXT, rank INT, ts REAL, PRIMARY KEY(date, sid, place));
+    CREATE TABLE IF NOT EXISTS scorecards(id INTEGER PRIMARY KEY, ts REAL, by TEXT, lines TEXT, numbers TEXT);
     """)
     if 'amount' not in [r[1] for r in con.execute("PRAGMA table_info(rules)")]:
         con.execute("ALTER TABLE rules ADD COLUMN amount INT DEFAULT 0")  # boost rules: points added to the score
@@ -880,6 +885,7 @@ def render(day, con, latest_note=''):
         out.append(movies_block(movies))
         out.append('</section>')
     topset = {s['id'] for s in top}
+    sections = []  # topic-section stories shown unfolded, in page order (record_shown)
     for topic in ed.get('topics', []):
         if topic in NOT_NEWS:
             continue
@@ -888,6 +894,7 @@ def render(day, con, latest_note=''):
         if not items:
             continue
         shown = items if topic == 'Satire' else [s for s in items if s.get('score', 5) >= cfg['shown_min_score']][:cfg['shown_per_topic']]
+        sections += shown
         rest = [s for s in items if s not in shown]
         out.append('<section><h2>%s <span class="n">%d</span></h2>' % (esc(topic), len(items)))
         out.extend(story(s, day) for s in shown)
@@ -895,6 +902,7 @@ def render(day, con, latest_note=''):
             out.append('<details><summary>%d more in %s</summary>%s</details>' % (
                 len(rest), esc(topic), ''.join(story(s, day, summary='none') for s in rest)))
         out.append('</section>')
+    record_shown(con, day, {'top': top, 'hood': v['hood'], 'section': sections})
     out.append(recipe_block(v.get('recipes')))
     if v['comics'] or v['calvin']:
         out.append('<section><h2>Comics <span class="n">%d</span></h2>' % (len(v['comics']) + (1 if v['calvin'] else 0)))
@@ -998,7 +1006,15 @@ def feedback_json(con, days=60):
             'clicks': rows("SELECT * FROM clicks WHERE ts > ? ORDER BY ts"),
             'rules': active_rules(con),
             'interests': interest_rows(con),
+            'shown': rows("SELECT date, sid, place, rank FROM shown WHERE ts > ? ORDER BY date, place, rank"),
             'pending': [dict(r) for r in con.execute("SELECT * FROM notes WHERE status='pending' ORDER BY id")]}
+
+
+def record_shown(con, day, places):
+    """The first place each story was shown on the page: {'top': [stories in order], 'hood': [...], 'section': [...]}."""
+    now = time.time()
+    con.executemany("INSERT OR IGNORE INTO shown(date, sid, place, rank, ts) VALUES(?,?,?,?,?)",
+                    [(day, s['id'], place, n, now) for place, xs in places.items() for n, s in enumerate(xs, 1)])
 
 
 def apply_rules(con, body):
@@ -1202,6 +1218,12 @@ def admin_act(con, f, by):
         con.execute("INSERT INTO editor_runs(ts, by, lines) VALUES(?,?,?)", (time.time(), by, json.dumps(lines)))
         con.execute("DELETE FROM editor_runs WHERE id NOT IN (SELECT id FROM editor_runs ORDER BY id DESC LIMIT 60)")
         return 'Recorded.'
+    if op == 'scorecard':  # paper_score.py, nightly: how well the ranking put his stories on top
+        lines = [str(x)[:300] for x in (f.get('lines') or [])][:12]
+        con.execute("INSERT INTO scorecards(ts, by, lines, numbers) VALUES(?,?,?,?)",
+                    (time.time(), by, json.dumps(lines), json.dumps(f.get('numbers') or {})[:20000]))
+        con.execute("DELETE FROM scorecards WHERE id NOT IN (SELECT id FROM scorecards ORDER BY id DESC LIMIT 120)")
+        return 'Recorded.'
     raise KeyError('unknown op %r' % op)
 
 
@@ -1346,6 +1368,8 @@ def settings_json(con):
             'guidance': guidance_rows(con, active_only=False), 'rules': active_rules(con),
             'suggestions': open_suggestions(con), 'interests': interest_rows(con, active_only=False),
             'editor_run': last_editor_run(con),
+            'scorecard': next((dict(r, lines=json.loads(r['lines']), numbers=json.loads(r['numbers']))
+                               for r in con.execute("SELECT * FROM scorecards ORDER BY id DESC LIMIT 1")), None),
             'changes': [dict(r) for r in con.execute("SELECT id, ts, by, what, kind, undone FROM changes ORDER BY id DESC LIMIT 30")]}
 
 
@@ -1481,6 +1505,11 @@ def render_admin(con, done='', err=''):
         out.extend('<p class="say">%s</p>' % esc(x) for x in er['lines'] or ['Nothing needed changing.'])
     else:
         out.append('<p class="say">Paperboy has not run on its own yet. It runs every night at 3:58 AM.</p>')
+    sc = con.execute("SELECT * FROM scorecards ORDER BY id DESC LIMIT 1").fetchone()
+    out.append('<h3 class="sub">How well the paper picks your stories%s</h3>' % (
+        ', %s' % esc(when_ts(sc['ts'])) if sc else ''))
+    out.extend('<p class="say">%s</p>' % esc(x) for x in (json.loads(sc['lines']) if sc else [
+        'No scorecard yet. Paperboy works it out every night at 3:58 AM.']))
 
     # 2. suggestions
     sugg = open_suggestions(con)

@@ -1,6 +1,6 @@
 # Roadmap — reading
 
-39 task(s). Status mirrors `docs/progress.json` (the source of truth).
+40 task(s). Status mirrors `docs/progress.json` (the source of truth).
 
 | Task | Title | Status | Effort |
 |---|---|---|---|
@@ -42,6 +42,7 @@
 | `read-29` | today.tabaska.us/admin: one settings store for the site, the printed paper and the Paperboy bot (long-term guidance, blocks, topic weights + boosts, suggestions, metrics, change log with undo) | ✅ done | 0.5 day |
 | `read-30` | today.tabaska.us: Paperboy tunes the paper on its own, more of / less of lists on /admin, a Reporter bot, Apple News, click learning | ✅ done | 1 day |
 | `read-31` | today.tabaska.us: a Chef bot with a recipe of the day from Serious Eats (Apple News), and same-news repeat protection | ✅ done | 1 day |
+| `read-32` | today.tabaska.us: rebuild the taste engine (one shared reader profile, story memory, scorecard) | ⬜ open | 6 sessions |
 | `retire-reading-01` | Retire Wallabag (read-it-later) on the mini — finish the 2026-10-22 live retirement | ✅ done | 1 hr |
 
 [← Roadmap overview](index.md)
