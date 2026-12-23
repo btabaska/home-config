@@ -1,6 +1,6 @@
 # Checks — today
 
-`foss-setup/verification/checks.d/today.yaml` — 9 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/today.yaml` — 10 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `today-edition-fresh`
 
@@ -59,13 +59,13 @@ python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d
 
 ## `today-admin-settings`
 
-today.tabaska.us/admin: settings + guidance the build reads are valid, and today's paper reported in (read-29)
+today.tabaska.us/admin: settings + the reader profile the build reads are valid, and today's paper reported in (read-29; profile since read-32)
 
 - **host:** `mini` · **severity:** `warn` · **guards task:** `read-29` · **enabled:** True
 - **expects:** `^ADMIN_OK `
 
 ```bash
-python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); s=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)); a=u.urlopen('https://today.tabaska.us/admin',timeout=20).read().decode(); m=json.load(u.urlopen('https://today.tabaska.us/api/metrics?days=1',timeout=30)); keys=set(s.get('defaults',{})); day=[x for x in m.get('per_day',[]) if x['date']==d]; printed=bool(day and day[0].get('paper')); ok=keys and keys<=set(s.get('settings',{})) and 'long-term guidance' in s.get('taste','') and all(h in a for h in ('id=\"guidance\"','id=\"blocked\"','id=\"paper\"','id=\"metrics\"','id=\"log\"')) and (printed or n.hour<9); print(('ADMIN_OK' if ok else 'ADMIN_BAD')+' keys=%d guidance=%d open_suggestions=%d paper_today=%s'%(len(keys),len([g for g in s.get('guidance',[]) if g.get('live')]),len(s.get('suggestions',[])),printed))"
+python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); s=json.load(u.urlopen('https://today.tabaska.us/api/settings',timeout=20)); a=u.urlopen('https://today.tabaska.us/admin',timeout=20).read().decode(); m=json.load(u.urlopen('https://today.tabaska.us/api/metrics?days=1',timeout=30)); keys=set(s.get('defaults',{})); day=[x for x in m.get('per_day',[]) if x['date']==d]; printed=bool(day and day[0].get('paper')); ok=keys and keys<=set(s.get('settings',{})) and 'reader profile' in s.get('taste','') and all(h in a for h in ('id=\"profile\"','id=\"blocked\"','id=\"paper\"','id=\"metrics\"','id=\"log\"')) and (printed or n.hour<9); print(('ADMIN_OK' if ok else 'ADMIN_BAD')+' keys=%d profile=%d open_suggestions=%d paper_today=%s'%(len(keys),len([g for g in s.get('profile',[]) if g.get('live')]),len(s.get('suggestions',[])),printed))"
 ```
 
 ## `today-sources-fresh`
@@ -88,6 +88,17 @@ today.tabaska.us: the Chef bot's recipe of the day is on today's site, whole (re
 
 ```bash
 python3 -c "import json,urllib.request as u,datetime as D; n=D.datetime.now(); d=D.date.today().isoformat(); ed=json.load(u.urlopen('https://today.tabaska.us/api/edition/%s'%d,timeout=20)) if n.hour>=10 else {}; rs=ed.get('recipes') or []; r=rs[0] if rs else {}; ok=n.hour<10 or bool(r.get('ingredients') and r.get('steps')); print(('CHEF_OK' if ok else 'CHEF_BAD')+' recipes=%d first=%r from=%s'%(len(rs),(r.get('title') or '')[:40],r.get('from','')) if n.hour>=10 else 'CHEF_OK before 10:00, not checked yet')"
+```
+
+## `today-profile-engine`
+
+today.tabaska.us: the newest edition was ranked with the reader profile and checked by story memory; Paperboy updated the profile in the last 30 hours (read-32)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-32` · **enabled:** True
+- **expects:** `^PROFILE_OK`
+
+```bash
+python3 /opt/verification/bin/today-profile-engine.py
 ```
 
 ## `today-scorecard`

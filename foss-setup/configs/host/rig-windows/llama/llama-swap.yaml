@@ -285,6 +285,30 @@ models:
     cmdStop: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/invoke-shim.ps1 unload ${PID}
     ttl: 0
 
+  # read-32 (2026-12-22): meaning fingerprints for the paper's taste engine (story_memory.py: which stories are the
+  # same news). Qwen3-Embedding-0.6B Q8_0 (sha256 06507c7b...c3e439), CPU ONLY: --device none plus a hidden card,
+  # because this llama.cpp build carries CUDA and would otherwise open a context on the 3090 Ti that the big lanes need.
+  # Its own group "embed" (not exclusive, persistent), so loading strata (fn-basalt) or q4u never unloads it and it never
+  # unloads them. MEASURED 2026-12-22 on the i7-12700K: 105 stories in 14 s, 1024 dims, ~2 GB RAM.
+  # Last-token pooling per the model card; the caller adds the instruction prefix.
+  "embed":
+    name: "Qwen3-Embedding-0.6B Q8_0 (CPU, embeddings)"
+    env:
+      - "CUDA_VISIBLE_DEVICES=-1"
+    cmd: |
+      C:/llm/llama/llama.cpp/b13083/llama-server.exe
+      --host 127.0.0.1 --port ${PORT}
+      --device none -ngl 0
+      --embedding --pooling last
+      --ctx-size 4096 --batch-size 4096 --ubatch-size 4096
+      --threads 8
+      --no-webui
+      --alias embed
+      --model C:/llm/models/qwen3-embed/Qwen3-Embedding-0.6B-Q8_0.gguf
+    ttl: 900
+    aliases:
+      - qwen3-embedding-0.6b
+
 groups:
   "big":
     swap: true
@@ -304,3 +328,10 @@ groups:
       - "fn-ud-basalt"
       - "whisperx"
       - "invokeai"
+  # read-32: the embedding lane runs beside whatever is in "big" (CPU only, ~2 GB RAM).
+  "embed":
+    swap: false
+    exclusive: false
+    persistent: true
+    members:
+      - "embed"

@@ -35,13 +35,16 @@ The site itself is the mini stack `today` (stdlib Python, `/opt/stacks/today`), 
 
 - `today-chef-recipe` (`read-31`): after 10:00 today's edition on the site has a recipe with ingredients and steps.
 - `today-scorecard` (`read-32`): Paperboy's nightly scorecard reached `/admin` in the last 30 hours (`/api/settings` `scorecard`).
+- `today-profile-engine` (`read-32`): the newest edition was ranked with the reader profile (80%+ of its news has `fit`), story memory checked it (`mem_checked`), and Paperboy updated the profile in the last 30 hours. Passes by itself when `engine` is `classic` on `/admin`.
+- `rig-win-embed-e2e` (`read-32`, rig-windows): the `embed` lane on rig-win tells two outlets' versions of one story from a different story, and leaves the card lane loaded.
 - `today-sources-fresh` (`read-30`): Paperboy's nightly run reported within 26 h; after 10:00 today's edition's
   `sources_ran` has Apple News with 1+ stories (when `apple_news` is on) and a reporter run.
 - `today-edition-fresh`, `today-feedback-learning`, `today-rochester-section` (verification, domain file
   `checks.d/today.yaml`).
 - `today-comics`: after 10:00 the edition has 3+ comics and the Calvin and Hobbes image loads through Caddy.
 - `today-admin-settings` (`read-29`): `/admin` renders its sections, `/api/settings` carries every setting plus the
-  long-term guidance text the morning ranking reads, and after 09:00 today's paper has reported back to the site.
+  reader profile text the morning ranking reads (the long-term guidance until read-32), and after 09:00 today's paper
+  has reported back to the site.
 - Healthchecks (tag `today`): `today-rochester-research`, `today-comics`, `today-edition-built`, `today-paper-printed`.
   `today-edition-built` expects its ping after **05:15** (cron `15 5 * * *` America/New_York, 4 h grace). It
   was `0 6 * * *` until 2026-12-22: the first build pings ~05:30, so on a day with no late-extras ping after
@@ -190,9 +193,60 @@ lines; one "Something new" exploration slot in the top 5; no story numbers on th
     your stories" under Paperboy's report; `/api/settings` has `scorecard`.
   - First scorecard (Dec 17-21): 48 liked or opened, 10 in the top 5, median rank share 26%, 10 in the bottom half,
     2 disliked stories in a top 5, 0 exact repeats (Lake America still ran 3 days: the step 2 case).
-- **Embeddings (staged).** Qwen3-Embedding-0.6B Q8_0 (`C:/llm/models/qwen3-embed/`, sha256 06507c7b…c3e439), CPU only
-  on llama.cpp b13083 (`-ngl 0 --embedding --pooling last`): 105 stories in 14 s, ~2 GB RAM at ctx 8192, 1024 dims.
-  The llama-swap lane waits for a quiet moment (a config reload restarts running lanes).
+- **Embeddings lane (live 2026-12-23).** llama-swap lane `embed` on rig-win: Qwen3-Embedding-0.6B Q8_0
+  (`C:/llm/models/qwen3-embed/`, sha256 06507c7b…c3e439) on llama.cpp b13083 with `--device none -ngl 0` and
+  `CUDA_VISIBLE_DEVICES=-1` (the build carries CUDA; without both it opens a context on the card). Its own group
+  `embed` (`swap: false, exclusive: false, persistent: true`), so it runs beside `strata`/fn-basalt and never unloads
+  it. 105 stories in 14 s, ~2 GB RAM, 1024 dims. Check `rig-win-embed-e2e` (same-news pair 0.93 vs different 0.60,
+  and the card lane unchanged).
+- **Step 2, story memory (live 2026-12-23).** `~/.hermes/scripts/story_memory.py`. Fingerprints are cached in
+  `~/newsbriefs/memory/vectors.sqlite` (instruction prefix on every text). Each story is paired with the 2 closest
+  stories that ran in the 7 days before (printed, or in a top 5). Pairs at 0.80 or closer go to strata, 30 a call:
+  repeat, new development, or different. 0.97 or closer is a repeat without asking (it once called a reprint "new").
+  Same-day duplicates: pairs at 0.85+ get a "same event?" call, then union-find; the lead is a publisher over a forum.
+  - Tuning (Dec 17-22): real repeats 0.85+, the Lake America re-reports 0.91-0.97, same-topic game news 0.70-0.80,
+    Lux Lounge "seek tips" vs "reopening date" 0.745 (different, correctly not asked).
+  - Back-test (Dec 17-23): it caught Lake America on Dec 20, 21 and 22, Lux Lounge on Dec 22 and the meeting
+    listings reprinted daily, and passed "Yonkers withdraws FOIL lawsuit" and "Govee fixed the flaw" as real news.
+    32 repeats found, 6 of them printed; the old check caught 21.
+  - The build calls `mark()` after the merges, so the neighborhood is checked too (Lake America printed there):
+    `repeat_of` → `mark_ran` sets `ran`, which keeps it off the top 5 and the paper. `update_of` → "Update:" on the
+    site and the paper, and "New since … ran on …" under a top story. Verdicts: `~/newsbriefs/memory/DATE.live.json`.
+- **Step 3, the reader profile (live 2026-12-23).** Site table `profile`, shown on `/admin#profile` ("Your reader
+  profile"), returned as `profile` by `/api/settings`. The first request after the deploy moved his 7 guidance lines
+  in as his own lines (`migrate_profile`, settings key `profile_migrated`; guidance rows turned off, Paperboy's
+  single-word likes ended; both stay in the database). Ops: `profile_add`, `profile_edit` (an edit makes the line
+  his), `profile_off`/`profile_on` (removing one of Paperboy's refuses it for good), `profile_put` (Paperboy's
+  nightly set: replaces its own lines; on his lines only evidence, strength, conflict and empty search questions).
+  `guide_add` now adds a profile line. `taste_text` (what the reporter, Chef and the classic ranking read) is the
+  profile plus his "more of"/"less of" lists.
+  - `~/.hermes/scripts/taste.py draft()`, run by Paperboy at 03:58 (`--draft [--dry-run]` by hand; a dry run writes
+    `~/newsbriefs/memory/profile-draft.json`): one strata call sorts 120 days of likes, opens and "less like this"
+    votes onto the lines and drafts Paperboy's own (each needs 2 real stories; a "less of" line needs 3 dislikes).
+    Strength is counted: like 2, open 1, dislike 1 against, a shown-and-skipped story 0.1 against, 45-day half-life.
+    Conflicts are counted too: each dislike goes to the closest line by meaning, and 2+ on one of his own "more of"
+    lines gets a note (the Trails case). Model-written conflicts were noise (one on every line) and were dropped.
+  - First profile (Dec 23): his 7 lines plus Paperboy's "Power held to account in US politics", two Rochester lines
+    (civic, culture and small businesses), weather alerts, culture with substance, tech platform accountability, and
+    a "less of" line for routine game and trailer hype (14 dislikes). His Apple line has strength 39 (10 dislikes).
+- **Step 4, the ranking (live 2026-12-23).** `taste.rank()`: about 30 stories a strata call. Each story gets a
+  topic, its profile line (or none), fit (strong, partial, none) and size (big, normal, minor). The two closest
+  lines by fingerprint are given as a hint. Score = 2 + 5 × fit × (0.6 + 0.4 × strength) + 3 × size. A "less of"
+  line subtracts 3 × fit instead. His own lines count at least strength 0.6.
+  - `taste.pick()`: highest first; at most 2 per profile line (`INTEREST_TOP`, also in the site's `view()`) and
+    `top_per_topic` per topic; nothing that ran. Slot 5 is "Something new": Thompson sampling (seeded by the date)
+    over lines with under 5 pieces of evidence, taking the best story with fit and score 5+. The edition stores
+    `explore`; `view()` keeps it in the last slot unless it was hidden or scored under 5. Labels appear on the site
+    ("Why it is here: Something new …" / "It fits your profile line …") and on the paper.
+  - Setting `engine` on `/admin#front`: `profile` (default) or `classic`, the old one call. The build falls back to
+    classic by itself if the profile ranking fails or leaves over a third of the stories unranked.
+  - Check `today-profile-engine`: 80%+ of the newest edition's news ranked by the profile, story memory ran, and
+    the profile was updated in the last 30 h.
+- **Step 5, researchers (live 2026-12-23).** `paper_rules.beats()`: his own "more of" list, then one search
+  question from each profile line, strongest first, taking turns by day (never a bare name: "veto override", not
+  "Trump"). The Rochester bot's neighborhood prompt gets the profile lines. Chef and the reporter's scoring read
+  `taste_text`, which is now the profile. Apple News stories go through the same ranking.
+- Step 6 (story numbers on the paper) skipped, his decision.
 
 ## Chef and same-news repeats (2026-12-21, `read-31`)
 

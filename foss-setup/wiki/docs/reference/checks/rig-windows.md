@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 19 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 20 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -99,6 +99,17 @@ rig Windows mode: WhisperX lane transcribes + diarizes a two-voice sample via ll
 
 ```bash
 bash /opt/verification/bin/rig-win-whisperx-e2e.sh
+```
+
+## `rig-win-embed-e2e`
+
+rig Windows mode: embed lane (CPU) tells the same news from different news and never takes the card
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `read-32` · **enabled:** True
+- **expects:** `^RIGWIN_EMBED_OK `
+
+```bash
+bash /opt/verification/bin/rig-win-embed-e2e.sh
 ```
 
 ## `otaku-e2e`
