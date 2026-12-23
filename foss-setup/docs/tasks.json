@@ -15896,11 +15896,10 @@
   "gate": "",
   "summary": "Operator request 2026-12-22. D: (MP600 PRO, was empty FAT32) reformatted NTFS 64K for models. Installed Basalt-Ampere v0.10.0-ampere.1 + llama.cpp b13604. Measured every model on both engines through llama-swap (speed-bench.py: load/decode/prefill/needle). Winners: q4u-basalt (q4u's uncensored weights converted to Basalt, 195-295 tok/s, 256K, vision), fn-basalt (Strata's ISTA weights on Basalt, beats Strata 119-139 vs 88-92), glimmer (llama.cpp b13604, 256K; Basalt 2x slower on this dense model), Mistral 5 Nano llama.cpp only (Basalt's mistral5 prompt kernel is sm_89+), DeepSeek V4.1 Flash dropped (13.5 tok/s, RAM-starved on 64 GB). BAKE4 (BAKE3's 20 cards): fn-basalt 18/20 0.886, glimmer 18/20 0.884, q4u-basalt 17/20 0.880 (tie). Hermes Desktop: q4u-basalt / fn-basalt / glimmer added. Found: 3 BSODs (0xBE x2, 0xC2) = memory corruption, XMP 5600 on BIOS 0803; paused for the operator's BIOS update.",
   "steps": [
-   "Mistral leg: night3.sh (pick mistral5-lcpp vs -ub4k, Hermes probe, 20 cards), grade.sh, compare.py",
-   "first manual run of rig-win-basalt-e2e, then enabled: true + redeploy",
-   "add the Mistral lane to Hermes Desktop; operator decides on cutting strata/q4u consumers over to the Basalt lanes",
-   "after the BIOS/RAM fix: re-test q4u-basalt at 512K (passed once, then the BSOD)",
-   "operator: delete the losing packs on D: (DeepSeek ~480 GB, Mistral MXFP4 + release shards, Glimmer NVFP4, Qwen4 stock, FN UD pack)"
+   "DONE: speed bench every model on both engines; BAKE4 20 cards for the four that fit; Hermes Desktop + omp wired and probed",
+   "operator: cut the bots/otaku over from strata/q4u to fn-basalt/q4u-basalt (not done: user-facing)",
+   "operator: delete the losing packs on D: (DeepSeek ~480 GB, Mistral MXFP4 + Q3 + release shards, Glimmer NVFP4/Q4_K packs, Qwen4 stock, FN UD)",
+   "re-test q4u-basalt at 512K now that RAM is stable (passed once, then the 15:25 BSOD)"
   ],
   "runbook": "wiki/docs/runbooks/basalt-lanes.md"
  },

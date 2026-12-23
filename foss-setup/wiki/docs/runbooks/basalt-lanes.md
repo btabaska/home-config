@@ -15,8 +15,8 @@ Hermes Desktop reaches all of them directly (`providers.local` / `custom_provide
 | `q4u-basalt` | Qwen4-35B-A3B **Uncensored** (q4u's own GSQ-RCO IQ3_XXS, converted) + DFlash-2 | Basalt | 195-295 | 5,000-7,000 | 262144 (512K tested ok) | yes |
 | `fn-basalt` | Qwen3.8-Flash-Next ISTA IQ3_S (Strata's weights + MTP, converted) | Basalt | 119-139 | 2,500-4,300 | 131072 | no |
 | `glimmer` | Muse Glimmer 1.5 30B Meta INT4 Q4_K + DFlash-2 | llama.cpp b13604 | 90-131 | 1,460-1,780 | 262144 | no |
-| `mistral5-lcpp` | Mistral 5 Nano (NemoChonk 95B-A7B) UD-Q4_K_XL | llama.cpp b13604 | 45-47 | ~340 | 262144 | no |
-| `dsv41-*` | DeepSeek V4.1 Flash 1214 UD-IQ1_M | see below | ~13.5 (Basalt) | slow | 131072 | no |
+| `mistral5` | Mistral 5 Nano (NemoChonk 95B-A7B) UD-Q4_K_XL, 4096 batches | llama.cpp b13604 | ~40 | 720-1,140 | 262144 | no |
+| ~~`dsv41-*`~~ | DeepSeek V4.1 Flash 1214 UD-IQ1_M — **dropped** (does not fit 24 GB + 64 GB) | — | ~13.5 (Basalt) | — | — | — |
 
 The production lanes are unchanged: `strata` (Strata engine, 88-92 tok/s) and `q4u` (llama.cpp,
 127-166 tok/s) still serve the bots, otaku and Hermes vision. Moving those consumers to the Basalt
@@ -80,8 +80,22 @@ directly (Hermes's path), vendor samplers, 1800 s per card. Results and raw tabl
 | `fn-basalt` | 18/20 | 0.886 | 82 min |
 | `glimmer` | 18/20 | 0.884 | 63 min |
 | `q4u-basalt` | 17/20 | 0.880 | 54 min |
+| `mistral5` | 16/20 | 0.836 | 216 min |
 
-(Mistral and DeepSeek legs: see the results README.)
+The top three tie inside one standard error; Mistral is ~0.05 lower and 3-4x slower. **Daily pick:
+`q4u-basalt`** (same quality, fastest, vision). DeepSeek V4.1 Flash got no quality leg (dropped).
+
+## Clients
+
+- **Hermes Desktop** (`~/.hermes/config.yaml`, default profile): `providers.local.models` carries each lane's
+  `context_length` + `supports_vision` (q4u-basalt 262144 vision, fn-basalt 131072, glimmer 262144, mistral5
+  262144); the `custom_providers` picker lists them. Hermes sends `reasoning_effort: xhigh` on every turn: every
+  lane passed `bakeoff/hermes-compat-probe.py` (xhigh + a tool call + the tool result turn).
+- **omp** (oh-my-pi, `~/.omp/agent/models.yml`, repo mirror local-ai-tooling `clients/omp-models.yml`): provider
+  `rig` = llama-swap direct; roles default/smol `rig/q4u-basalt`, slow/plan `rig/fn-basalt`. In Windows mode
+  `~/.omp/agent/mcp.json` has `disabledServers: [comfyui, fleet, pw-rig]` (CachyOS-side MCPs).
+- **Mistral's template** (`llama/mistral5-chat-template.jinja`) maps minimal/medium/xhigh onto low/high/max; the
+  GGUF's own raised on them (HTTP 400).
 
 ## Operations
 
