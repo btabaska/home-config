@@ -44,7 +44,10 @@ SENTINEL = "n8n-triage-probe"
 # LOOP produced a grounded comment + label, degrade-aware.
 ACTIVITY = "\U0001F5BC️ Photos"
 WHAT = "Face search seems stuck this afternoon; browsing albums works fine."
-POLL_TIMEOUT = int(os.environ.get("BUGTRIAGE_POLL_TIMEOUT", "150"))  # LLM cold-load headroom
+# Must outlast the workflow's worst case or the probe deletes its issue before the comment lands
+# (2026-12-23: a 185 s degrade run then 404ed posting to the deleted #390). Worst case = Gather
+# evidence 2x20 s + Call LiteLLM 2x90 s + waits + the comment POST ~= 230 s.
+POLL_TIMEOUT = int(os.environ.get("BUGTRIAGE_POLL_TIMEOUT", "260"))
 POLL_INTERVAL = int(os.environ.get("BUGTRIAGE_POLL_INTERVAL", "5"))
 
 

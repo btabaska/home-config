@@ -60,7 +60,7 @@ checks:
     task_id: bug-02
     runbook: wiki/docs/runbooks/bug-intake.md
     enabled: true
-    timeout: 240
+    timeout: 320   # > POLL_TIMEOUT 260 in bugtriage-e2e.py
 
   # fix-67 / SL27 — the notify leg of a REAL bug report (n8n POSTs http://ntfy:80/bugs
   # with Bearer $NTFY_TOKEN) had ZERO coverage: both e2e probes carry a sentinel that
