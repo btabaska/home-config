@@ -2,7 +2,7 @@
 
 **The single todo list for this project.** Generated from `foss-setup/docs/tasks.json` (task definitions) + `foss-setup/docs/progress.json` (status) by `foss-setup/scripts/docs/gen-todo.py`. The wiki is the browsable mirror + the reference source of truth: <https://wiki.tabaska.us/roadmap/>. Re-run the generator after any change.
 
-**347/452 done** · **71 open** · **19 deferred** · 15 retired.
+**348/452 done** · **70 open** · **19 deferred** · 15 retired.
 
 ---
 
@@ -63,7 +63,6 @@
 - [ ] **`fix-81`** Verify the nvidia-cdi-refresh fix survives a rig reboot _(est <1 hr)_
 - [ ] **`fix-83`** rig btrfs data-checksum corruption incrementing on single-device root NVMe (leading edge of the fix-20 RO-cascade) _(est 1-3 hrs)_ — ⛔ gate: disruptive — 4-7AM window + operator approval
 - [ ] **`fix-91`** NAS Saturday backup-window IO contention cascade (fix-55 regression) _(est 1-3 hrs)_ — ⛔ gate: disruptive — 4-7AM window + operator approval
-- [ ] **`net-17`** Tailscale node-key expiry: LAN fallbacks for home-only paths, pinned container DNS, 7-day expiry check _(est 1 hr)_
 - [ ] **`rig-win-06`** Rig dual-boot follow-ups (operator decisions) _(est varies)_
 
 ### photos

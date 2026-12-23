@@ -48,7 +48,7 @@
 | `glue-15` | Clear the pre-existing fleet git-hygiene regressions surfaced during glue-14 | ✅ done | 30-45 min |
 | `nas-31` | Immich: backup freshness + mobile pairing checks failing (fix-35 regression) | ✅ done | 30-60 min |
 | `net-16` | homepage container DNS: EAI_AGAIN on tabaska.us names (159 errors/2h) | ✅ done | 20-40 min |
-| `net-17` | Tailscale node-key expiry: LAN fallbacks for home-only paths, pinned container DNS, 7-day expiry check | ⬜ open | 1 hr |
+| `net-17` | Tailscale node-key expiry: LAN fallbacks for home-only paths, pinned container DNS, 7-day expiry check | ✅ done | 1 hr |
 | `rig-win-01` | Rig Windows 11 mode: SSH from the Mac (key-only OpenSSH, LAN+tailnet), 24/7 power, RTC as UTC | ✅ done | 30 min |
 | `rig-win-02` | Rig Windows mode: native Windows Strata (Qwen3.8-Flash-Next IQ3_S), lazy, boot task | ✅ done | 2 hrs |
 | `rig-win-03` | Rig Windows mode: WSL2 host + retro-cable transcode worker (NVENC) | ✅ done | 2 hrs |
