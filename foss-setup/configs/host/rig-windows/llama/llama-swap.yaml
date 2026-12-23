@@ -11,6 +11,9 @@
 # dolphin-venice-24b, Hermes) keep working. Paths use forward slashes: llama-swap splits cmd
 # POSIX-style, so backslashes would be eaten.
 healthCheckTimeout: 900
+# rig-win-16: list aliases in /v1/models, so callers that check the list for `strata` (Hermes's picker, the
+# rig-win-strata-e2e check) still find it after the name moved to fn-basalt.
+includeAliasesInList: true
 startPort: 10001
 
 macros:
@@ -37,22 +40,17 @@ macros:
     --no-webui
 
 models:
-  "strata":
-    name: "Qwen3.8-Flash-Next ISTA GSQ-RCO IQ3_S via native Windows Strata (128K)"
+  # rig-win-16 (2026-12-22, operator approved): the name `strata` and every alias moved to `fn-basalt` (same
+  # ISTA IQ3_S weights + MTP drafter on Basalt-Ampere: decode 119-139 vs 88-92 tok/s, prompt read up to 4,300
+  # vs 2,900). Callers keep asking for `strata` (Hermes bots, LiteLLM, the paper scripts, journaling). The Strata
+  # engine stays here as `strata-engine`: to roll back, move the aliases block below back onto this lane.
+  "strata-engine":
+    name: "Qwen3.8-Flash-Next ISTA GSQ-RCO IQ3_S on the Strata engine (rollback lane since rig-win-16)"
     proxy: http://127.0.0.1:8090
     checkEndpoint: /health
     cmd: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/strata-shim.ps1 load
     cmdStop: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/strata-shim.ps1 unload ${PID}
     ttl: 1800
-    aliases:
-      - qwen3.8-27b
-      - gemma4-31b-heretic
-      - gemma4-12b-hauhau
-      - fast-3b
-      - deckard-heretic
-      - dolphin-venice-24b
-      - cydonia-24b
-      - goetia-24b
 
   # Qwen4-35B-A3B (256-expert hybrid MoE, 3B active), tanarchy's uncensored edit of ISTA's GSQ-RCO
   # IQ3_XXS (100.2 % of BF16 task average per ISTA). Shard 2 is ISTA's BF16 n-gram table (41 GB),
@@ -219,56 +217,6 @@ models:
     aliases:
       - mistral5-lcpp
       - mistral5-lcpp-ub4k
-  # DeepSeek V4.1 Flash 1214: ~750B total, 16B active a token, plus a 196B Engram n-gram table.
-  # UD-IQ1_M is the smallest pack that keeps quality (Unsloth avg 85.6 vs 87.7 at Q8). It cannot fit
-  # 24 GB + 64 GB: Basalt puts the hottest experts on the card, more in pinned RAM, and reads the
-  # rest from the MP600 PRO; the Engram table is read by row from the SSD (--ple-io direct).
-  "dsv41-basalt":
-    name: "DeepSeek V4.1 Flash 1214 UD-IQ1_M + DSpark on Basalt-Ampere (VRAM+RAM+SSD)"
-    cmd: |
-      ${basalt} 45 ${basalt-net}
-      --model D:/llm/models/basalt/DeepSeek-V4.1-Flash-1214-UD-IQ1_M.basalt
-      --alias dsv41-basalt
-      --max-context 131072
-      --reasoning-effort high
-    cmdStop: taskkill.exe /T /F /PID ${PID}
-    ttl: 1800
-
-  "dsv41-lcpp":
-    name: "DeepSeek V4.1 Flash 1214 UD-IQ1_M + DSpark, llama.cpp b13604 (mmap from SSD)"
-    cmd: |
-      ${lcpp}
-      --alias dsv41-lcpp
-      --model D:/llm/models/deepseek41/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-00001-of-00005.gguf
-      --model-draft D:/llm/models/deepseek41/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
-      --spec-type draft-dspark
-      --fit on --fit-target 1024
-      --load-mode mmap --lazy-mode on
-      --ctx-size 131072
-      --parallel 1
-      -t 8
-      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0
-    ttl: 1800
-
-
-  # dsv41-lcpp with 4096-token batches: with the experts in RAM, llama.cpp's prompt pass streams each
-  # big batch's experts to the card over PCIe instead of running them on the CPU 512 tokens at a time.
-  "dsv41-lcpp-ub4k":
-    name: "DeepSeek V4.1 Flash 1214 UD-IQ1_M + DSpark, llama.cpp b13604 (mmap from SSD) [4096 batches]"
-    cmd: |
-      ${lcpp}
-      --alias dsv41-lcpp-ub4k
-      --model D:/llm/models/deepseek41/DeepSeek-V4.1-Flash-1214-UD-IQ1_M-00001-of-00005.gguf
-      --model-draft D:/llm/models/deepseek41/dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf
-      --spec-type draft-dspark
-      --fit on --fit-target 1024
-      --load-mode mmap --lazy-mode on
-      --ctx-size 131072
-      --parallel 1
-      -b 4096 -ub 4096
-      -t 8
-      --temp 1.0 --top-p 1.0 --top-k 0 --min-p 0
-    ttl: 1800
   # Qwen3.8-Flash-Next on Basalt: (a) the same ISTA GSQ-RCO IQ3_S GGUF + MTP drafter Strata serves,
   # converted (engine-only comparison); (b) Basalt's official UD-IQ3_XXS pack.
   "fn-basalt":
@@ -281,6 +229,16 @@ models:
       --reasoning-effort high
     cmdStop: taskkill.exe /T /F /PID ${PID}
     ttl: 1800
+    aliases:
+      - strata
+      - qwen3.8-27b
+      - gemma4-31b-heretic
+      - gemma4-12b-hauhau
+      - fast-3b
+      - deckard-heretic
+      - dolphin-venice-24b
+      - cydonia-24b
+      - goetia-24b
 
   "fn-ud-basalt":
     name: "Qwen3.8-Flash-Next UD-IQ3_XXS (official pack) + MTP on Basalt-Ampere"
@@ -332,7 +290,7 @@ groups:
     swap: true
     exclusive: true
     members:
-      - "strata"
+      - "strata-engine"
       - "q4u"
       - "glimmer"
       - "glimmer-basalt"
@@ -342,9 +300,6 @@ groups:
       - "mistral5-basalt"
       - "mistral5-q3-basalt"
       - "mistral5"
-      - "dsv41-basalt"
-      - "dsv41-lcpp"
-      - "dsv41-lcpp-ub4k"
       - "fn-basalt"
       - "fn-ud-basalt"
       - "whisperx"

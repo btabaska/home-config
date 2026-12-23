@@ -3,7 +3,8 @@
 # twin is local-ai-tooling scripts/strata-e2e.sh, run on the rig). Runs on the mini over the
 # LAN, the path every consumer uses:
 #   virtual key (LITELLM_VKEY = vault ai_stack.litellm_ops_agent_key, scope incl. strata)
-#   -> LiteLLM :4000 in WSL -> native llama-swap :9292 `strata` shim (strata-shim.ps1, POST /load)
+#   -> LiteLLM :4000 in WSL -> native llama-swap :9292 `strata` -> since rig-win-16 (2026-12-22) an alias of
+#   the `fn-basalt` lane (Basalt-Ampere, same weights); the Strata engine is the rollback lane `strata-engine`
 #   -> native Windows Strata 127.0.0.1:8090 -> a real completion comes back.
 # If the lane was NOT loaded before, it is unloaded afterwards so a daily probe does not hold
 # the card (and its NVENC headroom) away from the retro-cable worker for the 30-min ttl.
@@ -19,7 +20,8 @@ key="${LITELLM_VKEY:-}"
 curl -sf -m 10 "http://$RIG:9292/v1/models" | grep -q '"strata"' || bad "llama-swap :9292 does not list strata"
 
 was_loaded=0
-curl -sf -m 10 "http://$RIG:9292/running" | grep -q '"model":"strata"' && was_loaded=1
+LANE="${STRATA_LANE:-fn-basalt}"   # the llama-swap lane that answers to `strata`
+curl -sf -m 10 "http://$RIG:9292/running" | grep -q "\"model\":\"$LANE\"" && was_loaded=1
 
 t0=$(date +%s)
 resp=$(curl -s -m 840 "http://$RIG:4000/v1/chat/completions" \
@@ -28,7 +30,7 @@ resp=$(curl -s -m 840 "http://$RIG:4000/v1/chat/completions" \
 dt=$(( $(date +%s) - t0 ))
 
 if [ "$was_loaded" = 0 ]; then
-  curl -s -m 360 -X POST "http://$RIG:9292/api/models/unload/strata" >/dev/null || true
+  curl -s -m 360 -X POST "http://$RIG:9292/api/models/unload/$LANE" >/dev/null || true
 fi
 
 echo "$resp" | grep -q 'STRATA_PROBE_OK' \

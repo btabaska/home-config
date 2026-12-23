@@ -18,9 +18,12 @@ Hermes Desktop reaches all of them directly (`providers.local` / `custom_provide
 | `mistral5` | Mistral 5 Nano (NemoChonk 95B-A7B) UD-Q4_K_XL, 4096 batches | llama.cpp b13604 | ~40 | 720-1,140 | 262144 | no |
 | ~~`dsv41-*`~~ | DeepSeek V4.1 Flash 1214 UD-IQ1_M — **dropped** (does not fit 24 GB + 64 GB) | — | ~13.5 (Basalt) | — | — | — |
 
-The production lanes are unchanged: `strata` (Strata engine, 88-92 tok/s) and `q4u` (llama.cpp,
-127-166 tok/s) still serve the bots, otaku and Hermes vision. Moving those consumers to the Basalt
-lanes is a separate, operator-approved cutover.
+**Cutover (2026-12-22 21:40, operator approved):** the name `strata` and all its aliases (dolphin-venice-24b,
+qwen3.8-27b, …) now resolve to `fn-basalt`, so the Hermes bots, LiteLLM, the paper scripts and journaling run
+on Basalt without a client change. The Strata engine is the rollback lane `strata-engine` (move the aliases
+block back to roll back). `includeAliasesInList: true` keeps `strata` in `/v1/models` for Hermes's picker and
+the `rig-win-strata-e2e` check (which now treats `fn-basalt` as the lane it loads and unloads). `q4u` is
+unchanged (otaku retired; Hermes vision still uses it).
 
 ## What lost, and why (do not retry without a new Basalt release)
 
