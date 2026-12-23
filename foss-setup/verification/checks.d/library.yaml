@@ -1,0 +1,46 @@
+# Homelab library (lai-32, 2026-12-23): library.tabaska.us on the mini — the MCP endpoint Hermes
+# Desktop and omp use for Chapo Trap House transcripts/clips, saved references, Kiwix, the homelab
+# wiki, offline maps and SearXNG, plus the LAN player/clip pages and the nightly "Tabaska Library" ZIM.
+#
+# containers-manifest-mini / containers-health-mini already prove the container is up; these probe
+# the consumer end through the same MCP calls the clients make (see verification/bin/library-e2e.py
+# for the failure modes each one catches). Mode-independent: nothing here touches the rig, so no
+# rig_mode gate. Token: LIBRARY_MCP_TOKEN in /etc/verification/env (vault library.mcp_token).
+checks:
+  - id: library-chapo-e2e
+    tier: fast
+    name: "library MCP: Chapo search -> player page -> mp3 range -> clip, + save/search/delete round trip (lai-32)"
+    host: mini
+    cmd: python3 /opt/verification/bin/library-e2e.py chapo
+    expect: '^LIBRARY_OK chapo '
+    severity: warn
+    task_id: lai-32
+    runbook: wiki/docs/runbooks/library.md
+    enabled: true
+    timeout: 180
+
+  - id: library-sources-e2e
+    tier: fast
+    name: "library MCP reaches Kiwix (Wikipedia read), homelab wiki, photon geocoder, SearXNG (lai-32)"
+    host: mini
+    cmd: python3 /opt/verification/bin/library-e2e.py sources
+    expect: '^LIBRARY_OK sources '
+    severity: warn
+    task_id: lai-32
+    runbook: wiki/docs/runbooks/library.md
+    enabled: true
+    timeout: 180
+
+  # Daily: the ZIM only changes at 04:40 and Kiwix only picks it up at the NAS 05:15 refresh. A build
+  # that Kiwix still isn't serving a day later means ship-zim.sh or the refresh broke.
+  - id: library-zim-served
+    tier: daily
+    name: "Tabaska Library ZIM: current build served by Kiwix, covers every episode, searchable (lai-32)"
+    host: mini
+    cmd: python3 /opt/verification/bin/library-e2e.py zim
+    expect: '^LIBRARY_OK zim '
+    severity: warn
+    task_id: lai-32
+    runbook: wiki/docs/runbooks/library.md
+    enabled: true
+    timeout: 150

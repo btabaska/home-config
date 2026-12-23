@@ -1,6 +1,6 @@
 # Services
 
-55 compose stacks, generated from the repo (`configs/docker-stack/stacks/`, `configs/nas/`, `configs/gaming/`) by `scripts/docs/gen-wiki-services.py`. If a page here disagrees with a compose file, regenerate — the compose file wins.
+56 compose stacks, generated from the repo (`configs/docker-stack/stacks/`, `configs/nas/`, `configs/gaming/`) by `scripts/docs/gen-wiki-services.py`. If a page here disagrees with a compose file, regenerate — the compose file wins.
 
 ## AI & Cameras
 
@@ -15,6 +15,7 @@
 | [amp](amp.md) *(retired)* | rig | — |
 | [bedrock-connect](bedrock-connect.md) *(retired)* | mini | — |
 | [kiwix](kiwix.md) | nas | https://kiwix.tabaska.us |
+| [library](library.md) | mini | https://library.tabaska.us |
 | [maps](maps.md) | mini | https://maps.tabaska.us |
 | [open-terminal](open-terminal.md) | mini | — |
 | [palworld](palworld.md) *(retired)* | rig | — |

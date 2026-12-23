@@ -391,6 +391,13 @@ services:
     url: null
     on_demand: false
     notes: Caddy vhost removed 2026-12-18 (dashboard cleanup) — LAN-only at http://192.168.10.12:8000/docs. MCP→OpenAPI tool bridge; docs at /docs (root 404s by design). Rig runs 24/7.
+  - name: library
+    category: AI & Gaming
+    host: mini
+    port: 8080
+    url: https://library.tabaska.us
+    on_demand: false
+    notes: Homelab library MCP for Hermes Desktop + omp (lai-32) — Chapo Trap House 2026 transcripts/player/clips, saved references, Kiwix, homelab wiki, offline maps, SearXNG. Edge-only (no host port); /mcp needs the vault library.mcp_token bearer, the pages are LAN/tailnet only.
   - name: searxng
     category: AI & Gaming
     host: mini

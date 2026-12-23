@@ -273,6 +273,17 @@ today.{$DOMAIN} {
 	reverse_proxy today:8080
 }
 
+# library.tabaska.us — homelab library (stacks/library, lai-32, 2026-12-23): /mcp for Hermes
+# Desktop + omp (bearer token, vault library.mcp_token) and open LAN pages for the Chapo Trap House
+# archive (player, mp3s, clips) + saved references. The audio is the Patreon feed, so the vhost
+# refuses anything that is not LAN or tailnet even though nothing is port-forwarded.
+library.{$DOMAIN} {
+	import local_tls
+	@outside not remote_ip private_ranges 100.64.0.0/10
+	abort @outside
+	reverse_proxy library:8080
+}
+
 # Alfred — personal-assistant PWA in front of Hermes (repo ~/GitHub/alfred). Runs on
 # the MacBook beside Hermes (launchd us.tabaska.alfred), reached over Tailscale; the
 # Hermes key never leaves the Mac. Its own login (argon2id, vault alfred.app_password)

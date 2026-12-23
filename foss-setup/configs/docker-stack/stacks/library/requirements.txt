@@ -1,0 +1,6 @@
+mcp==2.4.1
+uvicorn==0.58.0
+httpx==0.29.0
+starlette==1.11.2
+markdown==3.11.4
+libzim==4.1.0

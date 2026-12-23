@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly Tabaska Library ZIM build, before the NAS 05:15 kiwix refresh (lai-32)
+
+[Timer]
+OnCalendar=*-*-* 04:40:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

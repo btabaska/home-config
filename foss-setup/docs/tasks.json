@@ -14564,6 +14564,30 @@
   ]
  },
  {
+  "id": "lai-32",
+  "title": "Homelab library MCP: Chapo transcripts/clips, saved references, Kiwix/wiki/maps/SearXNG for Hermes Desktop + omp",
+  "host": "mini",
+  "type": "deploy",
+  "depends_on": [
+   "lai-01",
+   "lai-12",
+   "lai-17"
+  ],
+  "estimate": "4-5 hrs",
+  "required": false,
+  "track": "local-ai-buildout",
+  "run": 15,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-23: make the local stack (wiki, Kiwix, maps, SearXNG, n8n) usable as a source by Hermes Desktop and omp, with store-and-recall, and put the Chapo Trap House transcripts in it with links to the audio so a transcript or clip can be asked for. Built library.tabaska.us (stacks/library, mcp 2.4.1 MCPServer, stateless streamable HTTP, bearer vault library.mcp_token) with 16 tools; pages /chapo/<slug>?t=N, /audio, /clip.mp3, /notes; Tabaska Library ZIM nightly (library-zim timer 04:40 -> NAS -> 05:15 kiwix refresh). Hermes: mcp_servers.library + web.search_backend searxng. omp: mcp.json library. n8n needs its instance-level MCP enabled by the operator (owner login not in the vault).",
+  "steps": [
+   "MCP server on the mini over Chapo transcripts, saved references, Kiwix, wiki, maps, SearXNG",
+   "LAN-only player/audio/clip pages behind Caddy; nightly Tabaska Library ZIM shipped to Kiwix",
+   "Wire Hermes Desktop (MCP + native SearXNG search + skills) and omp; e2e with real model calls",
+   "Consumer checks, coverage manifest, Homepage tile, runbook, catalog"
+  ]
+ },
+ {
   "id": "fix-82",
   "title": "B2 restic object-lock immutability decayed — restore true immutability (fix-22 regression)",
   "host": "mini",

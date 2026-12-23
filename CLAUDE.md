@@ -111,6 +111,11 @@ owns the card via a `strata` load/unload shim in the big group (strata ⇄ q38/c
 lanes** — llama-server logs a failed CLIP-buffer cudaMalloc, reports "model loaded" + 200, then SEGFAULTS on
 the first image; size vision ctx with `bakeoff/vision-probe.sh` (scores a real image), never a load probe.
 
+**+ homelab library (2026-12-23, `lai-32`)**: library.tabaska.us on the MINI (mode-independent) = the MCP Hermes Desktop
++ omp use for Chapo Trap House 2026 transcripts/player/clips, saved references (store+recall), Kiwix, wiki, maps, SearXNG;
+nightly "Tabaska Library" ZIM into Kiwix. Hermes web_search = SearXNG. n8n MCP still needs the operator to enable it.
+Runbook `wiki/docs/runbooks/library.md`, checks `library.yaml`.
+
 Prior fleet-sweep follow-ups still stand (mini kernel reboot 4-7AM, rig
 Windows `RealTimeIsUniversal`, off-mini dead-man/`alert-drill` ntfy subscribe, optional Bazarr subtitle
 key).

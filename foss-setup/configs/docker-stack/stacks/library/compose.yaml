@@ -1,0 +1,38 @@
+# library.tabaska.us — homelab library for Hermes Desktop + omp (lai-32, 2026-12-23).
+# One MCP endpoint (/mcp, bearer token) over: Chapo Trap House 2026 transcripts (search/read/clip),
+# saved references (library_save/search/read/delete), Kiwix (NAS), the homelab wiki, offline
+# maps geocoder (photon) and SearXNG. Plus LAN-only web pages: /chapo/<slug>?t=N player,
+# /audio/* mp3s, /clip.mp3 cuts, /notes/<id>. On the mini so it works in either rig OS mode.
+# Transcripts + index.sqlite are rsynced from the Mac by ~/.hermes/scripts/chapo-corpus/nightly.sh.
+# Nightly ZIM ("Tabaska Library" in Kiwix): host timer library-zim (configs/host/mini/library-zim/).
+# Runbook: wiki/docs/runbooks/library.md.
+services:
+  library:
+    build: .
+    image: library:local
+    container_name: library
+    restart: unless-stopped
+    env_file: .env # LIBRARY_MCP_TOKEN (vault library.mcp_token)
+    environment:
+      - PUBLIC_BASE=https://library.tabaska.us
+      - KIWIX_URL=http://192.168.10.4:8092
+      - SEARXNG_URL=http://searxng:8080
+      - PHOTON_URL=http://photon:2322
+      - WIKI_URL=https://wiki.tabaska.us
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ./app:/app:ro
+      - ./data:/data # library.sqlite (saved references: back this up), clips/ cache, zim/ build output
+      - /srv/podcast-archive:/archive:ro
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5).status == 200 else 1)"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    networks:
+      - edge
+
+networks:
+  edge:
+    external: true

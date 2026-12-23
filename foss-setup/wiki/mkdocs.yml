@@ -66,6 +66,7 @@ nav:
           - amp: services/amp.md
           - bedrock-connect: services/bedrock-connect.md
           - kiwix: services/kiwix.md
+          - library: services/library.md
           - maps: services/maps.md
           - open-terminal: services/open-terminal.md
           - palworld: services/palworld.md
@@ -184,6 +185,7 @@ nav:
       - Retro Cable (tv.home LAN vhost / own-repo deploy / checks): runbooks/retro-cable.md
       - today.tabaska.us (daily front page / feedback rules / printed paper / Rochester bot): runbooks/today.md
       - Kiwix (offline ZIM library / no hot-add / sequential queue): runbooks/kiwix.md
+      - Homelab library (Hermes/omp MCP / Chapo transcripts + clips / saved references / Tabaska Library ZIM): runbooks/library.md
       - openzim-mcp (ZIM tools for AI / mcpo bridge / RO zim mount): runbooks/openzim-mcp.md
       - GameFAQs corpus (PRIVATE ZIM / IA source / LAN-only / no-redistribute): runbooks/gamefaqs-zim.md
       - StrategyWiki ZIM (mwoffliner / Cloudflare-blocked / openZIM request): runbooks/strategywiki-zim.md
@@ -299,6 +301,7 @@ nav:
       - ipod-abs-sync: reference/checks/ipod-abs-sync.md
       - journaling: reference/checks/journaling.md
       - lan-exposure: reference/checks/lan-exposure.md
+      - library: reference/checks/library.md
       - local-ai: reference/checks/local-ai.md
       - media: reference/checks/media.md
       - media-aux: reference/checks/media-aux.md

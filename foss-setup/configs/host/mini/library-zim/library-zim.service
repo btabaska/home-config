@@ -1,0 +1,13 @@
+[Unit]
+Description=Build the Tabaska Library ZIM and ship it to the NAS kiwix share (lai-32)
+Documentation=file:///opt/stacks/library/ship-zim.sh
+After=network-online.target docker.service
+Wants=network-online.target
+OnFailure=ntfy-notify@%n.service
+
+[Service]
+Type=oneshot
+User=btabaska
+ExecStart=/opt/stacks/library/ship-zim.sh
+Nice=10
+IOSchedulingClass=idle

@@ -299,6 +299,11 @@
         href: https://kiwix.tabaska.us
         description: Offline ZIM knowledge library
         siteMonitor: http://192.168.10.4:8092
+    - Library:
+        icon: mdi-bookshelf
+        href: https://library.tabaska.us
+        description: Chapo transcripts, player + clips, saved references (Hermes/omp MCP)
+        siteMonitor: http://library:8080/healthz
     - Maps:
         icon: mdi-map
         href: https://maps.tabaska.us
