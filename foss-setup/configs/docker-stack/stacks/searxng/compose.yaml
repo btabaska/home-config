@@ -28,6 +28,11 @@ services:
     image: searxng/searxng:2026.8.4-c63835bd2
     container_name: searxng
     restart: unless-stopped
+    # AdGuard on the mini (192.168.10.2) TIMES OUT from containers (net-16), and an inherited
+    # tailnet MagicDNS upstream died with the 2026-12-23 node-key expiry: pin the NAS AdGuard + fallback.
+    dns:
+      - 192.168.10.4
+      - 9.9.9.9
     ports:
       # LAN API consumers hit the host port directly (Open WebUI on the rig,
       # the searxng-json-probe check); browsers use https://searxng.tabaska.us.

@@ -12126,6 +12126,29 @@
   "verify": "homepage-widget-errors green (0 EAI_AGAIN in 2h) and widgets render."
  },
  {
+  "type": "fix",
+  "depends_on": [],
+  "required": false,
+  "run": 7,
+  "mode": "ai",
+  "gate": "",
+  "source": "2026-12-23 AI-stack stability loop",
+  "findings": [],
+  "id": "net-17",
+  "track": "ops",
+  "host": "mini",
+  "estimate": "1 hr",
+  "title": "Tailscale node-key expiry: LAN fallbacks for home-only paths, pinned container DNS, 7-day expiry check",
+  "summary": "2026-12-23 13:37 the macmini tailnet node key expired (NAS 17:49, MacBook 19:05, seedbox 19:49 the same day). Broke: Mac ssh aliases mini/nas/forgejo (edition push, Forgejo publish, Hermes snapshot), mini ssh nas (~30 checks, ship-zim), and every mini container that had inherited MagicDNS 100.100.100.100 as its upstream (SearXNG 0 results, ntfy push upstream). Mitigated: Mac + mini ssh aliases on LAN IPs (chezmoi source updated), omp/opencode memos MCP on the LAN URL, dns: [192.168.10.4, 9.9.9.9] pinned on searxng/ntfy/library (net-16 pattern). Operator must disable key expiry per machine in the Tailscale admin console; the remaining containers recover on their own once MagicDNS answers. New check tailnet-key-expiry (crit, daily) fails 7 days ahead.",
+  "steps": [
+   "LAN IPs for Mac/mini ssh aliases + memos MCP URLs",
+   "Pin dns on the AI-stack containers",
+   "tailnet-key-expiry check",
+   "Operator: disable key expiry in the admin console; optional fleet-wide docker daemon dns in a 4-7AM window"
+  ],
+  "verify": "tailnet-key-expiry passes; library-sources-e2e (SearXNG through the MCP) passes"
+ },
+ {
   "type": "sync",
   "depends_on": [],
   "required": false,

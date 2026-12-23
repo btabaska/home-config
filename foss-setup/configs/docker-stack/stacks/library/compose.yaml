@@ -12,6 +12,11 @@ services:
     image: library:local
     container_name: library
     restart: unless-stopped
+    # AdGuard on the mini (192.168.10.2) TIMES OUT from containers (net-16), and an inherited
+    # tailnet MagicDNS upstream died with the 2026-12-23 node-key expiry: pin the NAS AdGuard + fallback.
+    dns:
+      - 192.168.10.4
+      - 9.9.9.9
     env_file: .env # LIBRARY_MCP_TOKEN (vault library.mcp_token)
     environment:
       - PUBLIC_BASE=https://library.tabaska.us

@@ -1,6 +1,6 @@
 # Verification checks
 
-Every acceptance/regression check the fleet runs — **445 checks across 44 domains**, generated from `verification/checks.d/` by `scripts/docs/gen-checks-pages.py`. These probe OUTCOMES (does the user-visible result work), not just liveness. See the [Verification runbook](../../runbooks/verification.md) and [Acceptance-testing framework](../../runbooks/acceptance-testing.md).
+Every acceptance/regression check the fleet runs — **446 checks across 44 domains**, generated from `verification/checks.d/` by `scripts/docs/gen-checks-pages.py`. These probe OUTCOMES (does the user-visible result work), not just liveness. See the [Verification runbook](../../runbooks/verification.md) and [Acceptance-testing framework](../../runbooks/acceptance-testing.md).
 
 | Domain | Checks | crit | warn |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Every acceptance/regression check the fleet runs — **445 checks across 44 doma
 | [nas-host](nas-host.md) | 8 | 1 | 7 |
 | [nas-io-storm](nas-io-storm.md) | 2 | 0 | 2 |
 | [nas-services](nas-services.md) | 25 | 3 | 22 |
-| [network](network.md) | 1 | 0 | 1 |
+| [network](network.md) | 2 | 1 | 1 |
 | [power-journal](power-journal.md) | 3 | 0 | 3 |
 | [reading](reading.md) | 34 | 0 | 34 |
 | [retro-emulation](retro-emulation.md) | 1 | 0 | 1 |
@@ -49,4 +49,4 @@ Every acceptance/regression check the fleet runs — **445 checks across 44 doma
 | [verification-env-integrity](verification-env-integrity.md) | 2 | 2 | 0 |
 | [verification-self](verification-self.md) | 7 | 0 | 7 |
 
-_Total: 445 checks._
+_Total: 446 checks._

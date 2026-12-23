@@ -13,6 +13,11 @@ services:
       - serve
     init: true
     restart: unless-stopped
+    # AdGuard on the mini (192.168.10.2) TIMES OUT from containers (net-16), and an inherited
+    # tailnet MagicDNS upstream died with the 2026-12-23 node-key expiry: pin the NAS AdGuard + fallback.
+    dns:
+      - 192.168.10.4
+      - 9.9.9.9
     environment:
       - TZ=${TZ:-America/New_York}
       - NTFY_BASE_URL=${NTFY_BASE_URL}

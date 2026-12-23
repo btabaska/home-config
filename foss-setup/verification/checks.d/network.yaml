@@ -34,3 +34,18 @@ checks:
     task_id: net-05
     runbook: wiki/docs/runbooks/verification.md
     enabled: true
+
+  # net-17 (2026-12-23): Tailscale node keys on macmini, the NAS, the MacBook and seedbox all expired
+  # the same day with no warning; the mini lost tailnet ssh and every container that inherited
+  # MagicDNS lost external DNS. Fails a week ahead so someone can disable key expiry in the admin console.
+  - id: tailnet-key-expiry
+    tier: daily
+    name: "No fleet Tailscale node key expired or expiring within 7 days (macmini, nas, rig-win, MacBook, seedbox)"
+    host: mini
+    cmd: python3 /opt/verification/bin/tailnet-key-expiry.py
+    expect: '^KEYS_OK '
+    severity: crit
+    task_id: net-17
+    runbook: wiki/docs/runbooks/verification.md
+    enabled: true
+    timeout: 30
