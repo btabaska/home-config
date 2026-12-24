@@ -117,12 +117,26 @@ the top of this section, so it is his call and not an agent's (first case:
   against the file counts, then take a part `key` from an episode and do a
   `Range: bytes=0-1048575` GET expecting `206`, with Plex's `size` equal to the
   on-disk size.
-- Plex Sonarr (8989) does not need the series at all for this. Adding it over the
-  API while the box was busy with a 16 GB copy lined up with `database is locked`
-  errors in `sonarr.txt`: one POST hung with no reply, its retry reported
-  *already added*, and the app process then exited at 21:49 without the
-  container restarting. It was still down 20 minutes later. Add series through the
-  UI, or add them after the files are in place so a rescan just adopts them.
+- Plex Sonarr (8989) does not need the series at all for this, and adding one
+  over its API is how you end up debugging Sonarr instead of shipping media. One
+  POST hung with no reply, its retry reported *already added*, and the app
+  process died shortly after. Two things that turned out to be separate:
+  `database is locked` (`code = Busy (5)`) on this box is chronic, 36 hits in one
+  day's log and 160 in a single rotated file, first occurrence 18:35 that same
+  day, hours before the series add, so it is the spindle IO contention and not
+  the API call. And the app recovers by itself: the log shows hard deaths (no
+  shutdown line) with fresh `Starting Sonarr` at 21:46:30 and 22:13:57, then a
+  clean `Application is shutting down...` at 22:26:14 followed by
+  `Now listening` at 22:26:55. It answered 200 again within half an hour with no
+  operator action, so read the tail of `sonarr.txt` before asking to restart the
+  container.
+- The series row that add left behind is worth knowing: `monitored=false` at the
+  series level while every season row says `monitored=true`, quality profile
+  `Any`, and zero episode files even though 102 mp4 sit in its path. Sonarr
+  ignores it for RSS (no grabs, empty queue) and does not manage those files. If
+  the entry ever gets monitored, it will hunt 200 episodes of its own. Either
+  delete the row and let Plex own the copy, or scan the folder and import the
+  files before touching the monitor switch.
 - 30 Rock landed as seasons 1-5, 102 files, 16.5 GB, and Plex shows
   21/15/22/22/22. Season 5 file `E20` is the 42-minute `100` special (both parts
   in one file), so there is no separate `S5E21`, and seasons 6-7 never went
