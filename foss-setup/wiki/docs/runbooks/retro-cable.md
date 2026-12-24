@@ -112,6 +112,21 @@ the top of this section, so it is his call and not an agent's (first case:
   `.plexignore` of `*` in that folder so Plex never indexes partial files, verify
   every staged size against the source, then `mv` into place. Same volume, so the
   move is a rename rather than a second 16 GB write.
+- Leave every new season dir at `755`. Do not tighten it to `770`. Plex runs on
+  this box as user `PlexMediaServer` (groups `PlexMediaServer`, `synopkgs`,
+  `videodriver`), which is **not** in `users`, and it reaches `/volume3/tv`
+  through the ACL that the folders created earlier carry (they show `+` in
+  `ls -ld`). A dir created fresh by a lift script inherits no ACL, so `770`
+  locks Plex out of it entirely. The failure is invisible: the folder scan still
+  inserts `directories` rows for the seasons, but creates zero `media_parts`, and
+  the next section refresh then purges the whole show. Caught on
+  2026-12-24 (Pokémon S01-S03): 4.5 hours of `leafCount` 0, `directories` rows
+  present, `media_parts` count 0 for the path, and the already-imported 1080p
+  episode dropped out too. `chmod 755` on the three season dirs plus a folder
+  refresh produced all 156 `media_parts` inside 60 seconds.
+- Test readability as Plex before blaming the scanner:
+  `su -s /bin/bash PlexMediaServer -c "ls '<season dir>' | wc -l"`. If that
+  prints nothing where `ls` as root prints files, it is the mode, not Plex.
 - Verify through Plex, not by eye: refresh the TV section
   (`POST /library/sections/<tv key>/refresh`), compare per-season `leafCount`
   against the file counts, then take a part `key` from an episode and do a
