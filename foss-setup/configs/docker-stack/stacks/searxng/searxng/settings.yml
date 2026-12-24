@@ -32,3 +32,11 @@ search:
   formats:
     - html
     - json
+
+# 2026-12-23: every default general engine went blocked for this IP at once (duckduckgo + startpage
+# CAPTCHA, brave + google "too many requests", qwant access denied, mojeek timeout); bing still
+# answered. Keep bing on as a standing extra so one upstream's block never empties the results the
+# AI stack (Hermes web_search, library MCP, the Rochester/Reporter bots, OWUI) depends on.
+engines:
+  - name: bing
+    disabled: false
