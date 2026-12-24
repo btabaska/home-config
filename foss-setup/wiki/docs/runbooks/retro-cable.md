@@ -89,6 +89,45 @@ Shows that Retro Cable needs but Plex doesn't have are downloaded by two
   `radarr.servarr.com` returns 521, because the update check throws and aborts
   `CheckHealth`. Restarting the container recomputes it.
 
+## Lifting a Retro Cable title into Plex
+
+Only on Brandon's ask: putting a Retro Cable show into Plex reverses the rule at
+the top of this section, so it is his call and not an agent's (first case:
+30 Rock, 2026-12-23).
+
+- The usable files are the rig worker's output at
+  `/volume1/LiveTV/tv/<slug>/sNN/<slug>-sNNeNN.mp4` (480p HEVC, ~160 MB for a
+  22-minute episode, one `.json` sidecar each). `sources/` is empty afterwards,
+  because the worker deletes originals, so never copy from there.
+- The `<slug>` numbering already matches TheTVDB, since the twins fetched it from
+  TVDB. For episode titles read a copy of the twin's DB
+  (`/volume3/fast/docker/sonarr-livetv/config/sonarr.db` **and** its `-wal`, or
+  the rows look stale) and query `Episodes`.
+- Target layout: `/volume3/tv/<Title> (YYYY)/Season NN/<Title> - SNNEN - <TVDB
+  title>.mp4`. Sonarr's title token strips apostrophes and accents and turns `:`
+  into ` -`, so match that. Plex's scanner and Jellyfin both take the name as is,
+  and the folder matches the Plex Sonarr series path, so a later folder rescan
+  adopts the files instead of re-grabbing them.
+- Stage inside the Plex root (`/volume3/tv/.livetv-staging/`) with a
+  `.plexignore` of `*` in that folder so Plex never indexes partial files, verify
+  every staged size against the source, then `mv` into place. Same volume, so the
+  move is a rename rather than a second 16 GB write.
+- Verify through Plex, not by eye: refresh the TV section
+  (`POST /library/sections/<tv key>/refresh`), compare per-season `leafCount`
+  against the file counts, then take a part `key` from an episode and do a
+  `Range: bytes=0-1048575` GET expecting `206`, with Plex's `size` equal to the
+  on-disk size.
+- Plex Sonarr (8989) does not need the series at all for this. Adding it over the
+  API while the box was busy with a 16 GB copy lined up with `database is locked`
+  errors in `sonarr.txt`: one POST hung with no reply, its retry reported
+  *already added*, and the app process then exited at 21:49 without the
+  container restarting. It was still down 20 minutes later. Add series through the
+  UI, or add them after the files are in place so a rescan just adopts them.
+- 30 Rock landed as seasons 1-5, 102 files, 16.5 GB, and Plex shows
+  21/15/22/22/22. Season 5 file `E20` is the 42-minute `100` special (both parts
+  in one file), so there is no separate `S5E21`, and seasons 6-7 never went
+  through Retro Cable at all.
+
 ## Checks
 
 Both run from the mini through the real consumer path (AdGuard → Caddy TLS →
