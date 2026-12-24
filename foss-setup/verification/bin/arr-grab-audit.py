@@ -30,6 +30,8 @@ Prints one line; expect-regex friendly:
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -48,7 +50,15 @@ ARRS = {
 
 def api(base, ver, key, path):
     req = urllib.request.Request(f"{base}/api/{ver}{path}", headers={"X-Api-Key": key})
-    return json.load(urllib.request.urlopen(req, timeout=20))
+    # Retry 5xx: lidarr/sonarr intermittently 500 on SQLite "database is
+    # locked" (2026-12-23/24) — a transient lock must not crash the audit.
+    for attempt in range(3):
+        try:
+            return json.load(urllib.request.urlopen(req, timeout=20))
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == 2:
+                raise
+            time.sleep(3 * (attempt + 1))
 
 
 def age_hours(iso):
