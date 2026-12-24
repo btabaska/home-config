@@ -127,6 +127,9 @@ checks:
       "sudo -S -p '' /usr/local/bin/docker logs soularr --since 2h 2>&1" 2>/dev/null
       | grep -c 'Fatal error'); echo "fatal_errors=$n"
     expect: '^fatal_errors=0$'
+    # NAS dockerd stalls >60s on `docker logs` under /volume1 IO load
+    # (2026-12-23/24: 5+ TIMEOUTs while soularr was healthy, 0 fatals).
+    timeout: 150
     severity: warn
     task_id: verify-06
     runbook: wiki/docs/runbooks/verification.md
