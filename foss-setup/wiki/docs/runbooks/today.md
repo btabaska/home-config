@@ -248,6 +248,38 @@ lines; one "Something new" exploration slot in the top 5; no story numbers on th
   `taste_text`, which is now the profile. Apple News stories go through the same ranking.
 - Step 6 (story numbers on the paper) skipped, his decision.
 
+### 2026-12-24 fixes (his bug report: a half-page "hallucination" under the #1 story; "I don't see any changes")
+- **The #1 story's long text was not made up.** It was the brief's closing run notes ("62 items from 10 sources (0
+  failed)... Filtered out: ..."). `today-build.py parse()` had no stop for them, so they joined the summary of the
+  brief's last story, every day since at least 12-17. On 12-24 that story was a ResetEra inflation thread, and the
+  notes named Zelda and Final Fantasy, so the site's word match on his "more of" list gave it +4 and made it #1. Now
+  a `---` line, `N items from N sources` (bold or not) or `Filtered out:` ends the stories. The check
+  `today-profile-engine` fails if those notes are in any story again.
+- **His own more/less lists never reached the profile ranking.** `taste.rank()` loaded them and never put them in
+  the prompt; they only word-matched on the site (+2 each), which flooded the top 5 with any story that said
+  "Nintendo" or "Apple". Now the prompt lists them and the model answers `named` / `named_less` by meaning;
+  `view()` does no word matching for a profile edition (`ed.engine == 'profile'`), only for classic.
+- **One line per story let a Paperboy "less of" line beat his own.** The model put 11 Zelda, Final Fantasy and
+  Pokemon stories the reporter found for him on "Routine game and entertainment trailer hype", score 1.0. The model
+  now answers `line` (a "more of" line) and `less` / `less_fit` (a "less of" line) separately. Score =
+  2 + 5 × fit × (0.6 + 0.4 × strength) [or 4.8 for a named thing, `NAMED_STRENGTH` 0.9] + 3 × size − penalty,
+  penalty = 3 × less_fit × (1 − the less line's strength) (his own less lines at least 0.6 sure), halved when the
+  story is a named thing of his and the less line is Paperboy's, and at least 3 for a `named_less`. A less line's
+  strength is "how much he still reads these", so 0.1 = 90% sure he skips them.
+- **Local news.** The ranking answers `local` (Rochester, Monroe County, Finger Lakes, Western NY, or a weather or
+  safety warning covering it), and a Western NY storm, flood or wind warning is always "big". Setting
+  `local_weight` (default 3, 0-6, `/admin#front`) is added at render; local news has its own top 5 group
+  (`LOCAL`, `top_per_topic` of them) instead of its topic's. The 12-24 Hochul "2 feet of snow" story had lost its
+  World & Politics slot to two 9.9s. The Rochester bot's own items (topic Rochester) still stay in their sections.
+- **The reporter only ever searched the first 8 things on his list** (`reporter_max` 8; he added 30 on 12-23).
+  `beats()` now alternates his list and the profile questions, both rotating by day: everything comes round in
+  about a week.
+- **Weather warnings on page 1.** `today-paper.py weather_alerts()` reads api.weather.gov active alerts for
+  `NWS_POINT` (14620) at print time and prints each as "Warning: event, when. what." under Weather. It skips
+  quietly when the service is down. The 12-24 Winter Weather Advisory (issued 02:16) had not been on the paper.
+- Rule 8 ("fewer stories about shonen anime") carried topic Culture from his note's "in the culture section", so
+  every Culture story got −2. Now keywords only.
+
 ## Chef and same-news repeats (2026-12-21, `read-31`)
 
 His asks: "a new bot ... called Chef that goes out and looks for recipes using Apple News (Serious Eats) and includes

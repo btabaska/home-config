@@ -84,10 +84,13 @@ DEFAULTS = {
     'topic_weights': {},     # topic -> -3..+3, added to every story score in that topic
     'reporter_max': 8,       # topics the reporter researches each morning (his "more of" list first, then Paperboy's)
     'apple_news': True,      # mix in stories from his Apple News feed
+    'local_weight': 3,       # his ask 12-24 ("raise the weight of local stories"): added to news about Rochester and
+                             # Western New York, which also gets its own top 5 slots instead of its topic's
     'engine': 'profile',     # read-32: profile = the reader profile ranks in small batches + story memory; classic = the old one call
 }
 LIMITS = {'max_pages': (1, 20), 'repeat_days': (0, 30), 'more_headlines': (0, 30), 'comics': (0, 4),
-          'top_per_topic': (1, 5), 'shown_per_topic': (1, 30), 'shown_min_score': (1, 10), 'reporter_max': (0, 15)}
+          'top_per_topic': (1, 5), 'shown_per_topic': (1, 30), 'shown_min_score': (1, 10), 'reporter_max': (0, 15),
+          'local_weight': (0, 6)}
 CHOICES = {'movie_details': ('first_time', 'always', 'never'), 'engine': ('profile', 'classic')}
 SAY = {'max_pages': 'Most pages before the type shrinks',
        'color': 'Print in color',
@@ -103,6 +106,7 @@ SAY = {'max_pages': 'Most pages before the type shrinks',
        'topic_weights': 'Topic weights (added to each story score)',
        'reporter_max': 'Topics the reporter researches each morning',
        'apple_news': 'Mix in stories from Apple News',
+       'local_weight': 'Points added to local news (Rochester and Western New York)',
        'engine': 'How the morning build ranks stories'}
 ENGINE_SAY = {'profile': 'With your reader profile and story memory (new, Dec 2026)',
               'classic': 'The old way: one ranking call and headline matching'}
@@ -527,6 +531,7 @@ def profile_put(con, lines, by):
 # the morning ranking, which reads meaning instead of matching words (2026-12-20: "heroes can mean a lot").
 INTEREST_POINTS = {'you': 2, 'Paperboy': 1}
 INTEREST_TOP = 2  # read-32: at most this many top 5 stories fit one reader profile line
+LOCAL = 'Local news'  # the top 5 group for news about Rochester and Western New York (taste.rank marks local_news)
 REPORTER, REPORTER_TOP = 'the reporter', 2   # the reporter searches the likes, so it could fill the top 5 alone (12-21: 3)
 PAPERBOY_MAX = 15        # Paperboy keeps at most this many of its own; the oldest end first
 PAPERBOY_DAYS = 30       # each of Paperboy's interests ends after this many days unless it sees new evidence
@@ -669,6 +674,10 @@ def view(day, con, settings=None):
     leans = [r for r in rules if r['kind'] in ('more', 'less') and (r['keywords'] or r['sources'] or r['topics'])]
     ints = interest_rows(con)
     weights = settings['topic_weights']
+    # read-32, 12-24: a profile edition's ranking already read his own more/less lists by meaning ("named"), so they
+    # match no words here (the 12-24 top 5 was three Nintendo Life stories at +2 per word, and a leaked footer that
+    # said "Zelda")
+    by_model = ed.get('engine') == 'profile'
     live, blocked, hidden = [], [], []
     for s in stories:
         s['vote'] = votes.get(s['id'], 0)
@@ -687,7 +696,9 @@ def view(day, con, settings=None):
             adj.append(('%s topic weight' % s['topic'], weights[s['topic']]))
         adj += [('boost: %s' % r['text'], r['amount'] or 3) for r in boosts if rule_matches(r, s)]
         adj += [('rule: %s' % r['text'], 2 if r['kind'] == 'more' else -2) for r in leans if rule_matches(r, s)]
-        hits = [i for i in ints if i['owner'] == 'you' and interest_matches(i['phrase'], s)][:2]  # two at most
+        if s.get('local_news') and settings['local_weight']:
+            adj.append(('local news', settings['local_weight']))
+        hits = [] if by_model else [i for i in ints if i['owner'] == 'you' and interest_matches(i['phrase'], s)][:2]
         adj += [(interest_say(i), i['way'] * INTEREST_POINTS.get(i['owner'], 1)) for i in hits]
         if adj:
             s['model_score'] = base
@@ -704,16 +715,20 @@ def view(day, con, settings=None):
     # unless it was hidden, blocked or moved below the stories it would push out
     explore = next((s for s in live if s['id'] == ed.get('explore') and fits(s) and s.get('score', 5) >= 5), None)
     top, per = [], {}
+    group = lambda s: LOCAL if s.get('local_news') else s.get('topic')  # local news has its own slots (12-24)
+    named = lambda s: ('named', s['named'].lower()) if s.get('named') else None
     for s in order:
-        if s is explore or not fits(s) or per.get(s.get('topic'), 0) >= settings['top_per_topic']:
+        if s is explore or not fits(s) or per.get(group(s), 0) >= settings['top_per_topic']:
             continue
         if s.get('extra') == REPORTER and per.get(REPORTER, 0) >= REPORTER_TOP:
             continue
         if s.get('interest') and per.get(('interest', s['interest']), 0) >= INTEREST_TOP:
             continue
+        if named(s) and per.get(named(s), 0) >= INTEREST_TOP:
+            continue
         top.append(s)
-        for k in (s.get('topic'), REPORTER if s.get('extra') == REPORTER else None,
-                  ('interest', s['interest']) if s.get('interest') else None):
+        for k in (group(s), REPORTER if s.get('extra') == REPORTER else None,
+                  ('interest', s['interest']) if s.get('interest') else None, named(s)):
             if k:
                 per[k] = per.get(k, 0) + 1
         if len(top) == (4 if explore else 5):
@@ -810,6 +825,10 @@ def why_here(st):
             ' ("%s")' % esc(st['interest_text']) if st.get('interest_text') else ''))
     elif st.get('interest_text'):
         bits.append('It fits your profile line "%s".' % esc(st['interest_text']))
+    if st.get('named'):
+        bits.append('It is about "%s", from your own "more of" list.' % esc(st['named']))
+    if st.get('local_news'):
+        bits.append('It is local news.')
     if st.get('update_of'):
         bits.append('New since "%s" ran on %s.' % (esc(st['update_of'].get('headline')),
                                                    esc(short_day(st['update_of'].get('date')))))
@@ -1401,7 +1420,7 @@ def form_settings(con, f):
     cur = get_settings(con)
     vals = {}
     for k in ('max_pages', 'repeat_days', 'more_headlines', 'comics', 'top_per_topic', 'shown_per_topic', 'shown_min_score',
-              'reporter_max'):
+              'reporter_max', 'local_weight'):
         if k in f:
             vals[k] = f[k]
     for k in ('color', 'apple_news'):
@@ -1836,7 +1855,7 @@ def render_admin(con, done='', err=''):
                'prints on the paper.</p>')
     out.append('<div class="box">' + admin_form('set', '<input type="hidden" name="form" value="front">' +
         num_field('top_per_topic', cfg) + num_field('shown_per_topic', cfg) + num_field('shown_min_score', cfg) +
-        num_field('reporter_max', cfg) +
+        num_field('reporter_max', cfg) + num_field('local_weight', cfg) +
         '<div class="field"><label for="f_an">%s</label><select id="f_an" name="apple_news" class="short">%s%s</select></div>' % (
             SAY['apple_news'], opt('yes', 'Yes', 'yes' if cfg['apple_news'] else 'no'), opt('no', 'No', 'yes' if cfg['apple_news'] else 'no')) +
         '<div class="field"><label for="f_en">%s</label><select id="f_en" name="engine">%s</select></div>' % (
