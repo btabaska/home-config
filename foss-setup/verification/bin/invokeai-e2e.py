@@ -26,6 +26,15 @@ MODEL, ENCODER, VAE = "Z-Image Turbo NSFW v2 (Q8_0)", "Z-Image Qwen3 Encoder (Q6
 KLEIN, KLEIN_ENC, KLEIN_VAE = "Klein 9B Miraclein 4.5 NSFW (FP8)", "FLUX.2 Klein Qwen3 8B Encoder (int8)", "FLUX.2 VAE"
 TEXT_LLM = os.environ.get("INVOKEAI_E2E_TEXT_LLM", "Qwen3.5 4B Uncensored (prompt writer)")  # env: negative tests
 E = lambda s, sf, d, df: {"source": {"node_id": s, "field": sf}, "destination": {"node_id": d, "field": df}}
+# Lanes outside llama-swap's exclusive "big" group (CPU only) never hold the card. 2026-12-24 the daily run
+# skipped as GPU_BUSY ['embed'] because rig-win-embed-e2e had just loaded the read-32 embed lane.
+CPU_LANES = {"embed"}
+
+
+def gpu_lanes():
+    _, running = curl(f"{SWAP}/running", timeout=10)
+    lanes = [m["model"] for m in (running or {}).get("running", [])] if isinstance(running, dict) else []
+    return [x for x in lanes if x not in CPU_LANES]
 
 
 def curl(url, method="GET", body=None, token=None, timeout=60, raw=False):
@@ -48,8 +57,7 @@ def curl(url, method="GET", body=None, token=None, timeout=60, raw=False):
 def fail(why):
     # An LLM call mid-run takes the card from InvokeAI (as it should): that is a busy GPU, not a broken
     # InvokeAI. 2026-12-21 the daily run "failed" because chef-bot chats loaded strata during the edit check.
-    _, running = curl(f"{SWAP}/running", timeout=10)
-    lanes = [m["model"] for m in (running or {}).get("running", [])] if isinstance(running, dict) else []
+    lanes = gpu_lanes()
     if lanes and "invokeai" not in lanes:
         print(f"INVOKEAI_E2E_SKIP_GPU_BUSY {lanes} took the card mid-run ({why[:80]})")
         sys.exit(0)
@@ -58,8 +66,7 @@ def fail(why):
 
 
 def main():
-    _, running = curl(f"{SWAP}/running", timeout=10)
-    lanes = [m["model"] for m in (running or {}).get("running", [])] if isinstance(running, dict) else []
+    lanes = gpu_lanes()
     if lanes and "invokeai" not in lanes:
         print(f"INVOKEAI_E2E_SKIP_GPU_BUSY {lanes}")
         return

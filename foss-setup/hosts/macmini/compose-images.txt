@@ -23,6 +23,7 @@ healthchecks/healthchecks:v3.10
 henrygd/beszel:0.18.7
 henrygd/beszel-agent:0.18.7
 kometateam/kometa:v2.4.6
+library:local
 louislam/dockge:1.5.0
 louislam/uptime-kuma:2.1.1
 mariadb:11
