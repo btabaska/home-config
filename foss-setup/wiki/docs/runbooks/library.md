@@ -37,7 +37,7 @@ NAS kiwix-library-refresh.sh 05:15 → Kiwix book "Tabaska Library" (tabaska_en_
 | Stack | mini `/opt/stacks/library` (mirror `configs/docker-stack/stacks/library/`) |
 | Caddy vhost | `library.{$DOMAIN}`: `local_tls`, aborts anything not in `private_ranges` or `100.64.0.0/10` |
 | Token | vault `library.mcp_token` → mini `/opt/stacks/library/.env`, Mac `~/.hermes/.env` (`LIBRARY_MCP_TOKEN`), Mac `~/.zshenv` (omp expands `${LIBRARY_MCP_TOKEN}`), mini `/etc/verification/env` |
-| Hermes | `~/.hermes/config.yaml` `mcp_servers.library` (`lazy: true`, `tools.exclude: [web_search]`), skills `media/chapo-corpus-search-cut` + `research/homelab-library`; `web.search_backend: searxng` + `SEARXNG_URL` makes the built-in web search use SearXNG |
+| Hermes | `~/.hermes/config.yaml` `mcp_servers.library` (`lazy: true`, `tools.exclude: [web_search]`), skills `media/chapo-corpus-search-cut` + `research/homelab-library`; `web.search_backend: searxng` + `SEARXNG_URL` makes the built-in web search use SearXNG; `web.extract_backend: keenable` keeps page reads working |
 | omp | `~/.omp/agent/mcp.json` `library` (http) |
 | ZIM timer | `configs/host/mini/library-zim/` → `/etc/systemd/system/library-zim.{service,timer}` |
 | Checks | `verification/checks.d/library.yaml`: `library-chapo-e2e`, `library-sources-e2e` (fast), `library-zim-served` (daily) |
@@ -89,5 +89,9 @@ ssh mini 'cd /opt/verification && sudo -u btabaska bin/run-checks.sh --host libr
   `allowed_hosts` list (DNS-rebinding protection is on).
 - **Hermes picks up config without a restart.** The gateway reconciles `mcp_servers` on config change and reads
   `.env` values through its config layer, so no restart is needed (and a restart would cut off a live chat).
+- **SEARXNG_URL steals web_extract.** With `SEARXNG_URL` in `~/.hermes/.env`, Hermes autodetect picks SearXNG for
+  `web_extract` too, and SearXNG is search-only ("SearXNG is a search-only backend and cannot extract URL content").
+  From 12-23 to 12-25 every page read failed that way. `web.extract_backend: keenable` (keyless free tier) pins page
+  reads back to Keenable; keep it next to `search_backend: searxng`.
 - **Paid audio.** The archive is the Patreon feed. Keep the vhost LAN/tailnet-only and never commit transcripts
   or the manifest (the manifest's enclosure URLs carry the feed token).
