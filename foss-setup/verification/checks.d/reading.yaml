@@ -784,6 +784,7 @@ checks:
     name: "Suwayomi chain: API up + mount writable + container sees real mount + thumbnail 200 + Komga Manga >=2 series (read-18/fix-58 consumer end)"
     host: mini
     cmd: python3 /opt/verification/bin/suwayomi-feeds-komga.py
+    rig_mode: linux    # Suwayomi runs on CachyOS (rig :4567); in Windows mode it timed out daily from 2026-12-07
     expect: '^SUWAYOMI_OK'
     severity: warn
     task_id: read-18
