@@ -109,7 +109,7 @@ Scrutiny reports all 7 fleet disks present with 0 failed SMART status
 - **expects:** `^smart_ok drives=[0-9]+$`
 
 ```bash
-curl -sm 10 http://nas:8080/api/summary | python3 -c 'import sys,json;d=json.load(sys.stdin);s=d.get("data",{}).get("summary",{});bad=[k for k,v in s.items() if v.get("device",{}).get("device_status",0)];print("smart_ok drives=%d" % len(s)) if (d.get("success") and len(s)>=7 and not bad) else print("smart_FAIL drives=%d failed=%d" % (len(s),len(bad)))' || echo smart_ERR
+curl -sm 45 http://nas:8080/api/summary | python3 -c 'import sys,json;d=json.load(sys.stdin);s=d.get("data",{}).get("summary",{});bad=[k for k,v in s.items() if v.get("device",{}).get("device_status",0)];print("smart_ok drives=%d" % len(s)) if (d.get("success") and len(s)>=7 and not bad) else print("smart_FAIL drives=%d failed=%d" % (len(s),len(bad)))' || echo smart_ERR
 ```
 
 ## `sys-disk-smart-fresh`
@@ -120,7 +120,7 @@ Scrutiny SMART data is fresh for all disks (collector→hub publish still landin
 - **expects:** `^smart_fresh drives=[0-9]+ `
 
 ```bash
-RM=$(bash /opt/verification/bin/rig-mode.sh); curl -sm 10 http://nas:8080/api/summary | python3 -c 'import sys,json,datetime; d=json.load(sys.stdin); s=d.get("data",{}).get("summary",{}); rigwin=sys.argv[1:2]==["windows"]; now=datetime.datetime.now(datetime.timezone.utc); ages={k:(now-datetime.datetime.fromisoformat((((v.get("smart") or {}).get("collector_date")) or "1970-01-01T00:00:00Z").replace("Z","+00:00"))).total_seconds()/3600.0 for k,v in s.items()}; stale=[k for k,a in ages.items() if a>40 and not (rigwin and s[k]["device"].get("host_id")=="rig")]; ages={k:a for k,a in ages.items() if not (rigwin and s[k]["device"].get("host_id")=="rig")}; mx=max(ages.values(), default=1e9); print("smart_fresh drives=%d max_age=%.1fh" % (len(s), mx)) if (d.get("success") and len(s)>=7 and not stale) else print("smart_STALE drives=%d stale=%d max_age=%.1fh" % (len(s), len(stale), mx))' "$RM" || echo smart_fresh_ERR
+RM=$(bash /opt/verification/bin/rig-mode.sh); curl -sm 45 http://nas:8080/api/summary | python3 -c 'import sys,json,datetime; d=json.load(sys.stdin); s=d.get("data",{}).get("summary",{}); rigwin=sys.argv[1:2]==["windows"]; now=datetime.datetime.now(datetime.timezone.utc); ages={k:(now-datetime.datetime.fromisoformat((((v.get("smart") or {}).get("collector_date")) or "1970-01-01T00:00:00Z").replace("Z","+00:00"))).total_seconds()/3600.0 for k,v in s.items()}; stale=[k for k,a in ages.items() if a>40 and not (rigwin and s[k]["device"].get("host_id")=="rig")]; ages={k:a for k,a in ages.items() if not (rigwin and s[k]["device"].get("host_id")=="rig")}; mx=max(ages.values(), default=1e9); print("smart_fresh drives=%d max_age=%.1fh" % (len(s), mx)) if (d.get("success") and len(s)>=7 and not stale) else print("smart_STALE drives=%d stale=%d max_age=%.1fh" % (len(s), len(stale), mx))' "$RM" || echo smart_fresh_ERR
 ```
 
 [← All checks](index.md) · [Verification runbook](../../runbooks/verification.md)

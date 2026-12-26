@@ -116,11 +116,13 @@ checks:
   # non-zero -> smart_FAIL; a wiped hub or dead collectors drop the count -> also
   # FAIL. Data persists in Scrutiny's registry across restarts, so the >=7 floor is
   # stable. warn per the pitfall (don't page on a slow-degrading drive at 3am).
+  # 2026-12-26: curl -m 10 -> 45 on both Scrutiny checks. The daily run fires them together and the
+  # hub's first (cold Influx) /api/summary took 15.2 s, so one curl was cut off -> smart_ERR.
   - id: sys-disk-smart-health
     name: "Scrutiny reports all 7 fleet disks present with 0 failed SMART status"
     host: mini
     cmd: >-
-      curl -sm 10 http://nas:8080/api/summary
+      curl -sm 45 http://nas:8080/api/summary
       | python3 -c 'import sys,json;d=json.load(sys.stdin);s=d.get("data",{}).get("summary",{});bad=[k for k,v in s.items() if v.get("device",{}).get("device_status",0)];print("smart_ok drives=%d" % len(s)) if (d.get("success") and len(s)>=7 and not bad) else print("smart_FAIL drives=%d failed=%d" % (len(s),len(bad)))'
       || echo smart_ERR
     expect: '^smart_ok drives=[0-9]+$'
@@ -145,7 +147,7 @@ checks:
     host: mini
     cmd: >-
       RM=$(bash /opt/verification/bin/rig-mode.sh);
-      curl -sm 10 http://nas:8080/api/summary
+      curl -sm 45 http://nas:8080/api/summary
       | python3 -c 'import sys,json,datetime;
       d=json.load(sys.stdin); s=d.get("data",{}).get("summary",{});
       rigwin=sys.argv[1:2]==["windows"];
