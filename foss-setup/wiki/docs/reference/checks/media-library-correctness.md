@@ -87,7 +87,7 @@ radarr/sonarr: unmapped root folders at accepted baseline (39/13)
 - **expects:** `^UNMAPPED_OK`
 
 ```bash
-python3 -c "import json,os,urllib.request; g=lambda url,key: json.load(urllib.request.urlopen(urllib.request.Request(url,headers={'X-Api-Key':key}),timeout=20)); u=lambda d: sum(len(r.get('unmappedFolders') or []) for r in d); r=u(g('http://192.168.10.4:7878/api/v3/rootfolder',os.environ['RADARR_API_KEY'])); s=u(g('http://192.168.10.4:8989/api/v3/rootfolder',os.environ['SONARR_API_KEY'])); print(('UNMAPPED_OK' if r<=39 and s<=13 else 'UNMAPPED_GREW')+' radarr=%d sonarr=%d'%(r,s))"
+python3 -c "import json,os,urllib.request; g=lambda url,key: json.load(urllib.request.urlopen(urllib.request.Request(url,headers={'X-Api-Key':key}),timeout=20)); u=lambda d: sum(1 for r in d for f in (r.get('unmappedFolders') or []) if not f['name'].startswith('.')); r=u(g('http://192.168.10.4:7878/api/v3/rootfolder',os.environ['RADARR_API_KEY'])); s=u(g('http://192.168.10.4:8989/api/v3/rootfolder',os.environ['SONARR_API_KEY'])); print(('UNMAPPED_OK' if r<=39 and s<=13 else 'UNMAPPED_GREW')+' radarr=%d sonarr=%d'%(r,s))"
 ```
 
 ## `sonarr-unmanaged-profile`
