@@ -6,6 +6,9 @@ the old ranking has none); story memory checked its stories (`mem_checked`); and
 closing run notes ("62 items from 10 sources... Filtered out: ...", which the parser glued onto the last story
 until 2026-12-24, when it printed as the #1 story). named= and local= count the stories the ranking tied to his own
 more-of list and to local news (12-24), for information.
+2026-12-26 (his feedback: crime in the top 5, one story printed three ways): fail when a top 5 story is one the ranking
+held back (crime, old news) or the editor pass cut, or when the first top story's own page (/s/DATE/ID, what the
+paper's QR codes open) does not load. held= and cut= count those stories, folded= the editor's merged duplicates.
 Prints exactly one PROFILE_OK|PROFILE_BAD line."""
 import datetime as dt
 import json
@@ -48,8 +51,22 @@ leak = [s['headline'][:60] for s in live
         if re.search(r'\b\d+ items? from \d+ sources?\b|\bFiltered out:', s.get('summary') or '')]
 named = sum(1 for s in live if s.get('named'))
 local = sum(1 for s in live if s.get('local_news'))
-ok = len(prof) >= 5 and age < 30 and news and ranked >= 0.8 * len(news) and mem > 0 and not leak
-print('%s engine=%s lines=%d profile_age=%.1fh edition=%s ranked=%d/%d memory=%d named=%d local=%d%s' % (
-    'PROFILE_OK' if ok else 'PROFILE_BAD', eng, len(prof), age, (ed or {}).get('date'), ranked, len(news), mem,
-    named, local, (' run notes leaked into "%s"' % leak[0]) if leak else ''))
+top = (ed or {}).get('top') or []
+held = sum(1 for s in (ed or {}).get('hidden') or [] if s.get('hold'))
+cut = sum(1 for s in live if s.get('editor_cut'))
+bad_top = [s['headline'][:60] for s in top if s.get('hold') or s.get('editor_cut')]
+page = 'no top story'
+if top:
+    try:
+        with urllib.request.urlopen('%s/s/%s/%d' % (SITE, ed['date'], top[0]['id']), timeout=30) as r:
+            page = 'ok' if r.status == 200 and b'class="story one"' in r.read() else 'wrong page'
+    except Exception as e:
+        page = 'failed (%s)' % e
+ok = (len(prof) >= 5 and age < 30 and news and ranked >= 0.8 * len(news) and mem > 0 and not leak and not bad_top
+      and page == 'ok')
+print('%s engine=%s lines=%d profile_age=%.1fh edition=%s ranked=%d/%d memory=%d named=%d local=%d held=%d cut=%d '
+      'story_page=%s%s%s' % (
+          'PROFILE_OK' if ok else 'PROFILE_BAD', eng, len(prof), age, (ed or {}).get('date'), ranked, len(news), mem,
+          named, local, held, cut, page, (' run notes leaked into "%s"' % leak[0]) if leak else '',
+          (' held/cut story in the top 5: "%s"' % bad_top[0]) if bad_top else ''))
 sys.exit(0 if ok else 1)

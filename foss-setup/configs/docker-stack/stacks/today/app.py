@@ -87,11 +87,14 @@ DEFAULTS = {
     'local_weight': 3,       # his ask 12-24 ("raise the weight of local stories"): added to news about Rochester and
                              # Western New York, which also gets its own top 5 slots instead of its topic's
     'engine': 'profile',     # read-32: profile = the reader profile ranks in small batches + story memory; classic = the old one call
+    'model': 'glimmer',      # the rig-win lane every paper call uses (12-26 A/B: Glimmer held old news back that fn-basalt
+                             # printed as #1, and ran 280 s to 391 s)
 }
 LIMITS = {'max_pages': (1, 20), 'repeat_days': (0, 30), 'more_headlines': (0, 30), 'comics': (0, 4),
           'top_per_topic': (1, 5), 'shown_per_topic': (1, 30), 'shown_min_score': (1, 10), 'reporter_max': (0, 15),
           'local_weight': (0, 6)}
-CHOICES = {'movie_details': ('first_time', 'always', 'never'), 'engine': ('profile', 'classic')}
+CHOICES = {'movie_details': ('first_time', 'always', 'never'), 'engine': ('profile', 'classic'),
+           'model': ('glimmer', 'fn-basalt')}
 SAY = {'max_pages': 'Most pages before the type shrinks',
        'color': 'Print in color',
        'repeat_days': 'Days a story stays off the paper after it ran (unless there is real news)',
@@ -107,9 +110,11 @@ SAY = {'max_pages': 'Most pages before the type shrinks',
        'reporter_max': 'Topics the reporter researches each morning',
        'apple_news': 'Mix in stories from Apple News',
        'local_weight': 'Points added to local news (Rochester and Western New York)',
-       'engine': 'How the morning build ranks stories'}
+       'engine': 'How the morning build ranks stories',
+       'model': 'The model that edits the paper (on rig-win)'}
 ENGINE_SAY = {'profile': 'With your reader profile and story memory (new, Dec 2026)',
               'classic': 'The old way: one ranking call and headline matching'}
+MODEL_SAY = {'glimmer': 'Glimmer (won the Dec 26 test)', 'fn-basalt': 'Basalt Flash Next (the model until Dec 26)'}
 MOVIE_SAY = {'first_time': 'Full details the first time in a week, then one line', 'always': 'Full details every time',
              'never': 'One line every time'}
 PRIORITIES = ('high', 'normal', 'low', 'avoid')  # long-term guidance, as the ranking prompt reads it
@@ -181,6 +186,8 @@ h3.sub{font:700 1.1rem Georgia,serif;margin:20px 0 4px}
 .film .det{color:var(--muted);font-size:.82rem;line-height:1.4;margin-top:1px}
 .film .desc{font-size:.85rem;line-height:1.45;margin-top:2px}
 .why{color:var(--muted);font-size:.9rem;margin:4px 0 0}
+.story.one .hl{font-size:1.3rem}
+.readon{margin:10px 0}
 .comic{padding:14px 0;border-bottom:1px solid var(--rule)}
 .comic img{display:block;max-width:100%;height:auto;margin:8px auto;background:#fff;border-radius:2px}
 .comic .alt{color:var(--muted);font-size:.9rem;font-style:italic;margin:4px 0 0}
@@ -359,6 +366,8 @@ def show(key, v):
         return MOVIE_SAY.get(v, v)
     if key == 'engine':
         return ENGINE_SAY.get(v, v)
+    if key == 'model':
+        return MODEL_SAY.get(v, v)
     if key == 'skip_sections':
         return ', '.join(SECTION_NAMES[s] for s in v) or 'none'
     if key == 'topic_weights':
@@ -531,7 +540,9 @@ def profile_put(con, lines, by):
 # the morning ranking, which reads meaning instead of matching words (2026-12-20: "heroes can mean a lot").
 INTEREST_POINTS = {'you': 2, 'Paperboy': 1}
 INTEREST_TOP = 2  # read-32: at most this many top 5 stories fit one reader profile line
-LOCAL = 'Local news'  # the top 5 group for news about Rochester and Western New York (taste.rank marks local_news)
+LOCAL = 'Local news'
+HOLD = {'crime': 'Crime and police news (your ask, Dec 26)',
+        'stale': 'Old news: about something already over before today'}  # taste.HOLD  # the top 5 group for news about Rochester and Western New York (taste.rank marks local_news)
 REPORTER, REPORTER_TOP = 'the reporter', 2   # the reporter searches the likes, so it could fill the top 5 alone (12-21: 3)
 PAPERBOY_MAX = 15        # Paperboy keeps at most this many of its own; the oldest end first
 PAPERBOY_DAYS = 30       # each of Paperboy's interests ends after this many days unless it sees new evidence
@@ -690,6 +701,10 @@ def view(day, con, settings=None):
             s['rule'] = hit['text']
             hidden.append(s)
             continue
+        if s.get('hold') in HOLD:  # the morning ranking's crime and old-news flags (his ask 2026-12-26)
+            s['rule'] = HOLD[s['hold']]
+            hidden.append(s)
+            continue
         base = s.get('score', 5)
         adj = []
         if weights.get(s.get('topic')):
@@ -709,8 +724,9 @@ def view(day, con, settings=None):
     # from the reporter, no satire
     build = {i: n for n, i in enumerate(ed.get('top', []))}
     order = sorted(live, key=lambda s: (-s.get('score', 5), build.get(s['id'], 99), s['id']))
-    fits = lambda s: not (s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or s.get('no_top'))  # ran = already
-    # ran this week; no_top = a reporter desk
+    fits = lambda s: not (s.get('topic') in ('Satire',) + NOT_NEWS or s.get('ran') or s.get('no_top')
+                          or s.get('editor_cut'))  # ran = already ran this week; no_top = a reporter desk;
+    # editor_cut = the build's editor pass said it does not belong in his paper (12-26)
     # read-32: the build's "Something new" pick (an interest the paper is still learning about) keeps the last slot,
     # unless it was hidden, blocked or moved below the stories it would push out
     explore = next((s for s in live if s['id'] == ed.get('explore') and fits(s) and s.get('score', 5) >= 5), None)
@@ -851,18 +867,20 @@ def form(day, sid, action, label, cls='', extra=''):
             '<button%s>%s</button></form>') % (day, sid, action, extra, ' class="%s"' % cls if cls else '', label)
 
 
-def actions(st, day):
+def actions(st, day, back=''):
+    """More / Less / Block. back: the page to return to (the story page a paper QR code opens), else the edition."""
     v = st.get('vote', 0)
-    up = form(day, st['id'], 'clear' if v > 0 else 'up', 'More like this' + (' ✓' if v > 0 else ''), 'on' if v > 0 else '')
-    down = form(day, st['id'], 'clear' if v < 0 else 'down', 'Less like this' + (' ✓' if v < 0 else ''), 'on' if v < 0 else '')
+    bk = '<input type="hidden" name="back" value="%s">' % esc(back) if back else ''
+    up = form(day, st['id'], 'clear' if v > 0 else 'up', 'More like this' + (' ✓' if v > 0 else ''), 'on' if v > 0 else '', bk)
+    down = form(day, st['id'], 'clear' if v < 0 else 'down', 'Less like this' + (' ✓' if v < 0 else ''), 'on' if v < 0 else '', bk)
     block = ('<details><summary>Block…</summary><form method="post" action="/act">'
              '<input type="hidden" name="date" value="%s"><input type="hidden" name="sid" value="%d">'
-             '<input type="hidden" name="action" value="block">'
+             '<input type="hidden" name="action" value="block">%s'
              '<label for="r%d">Why? With a reason, stories like it stay hidden from now on. Without one, only this '
              'story is hidden.</label>'
              '<textarea id="r%d" name="text" rows="2" maxlength="%d" placeholder="For example: I don\'t like Sonic the Hedgehog"></textarea>'
              '<div class="row"><button class="go">Block this story</button></div></form></details>') % (
-        day, st['id'], st['id'], st['id'], MAX_TEXT)
+        day, st['id'], bk, st['id'], st['id'], MAX_TEXT)
     return '<div class="acts">%s%s%s</div>' % (up, down, block)
 
 
@@ -986,6 +1004,37 @@ def learned_section(con):
                '<input type="text" id="tell" name="text" maxlength="%d" placeholder="For example: more retro hardware news">'
                '<div class="row"><button>Save</button></div></form>' % MAX_TEXT)
     return ''.join(out)
+
+
+def render_story(day, sid, con):
+    """One story on its own page: what each QR code on the printed paper opens (his ask 2026-12-26). The whole
+    summary, why it ran, other outlets, a link to the full article, and More / Less / Block."""
+    v = view(day, con)
+    pool = v['live'] + v['rochester'] + v['hood'] + v['blocked'] + v['hidden']
+    st = next((s for s in pool if s['id'] == sid), None)
+    if st is None:
+        st = next((s for s in v['edition']['stories'] if s['id'] == sid), None)
+        if st is None:
+            return None
+        if st.get('dup_of'):  # a merged duplicate: show the story it was folded into
+            lead = next((s for s in pool if s['id'] == st['dup_of']), None)
+            st = lead or st
+    href = safe_url(st.get('url'))
+    go = '/go/%s/%d' % (day, st['id']) if href != '#' else ''
+    note = ''
+    if st.get('reason') is not None and st in v['blocked']:
+        note = '<div class="notice">You blocked this story%s.</div>' % (': "%s"' % esc(st['reason']) if st['reason'] else '')
+    elif st.get('rule'):
+        note = '<div class="notice">Hidden by your rule "%s".</div>' % esc(st['rule'])
+    body = ('<header class="mast"><h1>Today</h1><div class="date">%s</div></header>%s'
+            '<article class="story one">%s<div class="meta">%s</div><p class="sum">%s</p>%s%s%s%s</article>'
+            '<p><a href="/d/%s#s%d">The whole paper for %s</a></p>') % (
+        esc(nice_day(day)), note, link(st, day), meta_line(st, day), esc(st.get('summary')),
+        ('<p class="readon"><a class="hl" href="%s" rel="noopener noreferrer">Read the full story at %s</a></p>' % (
+            esc(go), esc(st.get('source') or 'the source'))) if go else '',
+        why_here(st), also(st), actions(st, day, '/s/%s/%d' % (day, st['id'])),
+        day, st['id'], esc(short_day(day)))
+    return page(st.get('headline') or 'Story', body)
 
 
 def render(day, con, latest_note=''):
@@ -1121,6 +1170,8 @@ def act(con, f, by='today page'):
     if day not in editions():
         raise KeyError('unknown edition')
     back = '/d/%s#s%d' % (day, sid)
+    if re.fullmatch(r'/s/%s/%d' % (re.escape(day), sid), f.get('back') or ''):  # voted on the story page (paper QR code)
+        back = f['back']
     if a in ('up', 'down'):
         s = snapshot(day, sid)
         con.execute("INSERT OR REPLACE INTO votes VALUES(?,?,?,?,?,?,?,?)", (
@@ -1135,6 +1186,8 @@ def act(con, f, by='today page'):
         if reason:
             con.execute("INSERT INTO notes(text, date, sid, headline, ts) VALUES(?,?,?,?,?)",
                         (reason, day, sid, s['headline'], now))
+        if back.startswith('/s/'):
+            return back
         return '/d/%s#learned' % day if reason else '/d/%s' % day
     elif a == 'unblock':
         con.execute("DELETE FROM blocks WHERE date=? AND sid=?", (day, sid))
@@ -1426,7 +1479,7 @@ def form_settings(con, f):
     for k in ('color', 'apple_news'):
         if k in f:
             vals[k] = f[k]
-    for k in ('movie_details', 'engine'):
+    for k in ('movie_details', 'engine', 'model'):
         if k in f:
             vals[k] = f[k]
     if f.get('form') == 'paper':  # checkboxes only send the ticked ones
@@ -1859,7 +1912,9 @@ def render_admin(con, done='', err=''):
         '<div class="field"><label for="f_an">%s</label><select id="f_an" name="apple_news" class="short">%s%s</select></div>' % (
             SAY['apple_news'], opt('yes', 'Yes', 'yes' if cfg['apple_news'] else 'no'), opt('no', 'No', 'yes' if cfg['apple_news'] else 'no')) +
         '<div class="field"><label for="f_en">%s</label><select id="f_en" name="engine">%s</select></div>' % (
-            SAY['engine'], ''.join(opt(k, ENGINE_SAY[k], cfg['engine']) for k in CHOICES['engine'])),
+            SAY['engine'], ''.join(opt(k, ENGINE_SAY[k], cfg['engine']) for k in CHOICES['engine'])) +
+        '<div class="field"><label for="f_mo">%s</label><select id="f_mo" name="model">%s</select></div>' % (
+            SAY['model'], ''.join(opt(k, MODEL_SAY[k], cfg['model']) for k in CHOICES['model'])),
         'Save front page settings', anchor='front') + '</div>')
 
     # 8. metrics
@@ -2061,6 +2116,11 @@ class H(BaseHTTPRequestHandler):
                                                    '<p><a href="/admin">Admin</a></p>'))
                     note = '' if days[-1] == date.today().isoformat() else "Today's edition isn't ready yet. This is the most recent one."
                     return self.send(200, render(days[-1], con, note))
+                m = re.fullmatch(r'/s/(\d{4}-\d\d-\d\d)/(\d{1,9})', path)
+                if m and m.group(1) in days:  # one story: the printed paper's QR codes open these
+                    html_text = render_story(m.group(1), int(m.group(2)), con)
+                    if html_text:
+                        return self.send(200, html_text)
                 m = re.fullmatch(r'/d/(\d{4}-\d\d-\d\d)', path)
                 if m and m.group(1) in days:
                     return self.send(200, render(m.group(1), con))

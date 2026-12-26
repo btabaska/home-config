@@ -280,6 +280,52 @@ lines; one "Something new" exploration slot in the top 5; no story numbers on th
 - Rule 8 ("fewer stories about shonen anime") carried topic Culture from his note's "in the culture section", so
   every Culture story got −2. Now keywords only.
 
+### 2026-12-26 editing round (his feedback on the 12-26 paper: "the quality of the paper needs some editorial support")
+- **Which model.** Until 12-26 every paper call (ranking, duplicates, story memory, editor, Paperboy's nightly
+  draft, the weekend Your day) went to llama-swap `strata` = `fn-basalt` (Basalt Flash Next). Now the site setting
+  `model` (/admin#front, "The model that edits the paper", glimmer or fn-basalt, default glimmer; validated in
+  app.py and paper_rules.py) picks the lane through `today-build.model()`; `TODAY_MODEL=<lane>` overrides it for
+  one run. The reporter (`reporter.py`) still calls `strata`.
+- **A/B on the 12-26 stories** (same code, PAUSE 45, both from cold): fn-basalt 391 s, Glimmer 280 s. Both held
+  the car-theft story, folded the Finland pair and three storm takes, and cut Arkansas and the Kyiv strike.
+  fn-basalt kept the Christmas-Day storm story as #1 (not `stale`) and marked an anime story `abroad`; Glimmer
+  held the storm story as stale and kept anime as culture, but lifted phone how-tos (fixed for both: how-tos are
+  "minor", and the editor cuts them as fluff). Mean score difference 0.82. Glimmer once returned an empty editor
+  reply: `llm_json` retries an empty reply once. The editor first cut 17 (science and AI as "unrelated"); it may
+  now cut only the listed kinds (crime, somewhere else, foreign war, old news, fluff, sports, less of).
+- **Crime, stale, elsewhere, abroad.** `taste.rank()` now tells the model where he lives and today's date, passes
+  each story's publish time, and asks four more answers. `crime` (street crime, police, trials of ordinary people;
+  not politicians or companies) and `stale` (a forecast, warning or preview for a day already past) set
+  `s['hold']`: held stories never reach the top 5 or the paper, and the site files them under Hidden with the
+  reason (`HOLD` in taste.py and app.py). `elsewhere` (one other US place's local news: the Arkansas bar-exam
+  lawsuit) and `abroad` (another country's events without the US in them: Kyiv strikes, Finland's airspace) set
+  `s['away']`: −3 / −2 (`AWAY`), size capped at normal, never `local_news`. A story on his own "less of" list never
+  gets `local_news` either (a Bills watch-party story tagged Culture reached the top 5 on +3 local). The 12-26 #5 "Man steals car with 2
+  children inside" was a 3.8 lifted by +3 local into the local group's slot.
+- **Same news, one story.** `story_memory.DUP_ASK` 0.85 → 0.78 (four takes on the Christmas storm sat at 0.82-0.84)
+  and the same-day prompt now counts one running story told again (the next update on one storm, a second Finland
+  airspace incident in the same week) as the same. The two Finland stories were 0.894, asked, and answered
+  "different events" under the old wording.
+- **The editor pass.** `taste.edit()` (build step `editor()`, after story memory and `mark_ran`, before `pick()`):
+  one call reads the `EDIT_POOL` 36 stories most likely to print and returns `same` groups (folded into the first,
+  `dup_by: editor`, other outlets in `also`) and `cut` with a reason (`editor_cut`): crime, other places' local
+  news, foreign wars without the US, stale news, fluff. Cut stories stay on the site but never make the top 5
+  (`view()` fits) or the paper (`plan_for`). `edited` marks what it read, so a late merge only calls it again when
+  a new story reaches the pool. A failed call is logged and the paper prints without it.
+- **QR codes.** Each top 5 story, More headline and neighborhood item prints a QR code (`story_qr`) for
+  `today.tabaska.us/s/DATE/ID`, the story's own page (`render_story`): whole summary, "Read the full story at
+  SOURCE" (through `/go`, so the click counts), why it ran, other outlets, More / Less / Block. Votes there come
+  back to that page (`back`, only accepted when it names the same story). A merged duplicate's id shows its lead.
+  The paper's meta line now says "Also covered by ..." for folded stories.
+- **Recipe on one page.** The recipe prints on a page of its own (`.recipe` breaks before and after) after In brief;
+  `recipe_fit()` renders it alone at `RECIPE_SCALES` (1.0 down to 0.64 of the paper's type, ingredients in two
+  columns from 0.82) and keeps the largest that is one page.
+- **Notes.** All-day calendar items matching `AWAY` (OOO, out of office, time off, PTO, vacation, day off) are
+  dropped; there were a dozen coworkers' OOO days on 12-26. A 00:00-23:59 item is an all-day note (Kwanzaa
+  printed as ":00–23:59" in Schedule; `clock()` replaces `lstrip('0')`).
+- Check `today-profile-engine` now also fails on a held or cut story in the top 5, or when the first top story's
+  `/s/` page does not load; it prints held= cut=.
+
 ## Chef and same-news repeats (2026-12-21, `read-31`)
 
 His asks: "a new bot ... called Chef that goes out and looks for recipes using Apple News (Serious Eats) and includes
