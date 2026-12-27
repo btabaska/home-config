@@ -11,6 +11,9 @@
 # drives player 1, so a single-player game answers whichever one you pick up.
 # --quit-after: quitting from Moonlight's menu closes the game on the host. Steam's Exit game kills
 # Moonlight instead; the host app's terminate-on-pause closes the game then.
+# Moonlight does not exit when a stream ends (it stays on its own window or a "connection closed"
+# dialog), so Steam would keep the shortcut "running" and the next Play hangs on Launching
+# (2026-12-27). The script closes Moonlight once its log shows the stream torn down.
 # Live copy: /home/deck/.local/bin/stream-app.sh. Repo: configs/host/rig-windows/streaming/deck/.
 set -u
 app=${1:?usage: stream-app.sh "<Vibepollo app name>"}
@@ -24,5 +27,17 @@ else
     profile=handheld mode=(--resolution 1280x800 --fps 60 --bitrate 80000)
 fi
 echo "$(date -Is) $app on $host, $profile" >"$log" # one run's log only
-exec flatpak run com.moonlight_stream.Moonlight stream "$host" "$app" "${mode[@]}" \
-    --video-codec HEVC --display-mode fullscreen --no-multi-controller --quit-after >>"$log" 2>&1
+flatpak run com.moonlight_stream.Moonlight stream "$host" "$app" "${mode[@]}" \
+    --video-codec HEVC --display-mode fullscreen --no-multi-controller --quit-after >>"$log" 2>&1 &
+moonlight=$!
+trap 'flatpak kill com.moonlight_stream.Moonlight 2>/dev/null' EXIT
+trap 'exit 143' TERM INT HUP # Steam's Exit game: still close Moonlight
+
+while kill -0 "$moonlight" 2>/dev/null; do
+    if grep -q 'Cleaning up platform' "$log"; then
+        echo "$(date -Is) stream ended: closing Moonlight" >>"$log"
+        sleep 2
+        break
+    fi
+    sleep 1
+done

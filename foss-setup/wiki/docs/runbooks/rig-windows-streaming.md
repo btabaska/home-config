@@ -76,7 +76,10 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   (repo `streaming/deck/stream-app.sh`). It streams 3840×2160 @ 60, 150 Mbps when anything is on
   DP-1 (the dock), else 1280×800 @ 60, 80 Mbps, HEVC, fullscreen, `--quit-after`,
   `--no-multi-controller` (every pad, the Deck's own and a Steam Controller when docked, is player 1). Log:
-  `~/.local/state/stream-app.log` (last run only). The shortcut **Grand Theft Auto VI**
+  `~/.local/state/stream-app.log` (last run only). Moonlight does not exit when a stream ends (it
+  stays on its window or a "connection closed" dialog), so Steam kept the shortcut "running" and the
+  next Play hung on *Launching*. The script closes Moonlight once its log shows `Cleaning up platform`.
+  A stuck tile: `SteamClient.Apps.TerminateApp(<gameid>, false)` through CEF, or restart Steam. The shortcut **Grand Theft Auto VI**
   (appid 3393671751) was added through Steam's CEF (`SteamClient.Apps.AddShortcut`, then
   `SetShortcutExe` / `SetShortcutLaunchOptions`). Set artwork with the SteamGridDB plugin.
 - **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
