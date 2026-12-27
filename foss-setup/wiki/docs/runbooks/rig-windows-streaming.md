@@ -74,7 +74,8 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   apply as for any stream.
 - **Deck:** a non-Steam shortcut runs `~/.local/bin/stream-app.sh "<app name>"`
   (repo `streaming/deck/stream-app.sh`). It streams 3840×2160 @ 60, 150 Mbps when anything is on
-  DP-1 (the dock), else 1280×800 @ 60, 80 Mbps, HEVC, fullscreen, `--quit-after`. Log:
+  DP-1 (the dock), else 1280×800 @ 60, 80 Mbps, HEVC, fullscreen, `--quit-after`,
+  `--no-multi-controller` (every pad, the Deck's own and a Steam Controller when docked, is player 1). Log:
   `~/.local/state/stream-app.log` (last run only). The shortcut **Grand Theft Auto VI**
   (appid 3393671751) was added through Steam's CEF (`SteamClient.Apps.AddShortcut`, then
   `SetShortcutExe` / `SetShortcutLaunchOptions`). Set artwork with the SteamGridDB plugin.

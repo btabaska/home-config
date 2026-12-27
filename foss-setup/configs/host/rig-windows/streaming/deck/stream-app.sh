@@ -7,6 +7,8 @@
 #
 # Same profiles as MoonDeck's: docked (any external display on DP-1, the dock's HDMI included) =
 # 3840x2160 @ 60, 150 Mbps; handheld = 1280x800 @ 60, 80 Mbps. HEVC, fullscreen.
+# --no-multi-controller: every pad on the Deck (its own controls, a Steam Controller when docked)
+# drives player 1, so a single-player game answers whichever one you pick up.
 # --quit-after: quitting from Moonlight's menu closes the game on the host. Steam's Exit game kills
 # Moonlight instead; the host app's terminate-on-pause closes the game then.
 # Live copy: /home/deck/.local/bin/stream-app.sh. Repo: configs/host/rig-windows/streaming/deck/.
@@ -23,4 +25,4 @@ else
 fi
 echo "$(date -Is) $app on $host, $profile" >"$log" # one run's log only
 exec flatpak run com.moonlight_stream.Moonlight stream "$host" "$app" "${mode[@]}" \
-    --video-codec HEVC --display-mode fullscreen --quit-after >>"$log" 2>&1
+    --video-codec HEVC --display-mode fullscreen --no-multi-controller --quit-after >>"$log" 2>&1
