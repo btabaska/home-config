@@ -87,14 +87,14 @@ DEFAULTS = {
     'local_weight': 3,       # his ask 12-24 ("raise the weight of local stories"): added to news about Rochester and
                              # Western New York, which also gets its own top 5 slots instead of its topic's
     'engine': 'profile',     # read-32: profile = the reader profile ranks in small batches + story memory; classic = the old one call
-    'model': 'glimmer',      # the rig-win lane every paper call uses (12-26 A/B: Glimmer held old news back that fn-basalt
+    'model': 'glimmer-u',    # the rig-win lane every paper call uses (12-27: Glimmer 1.5 uncensored, his ask; 12-26 A/B: Glimmer held old news back that fn-basalt
                              # printed as #1, and ran 280 s to 391 s)
 }
 LIMITS = {'max_pages': (1, 20), 'repeat_days': (0, 30), 'more_headlines': (0, 30), 'comics': (0, 4),
           'top_per_topic': (1, 5), 'shown_per_topic': (1, 30), 'shown_min_score': (1, 10), 'reporter_max': (0, 15),
           'local_weight': (0, 6)}
 CHOICES = {'movie_details': ('first_time', 'always', 'never'), 'engine': ('profile', 'classic'),
-           'model': ('glimmer', 'fn-basalt')}
+           'model': ('glimmer-u', 'glimmer', 'fn-basalt')}
 SAY = {'max_pages': 'Most pages before the type shrinks',
        'color': 'Print in color',
        'repeat_days': 'Days a story stays off the paper after it ran (unless there is real news)',
@@ -114,7 +114,8 @@ SAY = {'max_pages': 'Most pages before the type shrinks',
        'model': 'The model that edits the paper (on rig-win)'}
 ENGINE_SAY = {'profile': 'With your reader profile and story memory (new, Dec 2026)',
               'classic': 'The old way: one ranking call and headline matching'}
-MODEL_SAY = {'glimmer': 'Glimmer (won the Dec 26 test)', 'fn-basalt': 'Basalt Flash Next (the model until Dec 26)'}
+MODEL_SAY = {'glimmer-u': 'Glimmer 1.5 uncensored (from Dec 27)', 'glimmer': 'Glimmer (won the Dec 26 test)',
+             'fn-basalt': 'Basalt Flash Next (the model until Dec 26)'}
 MOVIE_SAY = {'first_time': 'Full details the first time in a week, then one line', 'always': 'Full details every time',
              'never': 'One line every time'}
 PRIORITIES = ('high', 'normal', 'low', 'avoid')  # long-term guidance, as the ranking prompt reads it

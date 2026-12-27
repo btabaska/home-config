@@ -326,6 +326,35 @@ lines; one "Something new" exploration slot in the top 5; no story numbers on th
 - Check `today-profile-engine` now also fails on a held or cut story in the top 5, or when the first top story's
   `/s/` page does not load; it prints held= cut=.
 
+### 2026-12-27: Glimmer 1.5 uncensored and the house style (his ask: "the tone comes across as a newspaper editor")
+- **Model.** Every paper call uses the `/admin#front` setting `model`, now `glimmer-u` (Glimmer 1.5 uncensored, the
+  OS-Software Heretic INT4 Q4_K with Meta's DFlash-2 drafter; lane facts in `runbooks/basalt-lanes.md`). `glimmer`
+  and `fn-basalt` stay as choices to switch back. `reporter.py` and the naturalist note used to hard-wire `strata`;
+  they read the setting now too. The five bots' Hermes chat model (`paperboy`, `reporter`, `chef`, `rochester`,
+  `naturalist` config.yaml) is `glimmer-u` at 262144 context, `strata` still listed; vision stays `q4u`. The default
+  profile's 05:00 "Blog Updates" job (the summaries the site reads) is pinned to `glimmer-u` (`hermes cron edit
+  --model`); his own Desktop chat model is untouched. Calls that run at the lane's high effort got `max_tokens`
+  16000 (glimmer-u can think 4000+ tokens before a long answer).
+- **House style.** `~/.hermes/scripts/house_style.py` `STYLE` is the paper's voice (plain, exact, third person for
+  news, claims attributed, no hype words, no exclamation marks, no teasers). It is read into the reporter, Rochester
+  (events "why" = listings style, neighborhood summary = local news brief), naturalist (outdoors column, not
+  poetry), Chef's pick line (food editor's note) and the copy desk; `daily-news-brief/references/brief-spec.md` has
+  a matching "Voice" section; each paper bot's SOUL.md names its newspaper role (editor, wire reporter, food
+  editor, local editor, outdoors columnist) under HOW YOU TALK. Change the voice in house_style.py, not per prompt.
+- **Copy desk.** `today-paper.py copy_desk()` runs once after `plan_for`: one call (effort low) over every headline
+  and summary that will print; it rewords only teasers, first-person lines, pull quotes, forum titles and site tags
+  (`| Exclusive`), headlines in sentence case. `faithful()` drops any rewrite with a number or capitalized name the
+  original lacks, or under 60% of its word stems in the original; the outlet's words print then (logged
+  `[paper] copy desk: kept the original ...`). The rewrite lives only in `copy_headline` / `copy_summary` for the
+  render: ran.json, the site and story memory keep the outlet's headline. Model down = originals print. It also
+  cuts summaries over ~45 words to the sentences that carry the news (serial numbers, addresses, long quotes go;
+  on 12-26 that let 17 More headlines fit instead of 13) and attributes opinion pieces to the outlet's writer.
+  `SITE_TAG` strips "| Exclusive", "| Official Trailer" and the like in code, whatever the model returns. The
+  guard has caught a rewrite returned on the wrong row (12-27 test: the NAS story's text on the AI story).
+- Rochester: a recurring event (the same title on two dates) is picked once, on its soonest date. Chef's `why`
+  must give the practical reason (quick, one pot, make-ahead), never just the name and the day.
+- Previews: `TODAY_PAPER_DIR=<scratch> today-paper.py --no-print` writes the PDF there and leaves the real one alone.
+
 ## Chef and same-news repeats (2026-12-21, `read-31`)
 
 His asks: "a new bot ... called Chef that goes out and looks for recipes using Apple News (Serious Eats) and includes
