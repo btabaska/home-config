@@ -65,6 +65,7 @@ messages (the opencode shape). The 41 GB BF16 n-gram table stays memory-mapped i
 | `streaming/{sunshine.conf,apps.json}` | `C:\Program Files\Apollo\config\` (via `C:\rig\streaming\`) | stop `ApolloService`, copy, start |
 | `streaming/{gaming-mode,moondeck-cleanup}.ps1` | `C:\rig\streaming\` | copy; Vibepollo runs them as prep commands |
 | `streaming/gta6.ps1` | `C:\rig\streaming\` | copy; command of the Vibepollo `GTA VI` app (LarpCity) |
+| `streaming/larp-user.ps1` | `D:\games\LarpCity\Larp\user.ps1` (via `C:\rig\streaming\`) | copy; on a stream start, sets LarpCity's render size to the client's and borderless fullscreen |
 | `streaming/deck/stream-app.sh` | Deck `~/.local/bin/` | `ssh deck 'cat > ~/.local/bin/stream-app.sh'`; library shortcuts for games outside Steam |
 | `streaming/moondeck-buddy-settings.json` | `C:\rig\streaming\MoonDeckBuddy\bin\settings.json` | copy, restart the Buddy task |
 

@@ -6,7 +6,8 @@
 #   stream-app.sh "GTA VI"
 #
 # Same profiles as MoonDeck's: docked (any external display on DP-1, the dock's HDMI included) =
-# 3840x2160 @ 60, 150 Mbps; handheld = 1280x800 @ 60, 80 Mbps. HEVC, fullscreen.
+# 3840x2160 @ 60, 50 Mbps; handheld = 1280x800 @ 60, 80 Mbps. HEVC, fullscreen. Docked is not
+# MoonDeck's 150 Mbps: over the dock's Wi-Fi (-74 dBm) that dropped frames every second (2026-12-27).
 # --no-multi-controller: every pad on the Deck (its own controls, a Steam Controller when docked)
 # drives player 1, so a single-player game answers whichever one you pick up.
 # --quit-after: quitting from Moonlight's menu closes the game on the host. Steam's Exit game kills
@@ -22,7 +23,7 @@ log=$HOME/.local/state/stream-app.log
 mkdir -p "${log%/*}"
 
 if grep -qx connected /sys/class/drm/card*-DP-*/status 2>/dev/null; then
-    profile=docked mode=(--resolution 3840x2160 --fps 60 --bitrate 150000)
+    profile=docked mode=(--resolution 3840x2160 --fps 60 --bitrate 50000)
 else
     profile=handheld mode=(--resolution 1280x800 --fps 60 --bitrate 80000)
 fi

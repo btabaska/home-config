@@ -46,7 +46,7 @@ foreach ($n in 1..30) {
 }
 Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\MoonDeckBuddy.lnk" -ErrorAction SilentlyContinue
 
-Copy-Item "$src\gaming-mode.ps1", "$src\moondeck-cleanup.ps1", "$src\gta6.ps1", "$src\sunshine.conf", "$src\apps.json" $root -Force
+Copy-Item "$src\gaming-mode.ps1", "$src\moondeck-cleanup.ps1", "$src\gta6.ps1", "$src\larp-user.ps1", "$src\sunshine.conf", "$src\apps.json" $root -Force
 Copy-Item "$src\moondeck-buddy-settings.json" "$buddyDir\bin\settings.json" -Force
 Stop-Service ApolloService
 Copy-Item "$root\sunshine.conf", "$root\apps.json" $cfg -Force

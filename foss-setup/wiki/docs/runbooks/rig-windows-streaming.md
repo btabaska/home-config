@@ -68,12 +68,20 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   `C:\rig\streaming\gta6.ps1`, which calls LarpCity's `D:\games\LarpCity\Larp\bin\launch.ps1`
   directly. `series-x.cmd` ends in `pause` and would hold the stream open. The app's elevated
   prep command (`gta6.ps1 -CloseLeftover`) first closes a `larp.exe` left over from a desk
-  session. Unelevated, it could not end one. The app has `terminate-on-pause`, so the game
+  session. Unelevated, it could not end one. It also deletes a stale `cache\safe-mode.marker`.
+  A forced close leaves that marker behind, and the next start then waits on a **LARP crash
+  recovery** dialog that no controller can answer (a black screen on the Deck). Deleting it is
+  the dialog's own default, "start normally". The game renders at the size in its own
+  `data\*\settings.ini`, and the first stream saved 1280×800 there. So `gta6.ps1` passes the
+  client's size (`SUNSHINE_CLIENT_WIDTH/HEIGHT`, else the virtual display's) in
+  `RIG_STREAM_RESOLUTION`, and the Larp folder's `user.ps1` (repo `streaming/larp-user.ps1`)
+  turns it into `LARP_RESOLUTION` plus `LARP_DISPLAY_MODE=borderless`. `launch.ps1` clears
+  inherited `LARP_*` variables, and a desk start is untouched. The app has `terminate-on-pause`, so the game
   closes when Moonlight drops (Steam's Exit game kills Moonlight). That includes the Deck sleeping
   or losing Wi-Fi mid-game, so save before you put it down. Gaming mode and the virtual display
   apply as for any stream.
 - **Deck:** a non-Steam shortcut runs `~/.local/bin/stream-app.sh "<app name>"`
-  (repo `streaming/deck/stream-app.sh`). It streams 3840×2160 @ 60, 150 Mbps when anything is on
+  (repo `streaming/deck/stream-app.sh`). It streams 3840×2160 @ 60, 50 Mbps when anything is on
   DP-1 (the dock), else 1280×800 @ 60, 80 Mbps, HEVC, fullscreen, `--quit-after`,
   `--no-multi-controller` (every pad, the Deck's own and a Steam Controller when docked, is player 1). Log:
   `~/.local/state/stream-app.log` (last run only). Moonlight does not exit when a stream ends (it
@@ -84,9 +92,9 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   `SetShortcutExe` / `SetShortcutLaunchOptions`). Set artwork with the SteamGridDB plugin.
 - **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
   Exit game.
-- **Fullscreen:** LarpCity opens windowed until you press Alt+Enter once (or pick the display
-  mode in F10). It keeps that for the next start. `LARP_DISPLAY_MODE=borderless` in the Larp
-  folder's `user.env` forces it, for desk sessions too.
+- **Bitrate:** docked is 50 Mbps, not MoonDeck's 150. Over the dock's Wi-Fi (−74 dBm), 150 Mbps
+  dropped frames every second (a black screen waiting on keyframes). Use the dock's Ethernet on the
+  192.168.10.x LAN.
 - **Another game:** add a Vibepollo app whose command waits for the game, then a Deck shortcut
   with that app's name as the launch option.
 
