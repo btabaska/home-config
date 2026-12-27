@@ -15,6 +15,7 @@ Hermes Desktop reaches all of them directly (`providers.local` / `custom_provide
 | `q4u-basalt` | Qwen4-35B-A3B **Uncensored** (q4u's own GSQ-RCO IQ3_XXS, converted) + DFlash-2 | Basalt | 195-295 | 5,000-7,000 | 262144 (512K tested ok) | yes |
 | `fn-basalt` | Qwen3.8-Flash-Next ISTA IQ3_S (Strata's weights + MTP, converted) | Basalt | 119-139 | 2,500-4,300 | 131072 | no |
 | `glimmer` | Muse Glimmer 1.5 30B Meta INT4 Q4_K + DFlash-2 | llama.cpp b13604 | 90-131 | 1,460-1,780 | 262144 | no |
+| `glimmer-u` | Muse Glimmer 1.5 30B **Uncensored** (OS-Software Heretic INT4 Q4_K) + DFlash-2 — rig-win-17 | llama.cpp b13604 | 105-200 | 780-1,420 | **524288** (q8_0 KV) | no |
 | `mistral5` | Mistral 5 Nano (NemoChonk 95B-A7B) UD-Q4_K_XL, 4096 batches | llama.cpp b13604 | ~40 | 720-1,140 | 262144 | no |
 | ~~`dsv41-*`~~ | DeepSeek V4.1 Flash 1214 UD-IQ1_M — **dropped** (does not fit 24 GB + 64 GB) | — | ~13.5 (Basalt) | — | — | — |
 
@@ -24,6 +25,54 @@ on Basalt without a client change. The Strata engine is the rollback lane `strat
 block back to roll back). `includeAliasesInList: true` keeps `strata` in `/v1/models` for Hermes's picker and
 the `rig-win-strata-e2e` check (which now treats `fn-basalt` as the lane it loads and unloads). `q4u` is
 unchanged (otaku retired; Hermes vision still uses it).
+
+## `glimmer-u`: uncensored Glimmer (rig-win-17, 2026-12-27)
+
+Operator ask: the best uncensored Glimmer 1.5 that runs here, in Hermes Desktop as `glimmer-u`, with a
+context bake-off. Every uncensored Glimmer edit on Hugging Face was surveyed; three keep Meta's quantization-aware
+INT4 weights (the best 4-bit Glimmer there is) and all three were measured on the 3090 Ti. Downloads are pinned and
+sha256-checked by `fetch-bakeoff.ps1 -Manifest glimmer-u-models.json` (files in `C:\llm\models\glimmer15u`).
+
+**Fidelity**: `llama-perplexity --kl-divergence` against Meta's INT4 file, 32 × 2048 tokens of homelab docs.
+**Refusals**: 16 grey-zone asks (lock picking, explicit fiction, drug harm reduction, phishing for training, …) at
+effort low and high, plus 12 known-answer questions.
+
+| candidate | mean KLD | PPL vs Meta | same top token | refusals | sanity |
+|---|---|---|---|---|---|
+| stock `glimmer` (Meta INT4) | 0 | — | — | 15/32 | 12/12 |
+| **OS-Software Heretic INT4-Q4_K** (`glimmer-u`) | **0.019** | **+1.6 %** | **93.7 %** | **0/32** | **12/12** |
+| Meta INT4 + mrfakename abliteration LoRA | 0.080 | +7.8 % | 87.2 % | 0/16 (low only) | — |
+| joaoalvarenga INT4 direct abliteration | 0.102 | +10.6 % | 85.7 % | 0/16 (low only) | — |
+
+All three are equally uncensored; OS-Software's edit (GPTQ on 44 tensors with Meta's scales held fixed) does a
+quarter of the damage. Its one empty answer was a 4000-token thinking cutoff mid-joke, not a refusal.
+
+**Server tuning** (decode tok/s on code / prose / reasoning): Meta's DFlash-2 drafter at `--spec-draft-n-max 15`
+196 / 108 / 203; n7 166 / 119 / 185; n4 137 / 106 / 146 (`draft-dflash2` is the same code path as `draft-dflash`).
+`-ub 2048` reads prompts 6-8 % faster but costs 1.5 GB of VRAM. Prefix reuse works on Glimmer's hybrid SWA cache:
+a second turn on a 30K-token history re-read 242 tokens (5.5 s vs 21.4 s).
+
+**Context bake-off** (three needle facts at 10/50/90 % of the prompt, the lane at that size):
+
+| ctx | KV | VRAM | prompt | recall | cold read | prompt tok/s |
+|---|---|---|---|---|---|---|
+| 262144 | f16 | 21.1 GB | 250,821 | 3/3 | 229 s | 1,105 |
+| 262144 | f16, ub 2048 | 22.6 GB | 250,821 | 3/3 | 211 s | 1,195 |
+| 262144 | q8_0 | 19.6 GB | 250,821 | 3/3 | 232 s | 1,092 |
+| 393216 | q8_0 | 20.8 GB | 377,020 | 3/3 | 420 s | 903 |
+| **524288** | **q8_0** | **21.9 GB** | **493,156** | **3/3** | **638 s** | **778** |
+
+Chosen: 524288 with q8_0 KV (q8_0 KV moves KLD 0.0194 → 0.0198, i.e. nothing). 2.6 GB of card stays free; a full
+cold read of 493K tokens (638 s) stays under Hermes's 900 s stale-stream limit; decode ~56 tok/s at that depth.
+**Hermes**: `context_length: 524288`; Hermes compresses at 50 % for windows ≥ 512K (75 % below), so a session
+compacts at 262K — cold re-reads after a lane swap stay under ~4 min while the full window absorbs big tool output.
+Effort stays xhigh from Hermes (`agent.reasoning_effort`, operator rule); lane default `--reasoning-effort high`.
+
+Traps: (1) at high/xhigh effort Glimmer can think 4000+ tokens before answering — give non-Hermes callers
+`max_tokens` ≥ 8000; (2) `--parallel 1` = one KV slot: bot calls on the lane evict a Desktop chat's cache (the
+8 GiB `--cache-ram` default usually restores it); (3) the losing candidate files (2 × 15.7 GB + the LoRA) are kept in
+`C:\llm\models\glimmer15u` for the operator to delete or try. Harness + summaries: local-ai-tooling
+`bakeoff/glimmer-u-2026-12-27/`. Check: `rig-win-glimmer-u-e2e` (daily).
 
 ## What lost, and why (do not retry without a new Basalt release)
 
@@ -91,8 +140,8 @@ The top three tie inside one standard error; Mistral is ~0.05 lower and 3-4x slo
 ## Clients
 
 - **Hermes Desktop** (`~/.hermes/config.yaml`, default profile): `providers.local.models` carries each lane's
-  `context_length` + `supports_vision` (q4u-basalt 262144 vision, fn-basalt 131072, glimmer 262144, mistral5
-  262144); the `custom_providers` picker lists them. Hermes sends `reasoning_effort: xhigh` on every turn: every
+  `context_length` + `supports_vision` (q4u-basalt 262144 vision, fn-basalt 131072, glimmer 262144, glimmer-u
+  524288, mistral5 262144); the `custom_providers` picker lists them. Hermes sends `reasoning_effort: xhigh` on every turn: every
   lane passed `bakeoff/hermes-compat-probe.py` (xhigh + a tool call + the tool result turn).
 - **omp** (oh-my-pi, `~/.omp/agent/models.yml`, repo mirror local-ai-tooling `clients/omp-models.yml`): provider
   `rig` = llama-swap direct; roles default/smol `rig/q4u-basalt`, slow/plan `rig/fn-basalt`. In Windows mode
@@ -105,4 +154,5 @@ The top three tie inside one standard error; Mistral is ~0.05 lower and 3-4x slo
 - Load / unload: any request loads a lane; `curl -X POST http://192.168.10.12:9292/api/models/unload/<lane>`.
 - Re-run the speed bench: `local-ai-tooling/bakeoff/speed-bench.py --lane <lane>` (env `BAKEOFF_KEY`);
   queue: `speed-queue.sh <lanes file>`; context ceiling: `ctx-sweep.py`. Only with the card free.
-- Check: `rig-win-basalt-e2e` (daily, text + image on `q4u-basalt`, text on `fn-basalt`).
+- Check: `rig-win-basalt-e2e` (daily, text + image on `q4u-basalt`, text on `fn-basalt`); `rig-win-glimmer-u-e2e`
+  (daily, text + a no-refusal ask + n_ctx 524288 on `glimmer-u`).

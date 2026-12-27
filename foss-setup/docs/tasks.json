@@ -15951,6 +15951,30 @@
   "runbook": "wiki/docs/runbooks/basalt-lanes.md"
  },
  {
+  "id": "rig-win-17",
+  "title": "Uncensored Glimmer 1.5 on rig-win: glimmer-u lane (OS-Software Heretic INT4, 512K ctx) in Hermes Desktop + context bake-off",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-16"
+  ],
+  "estimate": "1 night",
+  "required": false,
+  "track": "ops",
+  "run": 17,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-26. Surveyed every uncensored Glimmer 1.5 edit; measured the three that keep Meta's QAD INT4 weights against Meta's INT4 (llama-perplexity KLD) + 16 grey-zone refusal asks x 2 efforts + 12 sanity questions. Winner OS-Software Heretic INT4-Q4_K: KLD 0.019 / PPL +1.6 % (mrfakename LoRA 0.080, joaoalvarenga 0.102), refusals 0/32 (stock 15/32), 12/12 sanity. Tuned on the 3090 Ti: DFlash-2 n-max 15 best (code 196, reasoning 203, prose 108 tok/s), prefix reuse ok on the SWA cache. Context bake-off (3 needles near the end): 262144 f16/q8_0, 393216 q8_0, 524288 q8_0 all 3/3; chose 524288 q8_0 (21.9 GB, 2.6 GB free, 493K cold read 638 s, q8_0 KV KLD +0.0004). llama-swap lane glimmer-u; Hermes Desktop providers.local + custom_providers glimmer-u context_length 524288 (Hermes compresses at 262K for >=512K windows); passed the Hermes compat probe (xhigh + tool call) and a real Hermes turn. New daily check rig-win-glimmer-u-e2e.",
+  "steps": [
+   "DONE: survey + fetch (pinned, sha256) the uncensored Glimmer candidates; KLD + refusal + sanity screen; pick OS-Software Heretic INT4",
+   "DONE: drafter / batch / prefix-reuse tuning and the 256K-512K context bake-off; lane glimmer-u at 524288 q8_0",
+   "DONE: Hermes Desktop picker + per-model context_length; compat probe + real Hermes turn; check rig-win-glimmer-u-e2e",
+   "operator: delete or keep the two losing candidate GGUFs in C:\\llm\\models\\glimmer15u (2 x 15.7 GB + LoRA)",
+   "paper session: move the paper bots from glimmer to glimmer-u (told it the lane is ready)"
+  ],
+  "runbook": "wiki/docs/runbooks/basalt-lanes.md"
+ },
+ {
   "id": "read-28",
   "track": "reading",
   "title": "today.tabaska.us: personal daily newspaper (ranked front page + More/Less/Block feedback that becomes rules + printed paper at 07:40 + Rochester bot for local events and movies)",

@@ -125,6 +125,22 @@ checks:
     task_id: rig-win-16
     runbook: wiki/docs/runbooks/basalt-lanes.md
 
+  # Uncensored Glimmer lane (rig-win-17, 2026-12-27): what Hermes Desktop's `glimmer-u` picks. A text turn, an ask
+  # stock Glimmer refuses (lock picking) must get a real answer, and the lane must serve the 524288 context that
+  # Hermes's providers.local.models.glimmer-u.context_length promises (a smaller n_ctx = silently cut chats).
+  - id: rig-win-glimmer-u-e2e
+    tier: daily
+    name: "rig Windows mode: glimmer-u (uncensored Glimmer 1.5) answers, does not refuse, serves the 512K context Hermes expects"
+    host: mini
+    rig_mode: windows
+    skip_while_streaming: true
+    timeout: 900
+    cmd: bash /opt/verification/bin/rig-win-glimmer-u-e2e.sh
+    expect: '^RIGWIN_GLIMMERU_OK '
+    severity: warn
+    task_id: rig-win-17
+    runbook: wiki/docs/runbooks/basalt-lanes.md
+
   # WhisperX speech-to-text lane (rig-win-09, 2026-12-11): what Hermes' audio-tools skill calls.
   # Two-voice sample -> llama-swap `whisperx` -> WSL docker lane; all sentences, "Kaelyn" spelled
   # right (2026-12-18 household-name fix), + 2 speakers.

@@ -1,0 +1,23 @@
+[
+ {
+  "worker": "G",
+  "url": "https://huggingface.co/mrfakename/Muse-Glimmer-1.5-30B-abliterated-GGUF/resolve/765cb7ae2727d12af19b7b1ab97ff3bab1cf8e64/abliteration-lora.gguf",
+  "out": "C:/llm/models/glimmer15u/mrfakename-abliteration-lora.gguf",
+  "size": 15563232,
+  "sha": "97a585bd2b44ab335f3612791dc581679fbf6e980e3a3c77fcbbdcc90a64a123"
+ },
+ {
+  "worker": "G",
+  "url": "https://huggingface.co/OS-Software/Muse-Glimmer-1.5-30B-Uncensored-Heretic-GGUF/resolve/cc28c1851d8b9e28f606af13fcb6f069931a8760/Muse-Glimmer-1.5-30B-Uncensored-Heretic-INT4-Q4_K.gguf",
+  "out": "C:/llm/models/glimmer15u/Muse-Glimmer-1.5-30B-Uncensored-Heretic-INT4-Q4_K.gguf",
+  "size": 15686273440,
+  "sha": "27a5b5177fc5c92265662805bb394178d4e9fc80e60d69194e10fedfc49cd6de"
+ },
+ {
+  "worker": "H",
+  "url": "https://huggingface.co/joaoalvarenga/Muse-Glimmer-1.5-30B-GGUF-uncensored/resolve/6f336a8c48a080c430df90e3987da1d4f4e41495/Muse-Glimmer-1.5-30B-INT4-Q4_K-uncensored.gguf",
+  "out": "C:/llm/models/glimmer15u/Muse-Glimmer-1.5-30B-INT4-Q4_K-uncensored.gguf",
+  "size": 15686273440,
+  "sha": "24ae7b3e9eee2b13932d996ede469c20011618a8e29ca7e631757fc34ea0c3e7"
+ }
+]

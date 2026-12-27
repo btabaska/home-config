@@ -3,14 +3,15 @@
 # pinned in the URLs; resumable (curl -C -); a re-run skips files with a matching .sha256-ok.
 # Two workers (A = Basalt packs, B = GGUFs) run as separate one-shot scheduled tasks so the
 # downloads outlive the ssh session. Log: C:\llm\basalt\logs\fetch-<worker>.log
-param([Parameter(Mandatory)][string]$Worker)
+# -Manifest picks another list in this folder (glimmer-u-models.json = the uncensored Glimmer candidates).
+param([Parameter(Mandatory)][string]$Worker, [string]$Manifest = "bakeoff-models.json")
 $ErrorActionPreference = "Stop"
 $logDir = "C:\llm\basalt\logs"
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $log = Join-Path $logDir "fetch-$Worker.log"
 function Log($m) { "$(Get-Date -Format s) $m" | Add-Content -LiteralPath $log }
 
-$list = Get-Content -Raw (Join-Path $PSScriptRoot "bakeoff-models.json") | ConvertFrom-Json
+$list = Get-Content -Raw (Join-Path $PSScriptRoot $Manifest) | ConvertFrom-Json
 Log "start worker $Worker"
 foreach ($f in ($list | Where-Object { $_.worker -eq $Worker })) {
     $path = $f.out -replace '/', '\'

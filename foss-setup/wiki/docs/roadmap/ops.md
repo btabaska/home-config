@@ -1,6 +1,6 @@
 # Roadmap — ops
 
-66 task(s). Status mirrors `docs/progress.json` (the source of truth).
+67 task(s). Status mirrors `docs/progress.json` (the source of truth).
 
 | Task | Title | Status | Effort |
 |---|---|---|---|
@@ -65,6 +65,7 @@
 | `rig-win-14` | Civitai LoRAs for InvokeAI: fetch-civitai-loras.sh (token stays on the Mac) + Z-Image NSFW Unlocked LoRA (V1) | ✅ done | 30 min |
 | `rig-win-15` | InvokeAI full model set: uncensored FLUX.2 Klein 9B edit/generate, Krea-2 Turbo, a text LLM for Expand Prompt + the phone's Improve/Fix, and upscalers | ✅ done | half day |
 | `rig-win-16` | Five-way local model bake-off on rig-win: Basalt-Ampere engine + Glimmer 1.5, Qwen4, Qwen Flash Next, Mistral 5 Nano, DeepSeek V4.1 Flash, wired into Hermes Desktop | ✅ done | 1-2 days |
+| `rig-win-17` | Uncensored Glimmer 1.5 on rig-win: glimmer-u lane (OS-Software Heretic INT4, 512K ctx) in Hermes Desktop + context bake-off | ✅ done | 1 night |
 | `sbom-01` | Deploy OWASP Dependency-Track v5 (the SBOM / vulnerability dashboard) | 🗑️ retired | 45-60 min |
 | `sbom-02` | Nightly SBOMs with Syft + Grype, uploaded to Dependency-Track | 🗑️ retired | 45-60 min/host |
 | `sbom-03` | Track /etc in Git with etckeeper (auto-commit on every package op) | ✅ done | 30-45 min/host |

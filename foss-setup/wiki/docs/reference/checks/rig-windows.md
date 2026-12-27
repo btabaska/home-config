@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 20 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 21 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -88,6 +88,17 @@ rig Windows mode: Basalt-Ampere lanes q4u-basalt (text + image) and fn-basalt (t
 
 ```bash
 bash /opt/verification/bin/rig-win-basalt-e2e.sh
+```
+
+## `rig-win-glimmer-u-e2e`
+
+rig Windows mode: glimmer-u (uncensored Glimmer 1.5) answers, does not refuse, serves the 512K context Hermes expects
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-17` · **enabled:** True
+- **expects:** `^RIGWIN_GLIMMERU_OK `
+
+```bash
+bash /opt/verification/bin/rig-win-glimmer-u-e2e.sh
 ```
 
 ## `rig-win-whisperx-e2e`

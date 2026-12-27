@@ -1,6 +1,6 @@
 # Verification checks
 
-Every acceptance/regression check the fleet runs — **446 checks across 44 domains**, generated from `verification/checks.d/` by `scripts/docs/gen-checks-pages.py`. These probe OUTCOMES (does the user-visible result work), not just liveness. See the [Verification runbook](../../runbooks/verification.md) and [Acceptance-testing framework](../../runbooks/acceptance-testing.md).
+Every acceptance/regression check the fleet runs — **447 checks across 44 domains**, generated from `verification/checks.d/` by `scripts/docs/gen-checks-pages.py`. These probe OUTCOMES (does the user-visible result work), not just liveness. See the [Verification runbook](../../runbooks/verification.md) and [Acceptance-testing framework](../../runbooks/acceptance-testing.md).
 
 | Domain | Checks | crit | warn |
 |---|---|---|---|
@@ -39,7 +39,7 @@ Every acceptance/regression check the fleet runs — **446 checks across 44 doma
 | [rig](rig.md) | 32 | 2 | 30 |
 | [rig-host-stability](rig-host-stability.md) | 7 | 1 | 6 |
 | [rig-immich-ml](rig-immich-ml.md) | 5 | 1 | 4 |
-| [rig-windows](rig-windows.md) | 20 | 1 | 19 |
+| [rig-windows](rig-windows.md) | 21 | 1 | 20 |
 | [secrets](secrets.md) | 7 | 4 | 3 |
 | [seedbox](seedbox.md) | 13 | 5 | 8 |
 | [soularr-backlog](soularr-backlog.md) | 2 | 0 | 2 |
@@ -49,4 +49,4 @@ Every acceptance/regression check the fleet runs — **446 checks across 44 doma
 | [verification-env-integrity](verification-env-integrity.md) | 2 | 2 | 0 |
 | [verification-self](verification-self.md) | 7 | 0 | 7 |
 
-_Total: 446 checks._
+_Total: 447 checks._
