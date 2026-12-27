@@ -20,6 +20,8 @@ Output: STALEQ_OK stale=0 checked=N | STALEQ_BAD stale=X: [arr] title (age d); .
 import json
 import os
 import sys
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
@@ -40,8 +42,16 @@ def queue(base, ver, key):
     url = (base.rstrip("/") + f"/api/{ver}/queue?pageSize=500"
            "&includeUnknownSeriesItems=true&includeUnknownMovieItems=true")
     req = urllib.request.Request(url, headers={"X-Api-Key": key})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.loads(r.read()).get("records", [])
+    # Retry 5xx: lidarr intermittently 500s on SQLite "database is locked"
+    # (2026-12-26/27) — a transient lock must not fail the check.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read()).get("records", [])
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == 2:
+                raise
+            time.sleep(3 * (attempt + 1))
 
 
 def age_s(added, now):
