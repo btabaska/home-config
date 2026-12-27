@@ -90,6 +90,14 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   A stuck tile: `SteamClient.Apps.TerminateApp(<gameid>, false)` through CEF, or restart Steam. The shortcut **Grand Theft Auto VI**
   (appid 3393671751) was added through Steam's CEF (`SteamClient.Apps.AddShortcut`, then
   `SetShortcutExe` / `SetShortcutLaunchOptions`). Set artwork with the SteamGridDB plugin.
+- **Picture:** the shortcut's Steam *Game Resolution* must be **Native**
+  (`SteamClient.Apps.SetAppResolutionOverride(3393671751, "Native")`, set 2026-12-27). On "Default",
+  Steam gave Moonlight a 1280×720 window when docked and squeezed the 4K stream into it (low-res and
+  jagged). The Deck itself outputs 3840×2160 @ 60 to the LG. Steam's own menus draw at 1080p, which is normal.
+  The game's settings (`D:\games\LarpCity\Larp\data\7952987A\settings.ini`, F10 in game; backups beside it)
+  are DLSS Quality (it loads in a stream session; refused only without a display), `sync_interval = 1` (the
+  game's 2 can lock 30 fps), motion blur off, Reflex on, 60 fps cap. The NVIDIA shader heap is 2048 MiB
+  (`larp.exe nv-profile`). Native 4K with the game's own TAA ran at about 36 to 40 fps.
 - **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
   Exit game.
 - **Bitrate:** docked is 80 Mbps, not MoonDeck's 150. The dock's Ethernet links at 100 Mbps, and over its Wi-Fi (−74 dBm) 150 Mbps
