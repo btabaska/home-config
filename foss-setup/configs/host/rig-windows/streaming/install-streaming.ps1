@@ -3,7 +3,7 @@
 # Idempotent: re-running reinstalls the pinned versions and re-applies the config.
 #   - Vibepollo 2.18.9 (Apollo/Sunshine fork, service ApolloService, web UI :47990)
 #   - MoonDeck Buddy 1.11.0 (host half of the Deck's MoonDeck plugin, :59999, tray app)
-#   - config: sunshine.conf + apps.json (Vibepollo), gaming-mode.ps1 + moondeck-cleanup.ps1
+#   - config: sunshine.conf + apps.json (Vibepollo), gaming-mode.ps1 + moondeck-cleanup.ps1 + gta6.ps1
 #   - task \rig\rig-moondeck-buddy (at logon, interactive: Buddy must see the user's Steam)
 #   - firewall rule 'MoonDeck Buddy (LAN)' (59999 from the LAN only)
 # NOT done here (secrets / one-time): the Vibepollo web login (`sunshine.exe --creds admin <pw>`,
@@ -46,7 +46,7 @@ foreach ($n in 1..30) {
 }
 Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\MoonDeckBuddy.lnk" -ErrorAction SilentlyContinue
 
-Copy-Item "$src\gaming-mode.ps1", "$src\moondeck-cleanup.ps1", "$src\sunshine.conf", "$src\apps.json" $root -Force
+Copy-Item "$src\gaming-mode.ps1", "$src\moondeck-cleanup.ps1", "$src\gta6.ps1", "$src\sunshine.conf", "$src\apps.json" $root -Force
 Copy-Item "$src\moondeck-buddy-settings.json" "$buddyDir\bin\settings.json" -Force
 Stop-Service ApolloService
 Copy-Item "$root\sunshine.conf", "$root\apps.json" $cfg -Force

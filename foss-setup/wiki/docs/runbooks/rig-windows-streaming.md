@@ -46,7 +46,7 @@ Steam Deck (Gaming Mode)                                 rig, Windows 11 (192.16
 | Vibepollo 2.18.9 | `C:\Program Files\Apollo` (config `config\sunshine.conf`, `config\apps.json`, logs `config\logs\`), web UI `https://192.168.10.12:47990` (user `admin`, vault `apollo_windows.*`) |
 | MoonDeck Buddy 1.11.0 | `C:\rig\streaming\MoonDeckBuddy\bin` (`settings.json`, `clients.json` = paired MoonDeck ids, logs `moondeckbuddy.log`, `moondeckstream.log`) |
 | Gaming mode | `C:\rig\streaming\gaming-mode.ps1`, log `C:\rig\streaming\logs\gaming-mode.log`, marker `C:\rig\streaming\state\gaming.json` while a stream runs |
-| Deck | Moonlight flatpak 6.1.0; MoonDeck 1.13.0, settings `~/.config/moondeck/settings.json` (host `DESKTOP-9TRFOI4`, id `2705A91C-2288-C30B-0100-E42C2EC8EEEC`) |
+| Deck | Moonlight flatpak 6.1.0; MoonDeck 1.13.0, settings `~/.config/moondeck/settings.json` (host `DESKTOP-9TRFOI4`, id `2705A91C-2288-C30B-0100-E42C2EC8EEEC`); `~/.local/bin/stream-app.sh` for games outside Steam |
 
 ## Use it
 
@@ -57,6 +57,34 @@ Steam Deck (Gaming Mode)                                 rig, Windows 11 (192.16
 - **Plain Moonlight** (Desktop, Steam Big Picture) still works and gets the same virtual display,
   gaming mode and monitor switching. Quit from Moonlight's menu, or the session stays paused
   (below).
+
+## Games outside Steam (GTA VI through LarpCity)
+
+MoonDeck only launches games in the rig's Steam library. Its GameStream-app sync would cover other
+Vibepollo apps, but it needs Moonlight 6.2 and flathub still ships 6.1 (2026-12-27). So a game
+outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's library:
+
+- **Host:** the Vibepollo app runs a script that starts the game and waits for it. `GTA VI` runs
+  `C:\rig\streaming\gta6.ps1`, which calls LarpCity's `D:\games\LarpCity\Larp\bin\launch.ps1`
+  directly. `series-x.cmd` ends in `pause` and would hold the stream open. The app's elevated
+  prep command (`gta6.ps1 -CloseLeftover`) first closes a `larp.exe` left over from a desk
+  session. Unelevated, it could not end one. The app has `terminate-on-pause`, so the game
+  closes when Moonlight drops (Steam's Exit game kills Moonlight). That includes the Deck sleeping
+  or losing Wi-Fi mid-game, so save before you put it down. Gaming mode and the virtual display
+  apply as for any stream.
+- **Deck:** a non-Steam shortcut runs `~/.local/bin/stream-app.sh "<app name>"`
+  (repo `streaming/deck/stream-app.sh`). It streams 3840×2160 @ 60, 150 Mbps when anything is on
+  DP-1 (the dock), else 1280×800 @ 60, 80 Mbps, HEVC, fullscreen, `--quit-after`. Log:
+  `~/.local/state/stream-app.log` (last run only). The shortcut **Grand Theft Auto VI**
+  (appid 3393671751) was added through Steam's CEF (`SteamClient.Apps.AddShortcut`, then
+  `SetShortcutExe` / `SetShortcutLaunchOptions`). Set artwork with the SteamGridDB plugin.
+- **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
+  Exit game.
+- **Fullscreen:** LarpCity opens windowed until you press Alt+Enter once (or pick the display
+  mode in F10). It keeps that for the next start. `LARP_DISPLAY_MODE=borderless` in the Larp
+  folder's `user.env` forces it, for desk sessions too.
+- **Another game:** add a Vibepollo app whose command waits for the game, then a Deck shortcut
+  with that app's name as the launch option.
 
 ## Operate
 

@@ -39,6 +39,24 @@
             "working-dir": "C:\\rig\\streaming\\MoonDeckBuddy\\bin"
         },
         {
+            "auto-detach": false,
+            "cmd": "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\rig\\streaming\\gta6.ps1",
+            "exit-timeout": 10,
+            "image-path": "steam.png",
+            "name": "GTA VI",
+            "prep-cmd": [
+                {
+                    "do": "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\\rig\\streaming\\gta6.ps1 -CloseLeftover",
+                    "elevated": true,
+                    "undo": ""
+                }
+            ],
+            "terminate-on-pause": true,
+            "uuid": "18AF2E52-F308-4C55-920F-90A0998AAF56",
+            "wait-all": true,
+            "working-dir": "D:\\games\\LarpCity\\Larp"
+        },
+        {
             "image-path": "remote-session/remote-input.png",
             "name": "Remote Input",
             "uuid": "9a1c5a25-58fe-40e0-b9aa-7d3f00000006"
