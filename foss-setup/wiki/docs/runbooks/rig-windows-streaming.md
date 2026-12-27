@@ -81,7 +81,7 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   or losing Wi-Fi mid-game, so save before you put it down. Gaming mode and the virtual display
   apply as for any stream.
 - **Deck:** a non-Steam shortcut runs `~/.local/bin/stream-app.sh "<app name>"`
-  (repo `streaming/deck/stream-app.sh`). It streams 3840×2160 @ 60, 50 Mbps when anything is on
+  (repo `streaming/deck/stream-app.sh`). It streams 3840×2160 @ 60, 80 Mbps when anything is on
   DP-1 (the dock), else 1280×800 @ 60, 80 Mbps, HEVC, fullscreen, `--quit-after`,
   `--no-multi-controller` (every pad, the Deck's own and a Steam Controller when docked, is player 1). Log:
   `~/.local/state/stream-app.log` (last run only). Moonlight does not exit when a stream ends (it
@@ -92,7 +92,7 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   `SetShortcutExe` / `SetShortcutLaunchOptions`). Set artwork with the SteamGridDB plugin.
 - **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
   Exit game.
-- **Bitrate:** docked is 50 Mbps, not MoonDeck's 150. Over the dock's Wi-Fi (−74 dBm), 150 Mbps
+- **Bitrate:** docked is 80 Mbps, not MoonDeck's 150. The dock's Ethernet links at 100 Mbps, and over its Wi-Fi (−74 dBm) 150 Mbps
   dropped frames every second (a black screen waiting on keyframes). Use the dock's Ethernet on the
   192.168.10.x LAN.
 - **Another game:** add a Vibepollo app whose command waits for the game, then a Deck shortcut
