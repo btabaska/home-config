@@ -99,9 +99,12 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   game's 2 can lock 30 fps), motion blur off, Reflex on, 60 fps cap. The NVIDIA shader heap is 2048 MiB
   (`larp.exe nv-profile`). Native 4K with the game's own TAA ran at about 36 to 40 fps. The open world
   holds about 30 fps however light the GPU load (0.6 ms a frame waiting on the GPU, Reflex sleeping before
-  ticks). The limit is the title's own CPU work under LarpCity, like the console's 30 fps target, so
-  `frame_generation = 2x` / `frame_generator = fsr` (LarpCity's, fed the game's motion vectors) carries it
-  to 60. DLSS frame generation is not available on RTX 30. Lossless Scaling would be image-only and worse.
+  ticks). The limit is the title's own CPU work under LarpCity, like the console's 30 fps target. FSR
+  frame generation 2x was tried: it cost GPU time (26 fps base, 9.4 ms waiting on the GPU). The operator chose
+  a **locked 30 with motion blur**: `options.ini` `frame_rate = 30`, the title's own `sync_interval` (2) and
+  motion blur, frame generation off, DLSS Quality kept for headroom.
+  A bottom-left "Preset K / DLSS version / AppID" box is NVIDIA's DLSS debug indicator:
+  `HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore\ShowDlssIndicator` = 0 (was 1024; read at game start).
 - **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
   Exit game.
 - **Bitrate:** docked is 80 Mbps, not MoonDeck's 150. The dock's Ethernet links at 100 Mbps, and over its Wi-Fi (−74 dBm) 150 Mbps
