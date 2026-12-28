@@ -107,9 +107,13 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   `HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore\ShowDlssIndicator` = 0 (was 1024; read at game start).
 - **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
   Exit game.
-- **Bitrate:** docked is 80 Mbps, not MoonDeck's 150. The dock's Ethernet links at 100 Mbps, and over its Wi-Fi (−74 dBm) 150 Mbps
-  dropped frames every second (a black screen waiting on keyframes). Use the dock's Ethernet on the
-  192.168.10.x LAN.
+- **Bitrate:** docked is 80 Mbps, not MoonDeck's 150. At the first spot (Wi-Fi −74 dBm) 150 Mbps
+  dropped frames every second (a black screen waiting on keyframes). **Use Wi-Fi from the TV spot:**
+  at −65 dBm on 6 GHz (U6-Enterprise), 80 Mbps ran 7+ minutes of 4K with zero losses (2026-12-27).
+  The dock's Ethernet is no help: its ASIX AX88179A links at 100 Mbps with two different cables on
+  three switch ports (USB side is USB 3; switch side auto-negotiates; so the dock's port is the fault),
+  and a second dock tried has a 10/100-only Realtek RTL8152. On the USW-Lite-8-PoE only port 8 is on
+  Trusted; ports 5–7 are Default, so a cable there lands the Deck on 192.168.1.x.
 - **Another game:** add a Vibepollo app whose command waits for the game, then a Deck shortcut
   with that app's name as the launch option.
 
