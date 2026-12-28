@@ -142,7 +142,7 @@ cwa: book-ingest folder is being consumed (nothing stuck >20m)
 - **expects:** `^ingest=ok$`
 
 ```bash
-n=$(printf '%s\n' "$NAS_SUDO_PASSWORD" | ssh -o BatchMode=yes -o ConnectTimeout=10 nas "sudo -S -p '' find /volume1/docker/calibre-web-automated/ingest -type f -mmin +20 2>/dev/null | wc -l" 2>/dev/null); n=$(echo "$n" | tr -d ' '); [ "${n:-1}" = "0" ] && echo ingest=ok || echo ingest=STUCK:$n
+n=$(printf '%s\n' "$NAS_SUDO_PASSWORD" | ssh -o BatchMode=yes -o ConnectTimeout=10 nas "sudo -S -p '' find /volume1/docker/calibre-web-automated/ingest -type f -cmin +20 2>/dev/null | wc -l" 2>/dev/null); n=$(echo "$n" | tr -d ' '); [ "${n:-1}" = "0" ] && echo ingest=ok || echo ingest=STUCK:$n
 ```
 
 ## `radarr-movies-in-plex`
