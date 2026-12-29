@@ -107,7 +107,8 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   `HKLM\SOFTWARE\NVIDIA Corporation\Global\NGXCore\ShowDlssIndicator` = 0 (was 1024; read at game start).
 - **Play:** press Play on the shortcut. **Stop:** quit to the desktop in the game, or Steam button →
   Exit game.
-- **Bitrate:** docked is on a 150 Mbps trial (from 2026-12-27; back to 80 if it drops frames). At the first spot (Wi-Fi −74 dBm) 150 Mbps
+- **Bitrate:** docked is 80 Mbps, not MoonDeck's 150 (a 150 trial over TV-spot Wi-Fi, 2026-12-27,
+  was set back to 80 by the operator on 2026-12-28). At the first spot (Wi-Fi −74 dBm) 150 Mbps
   dropped frames every second (a black screen waiting on keyframes). **Use Wi-Fi from the TV spot:**
   at −65 dBm on 6 GHz (U6-Enterprise), 80 Mbps ran 7+ minutes of 4K with zero losses (2026-12-27).
   The dock's Ethernet is no help: its ASIX AX88179A links at 100 Mbps with two different cables on
