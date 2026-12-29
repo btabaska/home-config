@@ -821,6 +821,9 @@ checks:
   - id: komga-scheduler-live-libraries
     name: "Komga's running scheduler fires 0 scans against a deleted library id (fix-58 SH12 cause catch)"
     host: mini
+    # docker logs --since 168h takes ~16 s idle on the NAS and >60 s under the
+    # daily run's load (TIMEOUT 12-28 and 12-29), so give it headroom.
+    timeout: 180
     cmd: >-
       n=$(printf '%s\n' "$NAS_SUDO_PASSWORD"
       | ssh -o BatchMode=yes -o ConnectTimeout=10 nas
