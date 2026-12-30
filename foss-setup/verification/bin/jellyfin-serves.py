@@ -16,7 +16,7 @@ Env / args:
 """
 import argparse, json, os, sys, urllib.request, urllib.error
 
-def get(url, key, timeout=15, headers=None, rng=None):
+def get(url, key, timeout=30, headers=None, rng=None):
     h = {"X-Emby-Token": key}
     if headers:
         h.update(headers)
@@ -40,7 +40,7 @@ def main():
     # 1. library counts — proves the scan populated real content
     try:
         counts = json.load(get(base + "/Items/Counts", a.key))
-    except (urllib.error.URLError, urllib.error.HTTPError, ValueError) as e:
+    except (OSError, ValueError) as e:  # URLError/HTTPError/socket TimeoutError are OSErrors
         print("JELLYFIN_FAIL counts-unreachable %s" % e); return 1
     movies = counts.get("MovieCount", 0)
     episodes = counts.get("EpisodeCount", 0)
@@ -54,7 +54,7 @@ def main():
     try:
         q = "/Items?IncludeItemTypes=Movie&Recursive=true&Limit=1&Fields=MediaSources&SortBy=Random"
         items = json.load(get(base + q, a.key)).get("Items", [])
-    except (urllib.error.URLError, urllib.error.HTTPError, ValueError) as e:
+    except (OSError, ValueError) as e:  # URLError/HTTPError/socket TimeoutError are OSErrors
         print("JELLYFIN_FAIL items-query-failed %s" % e); return 1
     if not items:
         print("JELLYFIN_FAIL no-movie-items-returned"); return 1
@@ -73,7 +73,7 @@ def main():
         chunk = resp.read(2048)
     except urllib.error.HTTPError as e:
         code = e.code; chunk = b""
-    except urllib.error.URLError as e:
+    except OSError as e:
         print('JELLYFIN_FAIL stream-unreachable %s title="%s"' % (e, title)); return 1
     if code not in (200, 206) or len(chunk) == 0:
         print('JELLYFIN_FAIL stream code=%s bytes=%d title="%s"' % (code, len(chunk), title)); return 1
