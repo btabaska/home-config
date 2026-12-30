@@ -277,6 +277,49 @@ checks:
     task_id: rig-win-11
     runbook: wiki/docs/runbooks/invokeai.md
 
+  # rig-win-18: Unsloth Studio (chat + Creative Studio images/video/audio) at unsloth.tabaska.us, which the
+  # Mac Unsloth Desktop reaches as a Remote Unsloth (runbooks/unsloth-studio.md). Same shape as InvokeAI: two
+  # cheap probes that never wake it, plus a daily consumer e2e that wakes it only when no LLM lane holds the
+  # card. The vhost probe MUST send Accept: text/html — any other request to a sleeping Studio is replayed
+  # through llama-swap and wakes it (that is how the Mac's API calls wake it).
+  - id: rig-win-unsloth-vhost
+    name: "Unsloth Studio: unsloth.tabaska.us serves the wake page or the app to a browser (never wakes it)"
+    host: mini
+    rig_mode: windows
+    cmd: >-
+      curl -sk -m 10 -H 'Accept: text/html' --resolve unsloth.tabaska.us:443:127.0.0.1 https://unsloth.tabaska.us/
+      | grep -oE 'Starting Unsloth|<title>Unsloth' | head -1
+    expect: '^(Starting Unsloth|<title>Unsloth)'
+    severity: warn
+    task_id: rig-win-18
+    runbook: wiki/docs/runbooks/unsloth-studio.md
+
+  - id: rig-win-unsloth-lane
+    name: "Unsloth Studio: llama-swap on the rig defines the unsloth lane"
+    host: mini
+    rig_mode: windows
+    skip_while_streaming: true
+    cmd: >-
+      curl -s -m 10 http://192.168.10.12:9292/v1/models
+      | python3 -c "import json,sys; print('LANE_OK' if any(m.get('id')=='unsloth' for m in json.load(sys.stdin)['data']) else 'LANE_MISSING')"
+    expect: '^LANE_OK$'
+    severity: warn
+    task_id: rig-win-18
+    runbook: wiki/docs/runbooks/unsloth-studio.md
+
+  - id: rig-win-unsloth-e2e
+    tier: daily
+    name: "Unsloth Studio: an API call wakes it via unsloth.tabaska.us, Z-Image Turbo makes a 512px image, Kokoro speaks a line, hands the card back"
+    host: mini
+    rig_mode: windows
+    skip_while_streaming: true
+    timeout: 1200
+    cmd: python3 /opt/verification/bin/unsloth-e2e.py
+    expect: '^UNSLOTH_E2E_(OK|SKIP_GPU_BUSY)'
+    severity: warn
+    task_id: rig-win-18
+    runbook: wiki/docs/runbooks/unsloth-studio.md
+
   # rig-win-12: ai-toolkit LoRA trainer at lora.tabaska.us (runbooks/lora-training.md). A training run
   # puts the rig in training mode (llama-swap stopped on purpose); the consistency check is the
   # tripwire for training mode stuck ON with no job running — that would be a silent AI outage.

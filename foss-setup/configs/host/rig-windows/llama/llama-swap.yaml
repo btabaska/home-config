@@ -8,6 +8,7 @@
 #   whisperx — WhisperX large-v3 + pyannote speech-to-text, a WSL docker container (Hermes transcribe skill)
 #   glimmer-u — uncensored Muse Glimmer 1.5 30B (rig-win-17), 512K ctx
 #   invokeai — InvokeAI 7 image generation + editing (rig-win-11), lifecycle only via invoke-shim.ps1
+#   unsloth — Unsloth Studio chat + Creative Studio (rig-win-18), lifecycle only via unsloth-shim.ps1
 # The CachyOS lane ids stay aliases of strata, so direct :9292 callers (journaling's
 # dolphin-venice-24b, Hermes) keep working. Paths use forward slashes: llama-swap splits cmd
 # POSIX-style, so backslashes would be eaten.
@@ -320,6 +321,20 @@ models:
     cmdStop: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/invoke-shim.ps1 unload ${PID}
     ttl: 0
 
+  # Unsloth Studio (rig-win-18, task \rig\rig-unsloth): Creative Studio images/video/audio + its web UI at
+  # unsloth.tabaska.us, and the Mac Unsloth Desktop's Remote Unsloth connection. LIFECYCLE ONLY, the
+  # invokeai pattern: the mini Caddy proxies straight to :8210. The wake page loads it with one short call
+  # to /upstream/unsloth/api/health; an API request that finds it asleep is replayed once through
+  # /upstream/unsloth, which starts it. ttl 0 (direct traffic never reaches llama-swap); any LLM request
+  # evicts it, the shim letting a job mid-generation finish (<= 180 s) before ending every Unsloth process.
+  "unsloth":
+    name: "Unsloth Studio (Creative Studio images, video, audio)"
+    proxy: http://127.0.0.1:8210
+    checkEndpoint: /api/health
+    cmd: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/unsloth-shim.ps1 load
+    cmdStop: powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:/llm/llama/unsloth-shim.ps1 unload ${PID}
+    ttl: 0
+
   # read-32 (2026-12-22): meaning fingerprints for the paper's taste engine (story_memory.py: which stories are the
   # same news). Qwen3-Embedding-0.6B Q8_0 (sha256 06507c7b...c3e439), CPU ONLY: --device none plus a hidden card,
   # because this llama.cpp build carries CUDA and would otherwise open a context on the 3090 Ti that the big lanes need.
@@ -364,6 +379,7 @@ groups:
       - "fn-ud-basalt"
       - "whisperx"
       - "invokeai"
+      - "unsloth"
   # read-32: the embedding lane runs beside whatever is in "big" (CPU only, ~2 GB RAM).
   "embed":
     swap: false

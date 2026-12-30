@@ -15975,6 +15975,30 @@
   "runbook": "wiki/docs/runbooks/basalt-lanes.md"
  },
  {
+  "id": "rig-win-18",
+  "title": "Unsloth Desktop on the MacBook wired to rig-win: Unsloth Studio (chat + Creative Studio images/video/audio) on the 3090 Ti at unsloth.tabaska.us, on-demand llama-swap lane",
+  "host": "rig",
+  "type": "sync",
+  "depends_on": [
+   "rig-win-11"
+  ],
+  "estimate": "1 session",
+  "required": false,
+  "track": "ops",
+  "run": 18,
+  "mode": "ai",
+  "gate": "",
+  "summary": "Operator request 2026-12-30 (unsloth.ai/creative). 'Unsloth Creative' = the Images/Video/Audio pages inside Unsloth Desktop v0.1.944-beta (one app). Mac (M2, 8 GB, 21 GB free): notarized Desktop + backend install.sh --no-torch (1.4 GB); connections 'rig-win chat models' (llama_cpp -> rig-win llama-swap via tailnet IP; the app is refused LAN IPs, Basalt rejects a non-IP Host) and 'rig-win (RTX 3090 Ti)' (Remote Unsloth, Full access key). rig-win: Studio native at C:\\llm\\unsloth (pinned install.ps1), task rig-unsloth, :8210 --disable-tools, firewall mini-only, llama-swap lane unsloth (lifecycle only, InvokeAI pattern; operator chose on-demand GPU sharing), mini Caddy vhost + wake page + API replay through /upstream/unsloth. Models (operator: images, video, audio) ~116 GB: FLUX-3 Klein, Qwen-Image-2.1, Z-Image Turbo; Cosmos3-Edge, LTX-2.5, Wan 2.2 5B; Kokoro, Ming, PocketTTS, VoxCPM2, Qwen3-TTS VoiceDesign, Stable Audio 3 Small SFX (fetched with hf.exe outside Studio so lane evictions cannot cut them). Verified: Mac chat -> strata, 3 image models + Cosmos3-Edge clip + Kokoro speech on the rig. Gaming/training modes stop Studio. Checks rig-win-unsloth-vhost/-lane + daily rig-win-unsloth-e2e.",
+  "steps": [
+   "DONE: Mac Unsloth Desktop + backend (no torch); chat + Remote Unsloth connections",
+   "DONE: rig-win Studio install, serve task, firewall, llama-swap lane, gaming/training mode stops",
+   "DONE: unsloth.tabaska.us vhost + wake page + API replay wake; model set downloaded and load-tested",
+   "DONE: checks rig-win-unsloth-vhost/-lane/-e2e + runbook unsloth-studio.md (Windows mode section)",
+   "known limit: Mac Desktop sends only chat + images to another computer (video/audio use the unsloth.tabaska.us page); rig-win shares only Qwen-Image-2.1 as a remote image model (Studio filters Z-Image/Klein)"
+  ],
+  "runbook": "wiki/docs/runbooks/unsloth-studio.md"
+ },
+ {
   "id": "read-28",
   "track": "reading",
   "title": "today.tabaska.us: personal daily newspaper (ranked front page + More/Less/Block feedback that becomes rules + printed paper at 07:40 + Rochester bot for local events and movies)",

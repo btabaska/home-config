@@ -40,12 +40,16 @@ try {
             Where-Object { $_.ExecutablePath -like 'C:\llm\llama\*' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
         Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" |
-            Where-Object { $_.CommandLine -like '*strata-shim.ps1 load*' -or $_.CommandLine -like '*invoke-shim.ps1 load*' } |
+            Where-Object { $_.CommandLine -like '*strata-shim.ps1 load*' -or $_.CommandLine -like '*invoke-shim.ps1 load*' -or $_.CommandLine -like '*unsloth-shim.ps1 load*' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
         # InvokeAI (rig-win-11) runs from its own task, so stopping llama-swap does not end it.
         Stop-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-invokeai' -ErrorAction SilentlyContinue
         Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'invokeai-web.exe'" |
             Where-Object { $_.ExecutablePath -like 'C:\llm\invokeai\*' } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        # Unsloth Studio (rig-win-18) also runs from its own task and spawns llama-server/sd/audio workers.
+        Stop-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-unsloth' -ErrorAction SilentlyContinue
+        Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like 'C:\llm\unsloth\*' } |
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
         Wsl '/opt/whisperx/lane.sh stop'
         Log 'llama-swap: stopped'

@@ -1,0 +1,148 @@
+[
+ {
+  "repo": "unsloth/flux-3-image-klein-FP8",
+  "files": [
+   "flux-3-image-klein-INT8-ConvRot.safetensors",
+   "flux-3-image-klein-text_encoder-INT8-ConvRot.safetensors",
+   "modular_model_index.json",
+   "text_encoder/LICENSE",
+   "text_encoder/README.md",
+   "text_encoder/chat_template.json",
+   "text_encoder/config.json",
+   "text_encoder/generation_config.json",
+   "text_encoder/merges.txt",
+   "text_encoder/model.safetensors.index.json",
+   "text_encoder/preprocessor_config.json",
+   "text_encoder/tokenizer.json",
+   "text_encoder/tokenizer_config.json",
+   "text_encoder/video_preprocessor_config.json",
+   "text_encoder/vocab.json",
+   "transformer/config.json",
+   "transformer/diffusion_pytorch_model.safetensors.index.json",
+   "vae/config.json",
+   "vae/diffusion_pytorch_model.safetensors"
+  ]
+ },
+ {
+  "repo": "unsloth/Qwen-Image-2.1-FP8",
+  "files": [
+   "Qwen-Image-2.1-INT8-ConvRot.safetensors",
+   "Qwen-Image-2.1-text_encoder-INT8-ConvRot.safetensors",
+   "vae/qwen_image_2.1_vae_bf16.safetensors"
+  ]
+ },
+ {
+  "repo": "unsloth/Z-Image-Turbo",
+  "files": [
+   "model_index.json",
+   "scheduler/scheduler_config.json",
+   "text_encoder/config.json",
+   "text_encoder/generation_config.json",
+   "text_encoder/model-00001-of-00003.safetensors",
+   "text_encoder/model-00002-of-00003.safetensors",
+   "text_encoder/model-00003-of-00003.safetensors",
+   "text_encoder/model.safetensors.index.json",
+   "tokenizer/merges.txt",
+   "tokenizer/tokenizer.json",
+   "tokenizer/tokenizer_config.json",
+   "tokenizer/vocab.json",
+   "transformer/config.json",
+   "transformer/diffusion_pytorch_model.safetensors.index.json",
+   "vae/config.json",
+   "vae/diffusion_pytorch_model.safetensors"
+  ]
+ },
+ {
+  "repo": "nvidia/Cosmos3-Edge",
+  "files": [
+   "assets/diffusers_outputs/edge_action_id_av_inverse_0_diffusers.json",
+   "assets/diffusers_outputs/edge_action_id_av_inverse_1_diffusers.json",
+   "assets/edge_action_id_av_0_output.json",
+   "assets/edge_action_id_av_1_output.json",
+   "assets/example_action_fd_umi_action_chunks.json",
+   "assets/example_i2v_prompt.json",
+   "assets/example_reasoning_prompt.json",
+   "assets/negative_prompt.json",
+   "chat_template.jinja",
+   "config.json",
+   "generation_config.json",
+   "model.safetensors.index.json",
+   "model_index.json",
+   "modular_model_index.json",
+   "preprocessor_config.json",
+   "processor_config.json",
+   "scheduler/scheduler_config.json",
+   "special_tokens_map.json",
+   "text_tokenizer/chat_template.jinja",
+   "text_tokenizer/special_tokens_map.json",
+   "text_tokenizer/tokenizer.json",
+   "text_tokenizer/tokenizer_config.json",
+   "tokenizer.json",
+   "tokenizer_config.json",
+   "transformer/config.json",
+   "transformer/diffusion_pytorch_model-00001-of-00002.safetensors",
+   "transformer/diffusion_pytorch_model-00002-of-00002.safetensors",
+   "transformer/diffusion_pytorch_model.safetensors.index.json",
+   "vae/config.json",
+   "vae/diffusion_pytorch_model.safetensors",
+   "video_preprocessor_config.json",
+   "vision_encoder/model.safetensors"
+  ]
+ },
+ {
+  "repo": "unsloth/LTX-2.5-FP8",
+  "files": [
+   "LTX-2.5-INT8-ConvRot.safetensors",
+   "LTX-2.5-text_encoder-INT8-ConvRot.safetensors",
+   "audio_vae/config.json",
+   "audio_vae/diffusion_pytorch_model.safetensors",
+   "connectors/config.json",
+   "connectors/diffusion_pytorch_model-00001-of-00002.safetensors",
+   "connectors/diffusion_pytorch_model-00002-of-00002.safetensors",
+   "connectors/diffusion_pytorch_model.safetensors.index.json",
+   "latent_upsampler/config.json",
+   "latent_upsampler/diffusion_pytorch_model.safetensors",
+   "model_index.json",
+   "modular_model_index.json",
+   "scheduler/scheduler_config.json",
+   "text_encoder/config.json",
+   "text_encoder/generation_config.json",
+   "text_encoder/model.safetensors.index.json",
+   "tokenizer/chat_template.jinja",
+   "tokenizer/tokenizer.json",
+   "tokenizer/tokenizer_config.json",
+   "transformer/config.json",
+   "transformer/diffusion_pytorch_model.safetensors.index.json",
+   "vae/config.json",
+   "vae/diffusion_pytorch_model.safetensors",
+   "vocoder/config.json",
+   "vocoder/diffusion_pytorch_model.safetensors"
+  ]
+ },
+ {
+  "repo": "unsloth/Wan2.2-TI2V-5B-FP8",
+  "files": [
+   "Wan2.2-TI2V-5B-text_encoder-FP8.safetensors",
+   "model_index.json",
+   "scheduler/scheduler_config.json",
+   "text_encoder/config.json",
+   "text_encoder/model.safetensors.index.json",
+   "tokenizer/special_tokens_map.json",
+   "tokenizer/spiece.model",
+   "tokenizer/tokenizer.json",
+   "tokenizer/tokenizer_config.json",
+   "transformer/config.json",
+   "vae/config.json",
+   "vae/diffusion_pytorch_model.safetensors"
+  ]
+ },
+ {
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   "PocketTTS-GGUF/english/pocket-tts-english-q8_0.gguf",
+   "VoxCPM2-GGUF/voxcpm2-q8_0.gguf",
+   "Qwen3-TTS-12Hz-1.7B-VoiceDesign-GGUF/qwen3-tts-12hz-1.7b-voicedesign-q8_0.gguf",
+   "Stable-Audio-3-Small-SFX-GGUF/stable-audio-3-small-sfx-q8_0.gguf"
+  ]
+ }
+]

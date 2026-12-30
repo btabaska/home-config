@@ -296,7 +296,35 @@ alfred.{$DOMAIN} {
 
 # Lumiverse — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:3001
 
-# Unsloth Studio — vhost removed 2026-12-18 (dashboard cleanup). LAN: http://192.168.10.12:8210
+# Unsloth Studio — chat + Creative Studio (images, video, audio) on the rig (Windows mode, rig-win-18,
+# 2026-12-30). Same shape as InvokeAI: proxied STRAIGHT to Studio (:8210, firewalled to this host);
+# llama-swap lane "unsloth" only starts/stops it, and any LLM request evicts it after the current job.
+# While it is stopped: a browser gets the wake page (its script calls /__wake); an API client (the Mac
+# Unsloth Desktop's Remote Unsloth connection) has its request replayed through llama-swap
+# /upstream/unsloth, which starts the lane first and then answers that same request. Studio's own
+# password gates it (vault unsloth_windows.*); LAN/tailnet only. Down in CachyOS mode and during streams.
+unsloth.{$DOMAIN} {
+	import local_tls
+	handle /__wake {
+		rewrite * /upstream/unsloth/api/health
+		reverse_proxy {$RIG_IP}:9292
+	}
+	handle {
+		reverse_proxy {$RIG_IP}:8210
+	}
+	handle_errors 502 503 504 {
+		@browser header Accept *text/html*
+		handle @browser {
+			root * /srv/static/unsloth-wake
+			rewrite * /index.html
+			file_server
+		}
+		handle {
+			rewrite * /upstream/unsloth{http.request.orig_uri}
+			reverse_proxy {$RIG_IP}:9292
+		}
+	}
+}
 
 # otaku — RETIRED 2026-12-18 (vhost removed; WSL container stopped, data kept at rig-win /opt/otaku/data;
 # revive: `docker compose up -d` in /opt/otaku + restore this block, the tile and otaku-e2e).

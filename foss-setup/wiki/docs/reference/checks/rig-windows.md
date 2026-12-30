@@ -1,6 +1,6 @@
 # Checks — rig-windows
 
-`foss-setup/verification/checks.d/rig-windows.yaml` — 21 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
+`foss-setup/verification/checks.d/rig-windows.yaml` — 24 check(s). Run hourly/daily by the verification harness; page via ntfy. See [Verification runbook](../../runbooks/verification.md).
 
 ## `rig-mode-known`
 
@@ -198,6 +198,39 @@ InvokeAI: wakes via invoke.tabaska.us, makes a 512px Z-Image image, edits it wit
 
 ```bash
 python3 /opt/verification/bin/invokeai-e2e.py
+```
+
+## `rig-win-unsloth-vhost`
+
+Unsloth Studio: unsloth.tabaska.us serves the wake page or the app to a browser (never wakes it)
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-18` · **enabled:** True
+- **expects:** `^(Starting Unsloth|<title>Unsloth)`
+
+```bash
+curl -sk -m 10 -H 'Accept: text/html' --resolve unsloth.tabaska.us:443:127.0.0.1 https://unsloth.tabaska.us/ | grep -oE 'Starting Unsloth|<title>Unsloth' | head -1
+```
+
+## `rig-win-unsloth-lane`
+
+Unsloth Studio: llama-swap on the rig defines the unsloth lane
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-18` · **enabled:** True
+- **expects:** `^LANE_OK$`
+
+```bash
+curl -s -m 10 http://192.168.10.12:9292/v1/models | python3 -c "import json,sys; print('LANE_OK' if any(m.get('id')=='unsloth' for m in json.load(sys.stdin)['data']) else 'LANE_MISSING')"
+```
+
+## `rig-win-unsloth-e2e`
+
+Unsloth Studio: an API call wakes it via unsloth.tabaska.us, Z-Image Turbo makes a 512px image, Kokoro speaks a line, hands the card back
+
+- **host:** `mini` · **severity:** `warn` · **guards task:** `rig-win-18` · **enabled:** True
+- **expects:** `^UNSLOTH_E2E_(OK|SKIP_GPU_BUSY)`
+
+```bash
+python3 /opt/verification/bin/unsloth-e2e.py
 ```
 
 ## `rig-win-aitk-vhost`
