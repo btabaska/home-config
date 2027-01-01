@@ -1,0 +1,35 @@
+{
+  "_about": "Tunables for ffxi-deck.py configure. Edit here (in the repo), run publish.sh, then re-run configure on the Deck.",
+
+  "windower_profile": "",
+
+  "display": {
+    "windowmode": "BorderlessWindow",
+    "width": 1280,
+    "height": 800,
+    "uiscale": 1
+  },
+
+  "autoload_plugins": ["Config"],
+
+  "init_script": [
+    "lua load XIPivot",
+    "config FrameRateDivisor 2",
+    "config ClippingPlane 20",
+    "lua load xivbar",
+    "lua load XivParty",
+    "lua load Balloon",
+    "lua load barfiller",
+    "lua load findAll",
+    "lua load enternity",
+    "lua load distance",
+    "lua load TParty"
+  ],
+
+  "xipivot_overlays": ["remapster", "XIVision"],
+
+  "lumoria_prefix": {
+    "dxvk_sampler_anisotropy": "16",
+    "runtime_env_vars": {}
+  }
+}

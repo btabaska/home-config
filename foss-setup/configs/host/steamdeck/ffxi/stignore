@@ -1,0 +1,4 @@
+// Published as .stignore in the "FFXI Deck" Syncthing folder by publish.sh.
+(?d).DS_Store
+(?d)._*
+(?d)__pycache__

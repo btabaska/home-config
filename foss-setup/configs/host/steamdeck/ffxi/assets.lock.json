@@ -1,0 +1,87 @@
+{
+  "_about": "Pinned third-party files for the FFXI Deck bundle. publish.sh runs `ffxi-deck.py fetch`, which downloads these into the Syncthing folder's assets/ (never into git: the repo is public and these are not ours). sha256 null = recorded on first fetch, verified after.",
+  "assets": [
+    {
+      "id": "xipivot",
+      "kind": "zip",
+      "url": "https://github.com/HealsCodes/XIPivot/releases/download/v0.4.7/XIPivot_Windower_v0.4.7.zip",
+      "version": "v0.4.7 (Windower 4 build, 2022-07-30)",
+      "sha256": "46b433ca88c3b9ce0b6114d82bdeb204cac578f7876441d32630f548e2bf95fa",
+      "install": {
+        "addon": "XIPivot"
+      }
+    },
+    {
+      "id": "xivparty",
+      "kind": "zip",
+      "url": "https://github.com/Tylas11/XivParty/releases/download/v2.2.0/XivParty.zip",
+      "version": "v2.2.0 (2024-06-10)",
+      "sha256": "287225884e04ba400be51dc1910bd5cbbe69bcce0deed34d7c557593ccd1e56b",
+      "install": {
+        "addon": "XivParty"
+      }
+    },
+    {
+      "id": "balloon",
+      "kind": "zip",
+      "url": "https://codeload.github.com/StarlitGhost/Balloon/zip/refs/tags/v0.13.1",
+      "version": "v0.13.1 (2022-06-20)",
+      "sha256": "2076f9587ddd7190dfe4adef4e88e351b831b4905900bb764cb68bc3d1fae0e8",
+      "install": {
+        "addon": "Balloon"
+      }
+    },
+    {
+      "id": "xivision",
+      "kind": "zip",
+      "url": "https://raw.githubusercontent.com/Mr-Sithel/XIVision/fafb73034b811c58b9a34514945cc8030c18036b/FFXI%20ALL%20DAT%20MAPS%20LABELED%204-2-25.zip",
+      "version": "labeled maps 4-2-25 (repo fafb730, 2026-08-21)",
+      "sha256": "e242f4b26c8fd108e093330c46b46f00582956649e55699010c20fc3678e45ff",
+      "install": {
+        "overlay": "XIVision"
+      }
+    },
+    {
+      "id": "remapster",
+      "kind": "git-sparse",
+      "repo": "https://github.com/AkadenTK/remapster_maps.git",
+      "commit": "831bf3f2a27cc8581cb098af554f07bf70707420",
+      "version": "Map Pack 1, 1024px (2022-09-13). 1024 not 2048: plenty for 800p and lighter on the game's texture pool.",
+      "paths": [
+        "dats/1024"
+      ],
+      "install": {
+        "overlay": "remapster",
+        "from": "dats/1024"
+      }
+    },
+    {
+      "id": "windower-lua",
+      "kind": "git-sparse",
+      "repo": "https://github.com/Windower/Lua.git",
+      "commit": "5a35aeffa01aa47ea2a7898a7015fccb586728a0",
+      "version": "live branch (2025-12-13)",
+      "paths": [
+        "addons/libs",
+        "addons/xivbar",
+        "addons/barfiller",
+        "addons/findAll",
+        "addons/enternity",
+        "addons/distance",
+        "addons/TParty"
+      ],
+      "install": {
+        "libs": "addons/libs",
+        "addons_from": "addons",
+        "addons": [
+          "xivbar",
+          "barfiller",
+          "findAll",
+          "enternity",
+          "distance",
+          "TParty"
+        ]
+      }
+    }
+  ]
+}
