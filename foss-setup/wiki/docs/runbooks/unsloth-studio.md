@@ -40,7 +40,8 @@ combine pictures), Cosmos3-Nano (33 GB), music models. To fetch more without Stu
 llama-swap eviction would cut a Studio download): list the files with Studio's
 `POST /api/inference/{images|video}/download-plan`, then run
 `C:\llm\unsloth\studio\unsloth_studio\Scripts\hf.exe download <repo> <files…>` (what
-`C:\llm\unsloth\fetch.ps1`, task `\rig\rig-unsloth-fetch`, did for the set above).
+`C:\llm\unsloth\fetch.ps1`, task `\rig\rig-unsloth-fetch`, did for the set above), then
+`clear-stale-markers.py --apply` (see Gotchas).
 
 ### How it is wired
 
@@ -81,6 +82,14 @@ Studio stopped:  browser → wake page → /__wake → llama-swap /upstream/unsl
   i.e. Studio itself.
 - Speech needs the voice loaded first (`POST /api/inference/load`, as the Audio page does):
   "Switch model by request" is off under Settings > API.
+- **Models missing from the pickers (web and the Mac's rig-win list) = a stale "download
+  cancelled" marker.** A Studio download cut off by a lane eviction leaves one under
+  `studio\cache\hub-state\cancelled\`; even after hf.exe finishes the files, Studio treats the model
+  as partial and hides it. `clear-stale-markers.py` (Studio's venv, dry run by default, `--apply`)
+  clears a marker only when every file in Studio's manifest is on disk at full size; `fetch.ps1` runs
+  it at the end. Hit 2027-01-01: six models hidden, only Qwen-Image showed on the Mac.
+- **During a game stream or LoRA run the Mac's rig-win image list is empty**: Studio and llama-swap
+  are stopped, so the Mac's `peer-models` call gets a 502. It fills again once the stream ends.
 
 ### Verification
 

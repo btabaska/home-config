@@ -14,4 +14,6 @@ foreach ($j in $jobs) {
         Start-Sleep -Seconds 30
     }
 }
+# A Studio download that was cut off left a "cancelled" marker that hides the model from every picker.
+& 'C:\llm\unsloth\studio\unsloth_studio\Scripts\python.exe' 'C:\llm\unsloth\clear-stale-markers.py' --apply *>> $log
 "$(Get-Date -Format s) ALL FINISHED" | Add-Content $log
