@@ -17,7 +17,7 @@ replaces the game's core, so the account risk is higher.
 - **Syncthing folder:** id `ffxi-deck`, label "FFXI Deck". Created 2027-01-01.
   - Mac: `~/FFXI-Deck` (authoring side; `publish.sh` writes here).
   - NAS hub: `/volume1/docker/syncthing/ffxi-deck` (30-day staggered versioning, like the other folders).
-  - Deck: `~/FFXI-Deck`, once the Deck joins (see "Joining the Deck"). Not joined yet.
+  - Deck: `~/FFXI-Deck`, receive only. Joined 2027-01-01 (see "Joining the Deck").
 - **Big files are not in git.** The repo is public and the addons and maps are other people's
   work. `assets.lock.json` pins each one (URL or commit, plus sha256), and `publish.sh`
   downloads them into the Syncthing folder's `assets/`.
@@ -37,8 +37,8 @@ replaces the game's core, so the account risk is higher.
 
 Steps marked **(you)** need your hands or your password. The rest is the script.
 
-1. **(you) Join the Deck to the Syncthing folder.** See "Joining the Deck" below. Wait until
-   `~/FFXI-Deck/assets/.fetched.json` exists on the Deck.
+1. **Join the Deck to the Syncthing folder.** Done 2027-01-01; see "Joining the Deck" below.
+   The bundle is ready when `~/FFXI-Deck/assets/.fetched.json` exists on the Deck.
 2. **Install Lumoria.** In Desktop Mode, open Konsole and run:
    `python3 ~/FFXI-Deck/ffxi-deck.py bootstrap`
 3. **(you) Create the prefix in Lumoria.** Open Lumoria. Create a new prefix. Choose region US,
@@ -95,18 +95,24 @@ only, not synced).
 - Lumoria's `prefixes.json`: sets `dxvk_sampler_anisotropy` and any `runtime_env_vars`.
   It refuses to run while Lumoria, PlayOnline or Windower is open, since they rewrite these files.
 
-## Joining the Deck (later)
+## Joining the Deck
 
-The Deck has no Syncthing yet. The Mac's Syncthing still lists an old "steamdeck" device and a
-broken folder `dqetx-diqwm` from an earlier attempt; both can go once the new setup works.
+Done 2027-01-01 with the two scripts in `../syncthing/`. To redo it (a wiped Deck, or a new
+Syncthing version), run them again; both are safe to re-run.
 
-1. Install Syncthing on the Deck as a user service that survives Game Mode, so no sudo and no
-   changes to the read-only system. It needs `loginctl enable-linger deck`.
-2. Keep it LAN-only like the rest of the mesh: relays off, global discovery off, hub address
-   `tcp://192.168.10.4:22000`.
-3. Pair it with the NAS hub, not the Mac (the hub is always on). Add the Deck to folder `ffxi-deck`
-   on the hub, accept it on the Deck at `~/FFXI-Deck`, and make the Deck's copy **receive only**
-   so a mistake on the Deck never flows back.
+1. `ssh deck 'bash -s' < ../syncthing/setup-deck.sh` (from the Mac). On the Deck it installs the
+   pinned Syncthing binary (checked against the release's signed checksum) to `~/.local/bin`, as
+   a systemd user service. No sudo, and nothing outside the home folder, so SteamOS updates leave
+   it alone. The deck user already lingers, so it keeps running in Game Mode. It switches off
+   relays, global discovery, UPnP, crash and usage reports, and self-upgrade before Syncthing
+   first starts. Then it adds the NAS hub (`tcp://192.168.10.4:22000`) and folder `ffxi-deck` at
+   `~/FFXI-Deck`, **receive only**, so a mistake on the Deck never flows back.
+2. `python3 ../syncthing/pair-hub.py` (on the Mac). It adds the Deck to the hub and to folder
+   `ffxi-deck`. The Deck pairs with the hub only, not the Mac, because the hub is always on.
+3. Check: on the hub, the Deck's connection type must be `tcp`, never `relay`.
+
+The old "steamdeck" device and its broken folder `dqetx-diqwm` from an earlier attempt were
+removed from the Mac the same day.
 
 ## Known issues to expect
 
