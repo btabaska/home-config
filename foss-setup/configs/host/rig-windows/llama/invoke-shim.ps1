@@ -18,8 +18,14 @@ function InvokeProcs {
 
 if ($Action -eq 'load') {
     $up = $false
-    try { Invoke-RestMethod "$api/v1/app/version" -TimeoutSec 3 | Out-Null; $up = $true } catch {}
-    if (-not $up) { Start-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-invokeai' }
+    try { Invoke-RestMethod "$api/v1/app/version" -TimeoutSec 10 | Out-Null; $up = $true } catch {}
+    if (-not $up) {
+        # An InvokeAI left running but not answering still holds :9090, so a fresh start dies on bind
+        # (2027-01-01 10:24 "[Errno 10048]" -> daily e2e "wake returned 0"). End it before starting.
+        Stop-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-invokeai' -ErrorAction SilentlyContinue
+        InvokeProcs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Start-ScheduledTask -TaskPath '\rig\' -TaskName 'rig-invokeai'
+    }
     while ($true) { Start-Sleep -Seconds 3600 }
 }
 

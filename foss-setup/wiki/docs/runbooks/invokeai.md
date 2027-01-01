@@ -155,6 +155,10 @@ streaming.
 - **Wake page spins past 5 min:** check `C:\llm\invokeai\logs\invokeai.log` and
   `C:\llm\llama\logs\llama-swap.log`. A failed start usually means low RAM: Strata/q4u
   should have been evicted, so check `/running` on :9292.
+- **`invokeai.log` ends with `[Errno 10048] error while attempting to bind on ... 9090`:** an older
+  InvokeAI was still running but not answering, so the new one could not take the port. Since
+  2027-01-01 `invoke-shim.ps1 load` ends any InvokeAI process that does not answer within 10 s
+  before it starts a fresh one.
 - **Images are very slow:** VRAM is spilling into system RAM. The NVIDIA driver profile
   **"InvokeAI (rig-win-11)"** sets *CUDA – Sysmem Fallback Policy* = **Prefer no sysmem fallback**
   (setting `0x10ECECC9` = 1) for the venv launcher and both CPython paths.
