@@ -115,6 +115,16 @@ outside Steam gets its own Vibepollo app and a plain shortcut in the Deck's libr
   three switch ports (USB side is USB 3; switch side auto-negotiates; so the dock's port is the fault),
   and a second dock tried has a 10/100-only Realtek RTL8152. On the USW-Lite-8-PoE only port 8 is on
   Trusted; ports 5–7 are Default, so a cable there lands the Deck on 192.168.1.x.
+- **Hitching every 5 minutes on Wi-Fi = the Deck's background scan** (2027-01-01). NetworkManager
+  runs wpa_supplicant with `bgscan simple:30:-65:300`: a full 2.4/5/6 GHz scan every 5 min (every 30 s
+  below −65 dBm) that spends ~6 s off-channel. Each one showed as 70–185 ms ping spikes, a ~4 s stall
+  in the stream (Moonlight log: `Audio packet queue overflow`) and no losses or recovery requests, so
+  Vibepollo's loss counters stay at zero. Proven with `iw event -t` (scan 12:27:56.7 → 12:28:03.1)
+  against a 20/s ping and the stall in the Moonlight log. Fix in `stream-app.sh`: it locks the Wi-Fi
+  profile to the current BSSID for the stream (`nmcli connection modify --temporary … 802-11-wireless.bssid`,
+  which makes NetworkManager leave bgscan out) and reconnects (~5 s), then unlocks and reconnects
+  at the end. Its log says `wifi: … locked to …` or `wifi: lock failed`. Also after a router
+  restart the Deck can land on 5 GHz and stay there (it doesn't switch bands on its own): reboot the Deck.
 - **Another game:** add a Vibepollo app whose command waits for the game, then a Deck shortcut
   with that app's name as the launch option.
 
