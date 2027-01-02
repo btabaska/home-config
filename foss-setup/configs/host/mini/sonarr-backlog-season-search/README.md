@@ -12,6 +12,9 @@ season packs**. Each run picks the single highest-yield season (most missing
 monitored episodes, aired >7 days, not attempted in 14 days), fires ONE
 `SeasonSearch`, and exits. Timer = every 2 hours → max 12 season searches/day.
 Skips when a search is already running or the queue has >15 warning items.
+Anime series are never picked (2027-01-02): Sonarr runs an anime `SeasonSearch`
+as one search per missing episode under every title alias, so one Cardcaptor
+Sakura season cost 100-175 IPTorrents queries and tripped Prowlarr's 400/24h cap.
 
 Not ansible-managed — installed by hand, this directory is the doc-only mirror
 (see `configs/host/mini/README` convention):

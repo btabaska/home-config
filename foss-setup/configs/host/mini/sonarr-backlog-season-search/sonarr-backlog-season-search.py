@@ -29,6 +29,9 @@ Guards — the run SKIPs (exit 0, one SKIP line) when:
     genuinely systemic trouble: >15 distinct broken downloads = mount dead /
     disk full / import path broken.)
   * nothing qualifies (backlog clear or everything cooling down) -> DONE_OK
+Anime series never qualify (2027-01-02): Sonarr runs an anime SeasonSearch as
+one search per missing episode under every title alias, so a single Cardcaptor
+Sakura season cost 100-175 IPT queries and hit the Prowlarr 400/24h cap.
 A real API/config error exits 1 so OnFailure=ntfy-notify@ fires.
 
 State: $STATE_DIRECTORY/state.json  {"searched": {"<seriesId>-<season>": epoch}}
@@ -148,6 +151,7 @@ def main():
     now = time.time()
     counts = {}   # (seriesId, season) -> missing count
     titles = {}   # seriesId -> title
+    anime = set()  # seriesIds skipped: an anime season search is per-episode x per-alias
     page = 1
     while page <= 10:
         d = api(f"/wanted/missing?page={page}&pageSize=500"
@@ -166,6 +170,9 @@ def main():
                 except ValueError:
                     pass
             sid = e["seriesId"]
+            if (e.get("series") or {}).get("seriesType") == "anime":
+                anime.add(sid)
+                continue
             counts[(sid, season)] = counts.get((sid, season), 0) + 1
             if e.get("series"):
                 titles[sid] = e["series"].get("title", "?")
@@ -181,7 +188,8 @@ def main():
     excluded = sum(1 for (sid, _s) in counts if sid in warn_series)
     if not candidates:
         print(f"DONE_OK nothing-to-search seasons_missing={len(counts)} "
-              f"series_excluded_for_warnings={len(warn_series)} (all cooling down, excluded, or clear)")
+              f"series_excluded_for_warnings={len(warn_series)} anime_skipped={len(anime)} "
+              "(all cooling down, excluded, or clear)")
         return 0
 
     # Highest yield first; stable tie-break keeps rotation deterministic.
@@ -192,7 +200,8 @@ def main():
     save_state(state)
     print(f"SEARCHED series={titles.get(sid, sid)!r} season={season} "
           f"missing={n} commandId={cmd.get('id')} candidates={len(candidates)}"
-          + (f" seasons_excluded_for_warnings={excluded}" if excluded else ""))
+          + (f" seasons_excluded_for_warnings={excluded}" if excluded else "")
+          + (f" anime_skipped={len(anime)}" if anime else ""))
 
     ping = os.environ.get("HEALTHCHECKS_PING_URL")
     if ping:
